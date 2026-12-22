@@ -18,7 +18,7 @@
 #
 # Exit status: the command's own, or 124 (the timeout(1) convention) if killed.
 # All diagnostics go to stderr, which is unbuffered and therefore visible live
-# in the Actions log even when stdout is block-buffered through xcbeautify.
+# even when stdout is block-buffered through xcbeautify.
 #
 # Targets bash 3.2 (macOS system bash) — no `wait -n`, no associative arrays.
 # Tests: scripts/ci/run-with-watchdog.test.sh

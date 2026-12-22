@@ -1,0 +1,83 @@
+#!/bin/bash
+# Runs the behavioral UI tests on this Mac and records a pass (#865).
+#
+#     make verify-ui      # everything except ui-baseline-suites.txt
+#     make ui-baseline    # only ui-baseline-suites.txt (--baseline, not recorded)
+#
+# XCUITest drives the real desktop: it needs an unlocked session and takes over
+# the screen until it finishes.
+
+set -uo pipefail
+cd "$(dirname "$0")/../.." || exit 1
+
+bundle_id=com.chienchuanw.OnlyCue
+backup="$(cd "$(git rev-parse --git-common-dir)" && pwd)/onlycue-defaults-backup.plist"
+log=logs/verify-ui.log
+
+if ioreg -n Root -d1 -a | grep -A1 CGSSessionScreenIsLocked | grep -q '<true/>'; then
+  echo "verify-ui: the screen is locked, so no UI test can bring the app forward. Unlock it and retry." >&2
+  exit 1
+fi
+# The tests relaunch the app repeatedly; an open copy could hold unsaved work.
+if pgrep -x OnlyCue >/dev/null; then
+  echo "verify-ui: Quit OnlyCue first. The tests need to control it." >&2
+  exit 1
+fi
+
+selection=(-only-testing:OnlyCueUITests)
+flag=-skip-testing
+baseline=0
+if [ "${1:-}" = "--baseline" ]; then
+  baseline=1
+  selection=()
+  flag=-only-testing
+fi
+while read -r suite; do
+  selection+=("$flag:OnlyCueUITests/$suite")
+done <scripts/dev/ui-baseline-suites.txt
+
+tested="$(scripts/dev/verify-record.sh begin verify-ui)"
+
+xcodegen generate || exit 1
+xcodebuild build-for-testing -quiet -project OnlyCue.xcodeproj -scheme OnlyCue \
+  -configuration Debug -destination 'platform=macOS,arch=arm64' || exit 1
+
+restore_preferences() {
+  [ -f "$backup" ] || return 0
+  # `import` merges, so clear what the tests left behind first.
+  defaults delete "$bundle_id" >/dev/null 2>&1
+  defaults import "$bundle_id" "$backup" && rm -f "$backup"
+}
+
+cleanup() {
+  # Only copies launched from a build folder, never an installed one.
+  pkill -9 -f 'Build/Products/Debug/OnlyCue.app/Contents/MacOS/OnlyCue' 2>/dev/null
+  restore_preferences
+}
+
+# Every UI-test launch wipes the app's preferences, and on this Mac those are
+# the user's own. A leftover backup means an earlier run was killed outright.
+restore_preferences
+defaults export "$bundle_id" "$backup" || exit 1
+trap cleanup EXIT
+
+# Left behind by an interrupted run, this makes the next one time out (#595).
+killall -9 testmanagerd 2>/dev/null
+# Alongside xcodebuild rather than wrapping it, which broke automation (#605).
+caffeinate -d -w $$ &
+
+mkdir -p logs
+if command -v xcbeautify >/dev/null; then format=(xcbeautify); else format=(cat); fi
+scripts/ci/run-with-watchdog.sh --log "$log" --stall-timeout 600 --hard-timeout 2400 -- \
+  xcodebuild test-without-building -project OnlyCue.xcodeproj -scheme OnlyCue \
+  -destination 'platform=macOS,arch=arm64' "${selection[@]}" \
+  -parallel-testing-enabled NO -test-iterations 2 -retry-tests-on-failure \
+  | "${format[@]}"
+status=${PIPESTATUS[0]}
+
+if [ "$status" -ne 0 ]; then
+  echo "verify-ui: failed. Raw log: $log" >&2
+elif [ "$baseline" -eq 0 ]; then
+  scripts/dev/verify-record.sh finish verify-ui "$tested"
+fi
+exit "$status"
