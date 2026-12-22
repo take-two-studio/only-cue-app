@@ -28,7 +28,7 @@ kind="$2"
 case "$kind" in
   verify)    filter='$2 !~ /^"?docs\// && $2 !~ /\.md"?$/' ;;
   verify-ui) filter='$2 ~ /^"?(OnlyCue|OnlyCueUITests)\// || $2 == "project.yml" ||
-                     $2 ~ /^scripts\/dev\/(verify-ui\.sh|ui-baseline-suites\.txt)$/ ||
+                     $2 ~ /^scripts\/dev\/(verify-ui\.sh|ui-baseline-suites\.txt|covering-windows\.swift)$/ ||
                      $2 == "scripts/ci/run-with-watchdog.sh"' ;;
   *) echo "verify-record.sh: unknown kind '$kind'" >&2; exit 2 ;;
 esac
