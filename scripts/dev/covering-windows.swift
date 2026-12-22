@@ -6,7 +6,8 @@
 import CoreGraphics
 import Foundation
 
-let systemOwners: Set = ["Window Server", "Dock", "Control Center", "Notification Center"]
+// "Screenshot" is a full-screen macOS overlay that lets clicks through.
+let systemOwners: Set = ["Window Server", "Dock", "Control Center", "Notification Center", "Screenshot"]
 let screen = CGDisplayBounds(CGMainDisplayID())
 let options: CGWindowListOption = [.optionOnScreenOnly, .excludeDesktopElements]
 let windows = CGWindowListCopyWindowInfo(options, kCGNullWindowID) as? [[CFString: Any]] ?? []
