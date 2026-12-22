@@ -41,7 +41,7 @@ Never bundle spec/design files into feature or bug-fix commits — commit specs 
 - **Spec-Driven**: every issue cites the `docs/` section it implements. PRs link the spec section in the OnlyCue verification footer.
 - **TDD**: write the failing test first, see it red, then implement to green. Commit the failing test as a separate commit when practical.
 - **BDD**: acceptance criteria use Gherkin (Given/When/Then) and are mirrored in `OnlyCueUITests/` where they describe user-visible behavior.
-- **No direct mutations of `ProjectModel`**. UI and other layers go through the `CueCommands` family (`OnlyCue/Commands/CueCommands.swift` and its `CueCommands+*.swift` extensions — `+Grid`, `+Media`, `+Playback`, `+MA2`, `+Timecode`, etc.). This is the seam for undo, future collaboration, and AI-suggested cues.
+- **No direct mutations of `ProjectModel`**. UI and other layers go through the `CueCommands` family (`OnlyCue/Commands/CueCommands.swift` and its `CueCommands+*.swift` extensions — `+Grid`, `+Items`, `+Media`, `+Playback`, `+MA2`, `+LTC`, `+Lyrics`, `+Tempo`, `+Timecode`, etc.). This is the seam for undo, future collaboration, and AI-suggested cues.
 
 ## Branching
 
@@ -52,14 +52,15 @@ Never bundle spec/design files into feature or bug-fix commits — commit specs 
 
 ## Local test gate
 
-Tests run locally, not on GitHub. Run `make setup` once per clone; the pre-push hook then refuses source without a recorded pass. Commit first, then run `make verify`, plus `make verify-ui` when `OnlyCue/`, `OnlyCueUITests/` or `project.yml` changed. `make verify-ui` takes over the screen, so ask the user before starting it. Never use `git push --no-verify` unless the user asks. Details: `docs/verification.md#local-gate`.
+Tests run on the developer's Mac. GitHub Actions runs only the C# golden vectors on Windows, for non-draft PRs that touch `windows/`, `golden/` or `ci.yml`; other PRs show no checks, and nothing runs after a merge. Run `make setup` once per clone; the pre-push hook then refuses source without a recorded pass. Commit first, then run `make verify`, plus `make verify-ui` when `OnlyCue/`, `OnlyCueUITests/` or `project.yml` changed. `make verify-ui` takes over the screen for about 15 minutes and needs it unlocked, with OnlyCue closed and floating windows hidden, so ask the user before starting it. Never use `git push --no-verify` unless the user asks. Details: `docs/verification.md#local-gate`.
 
 ## Bootstrapping the Xcode project
 
 The project is generated from `project.yml` via [xcodegen](https://github.com/yonaskolb/XcodeGen). The `OnlyCue.xcodeproj/` directory is **not committed** — regenerate it whenever `project.yml`, `Info.plist`, or the source folder structure changes:
 
 ```bash
-brew install xcodegen      # one-time
+brew install xcodegen swiftlint dotnet   # one-time
+make setup                  # one-time: enables the pre-push hook
 xcodegen generate           # creates OnlyCue.xcodeproj
 open OnlyCue.xcodeproj
 ```
@@ -72,11 +73,13 @@ If you add a new source folder under `OnlyCue/`, add it as a `sources` path in `
 - `docs/superpowers/specs/` — approved specs.
 - `docs/superpowers/plans/` — implementation plans + reusable artifacts (issue body markdown, setup scripts).
 - `OnlyCue/` — app source, organized by subsystem:
-  - `App/` — entry point and lifecycle; `Document/` — `ProjectModel`, schema, and migrations (`ProjectModel.currentSchemaVersion` is the source of truth — v22 as of 2026-08-28); `Commands/` — the `CueCommands` mutation seam.
+  - `App/` — entry point and lifecycle; `Document/` — `ProjectModel`, schema, and migrations (`ProjectModel.currentSchemaVersion` is the source of truth — v23 as of 2026-12-23); `Commands/` — the `CueCommands` mutation seam.
   - `UI/` — SwiftUI views and the `DS` design-system tokens (`UI/DesignSystem/`); `Media/` — media import and waveform; `Tempo/` — tempo / beat grid.
-  - Show-control integrations: `MA2/` (grandMA2), `MIDI/`, `OSC/`, `LTC/` (linear timecode).
+  - Show-control integrations: `MA2/` (grandMA2), `MIDI/` (MIDI control and MTC output), `OSC/`, `LTC/` (linear timecode).
   - `Update/` — in-app updates; `Resources/`, `Utilities/` — assets and shared helpers.
 - `OnlyCueTests/`, `OnlyCueUITests/` — tests.
+- `windows/` — the C# core of the Windows port (`OnlyCue.Core`) and its tests. `golden/` — the vectors both platforms must reproduce. Swift is the source of truth: when a Swift contract changes, update the golden file and mirror the change in C#.
+- `scripts/dev/` — the local test gate; `scripts/ci/` — its helpers; `.githooks/` — the pre-push hook.
 
 ## SwiftUI / UI conventions
 
@@ -98,7 +101,7 @@ When capturing screenshots for README/docs, always use real screenshots via XCTe
 
 ### Issue tracker
 
-Issues are tracked as GitHub issues in `chienchuanw/only-cue` via the `gh` CLI. See `docs/agents/issue-tracker.md`.
+Issues are tracked as GitHub issues in `take-two-studio/only-cue-app` (transferred from `chienchuanw/only-cue`; old URLs redirect) via the `gh` CLI. See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 
@@ -106,4 +109,4 @@ Canonical triage vocabulary — `needs-triage`, `needs-info`, `ready-for-agent`,
 
 ### Domain docs
 
-Single-context — an optional `CONTEXT.md` at the repo root (the domain glossary, created lazily when terms actually get resolved; it may not exist yet); ADRs in `docs/decisions.md`. See `docs/agents/domain.md`.
+Single-context — `CONTEXT.md` at the repo root is the domain glossary, including which terms stay in English in the zh-Hant localization; ADRs in `docs/decisions.md`. See `docs/agents/domain.md`.
