@@ -105,7 +105,8 @@ per clone with `make setup`.
   count. Rewording a commit or editing docs keeps the record.
 - `make verify-ui` drives the real desktop. It needs an unlocked screen, with OnlyCue closed, and
   takes over the mouse and keyboard until it finishes. The first run on a Mac asks for a password to
-  enable UI automation. It backs up OnlyCue's preferences and restores them afterwards.
+  enable UI automation. Hide windows that float above other apps, such as a drop-down terminal: the
+  script waits up to a minute for that, then warns and goes ahead. It backs up OnlyCue's preferences and restores them afterwards.
 - `git push --no-verify` skips the hook, and merging on GitHub never runs it. Nothing tests `dev`
   after a merge, so two PRs that only break together surface at the release gate.
 

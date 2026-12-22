@@ -55,6 +55,18 @@ cleanup() {
   restore_preferences
 }
 
+# A window that floats above other apps, such as a drop-down terminal, takes the
+# clicks meant for OnlyCue. Waits because this may be the very window the command
+# was typed in; goes ahead in the end because the overlap may be harmless.
+covering=""
+for attempt in {1..30}; do
+  covering="$(swift scripts/dev/covering-windows.swift | paste -sd, -)"
+  [ -n "$covering" ] || break
+  [ "$attempt" -gt 1 ] || echo "verify-ui: hide the floating window of: $covering (waiting up to 1 minute)"
+  sleep 2
+done
+[ -z "$covering" ] || echo "verify-ui: the screen is still covered by $covering; clicks there will fail." >&2
+
 # Every UI-test launch wipes the app's preferences, and on this Mac those are
 # the user's own. A leftover backup means an earlier run was killed outright.
 restore_preferences
@@ -77,6 +89,8 @@ status=${PIPESTATUS[0]}
 
 if [ "$status" -ne 0 ]; then
   echo "verify-ui: failed. Raw log: $log" >&2
+  blockers="$(sed -n "s/.*Window at .* from Application '\([^']*\)'.*/\1/p" "$log" | sort -u | paste -sd, -)"
+  [ -z "$blockers" ] || echo "Covered during the run by: $blockers. Hide it and rerun." >&2
 elif [ "$baseline" -eq 0 ]; then
   scripts/dev/verify-record.sh finish verify-ui "$tested"
 fi

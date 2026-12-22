@@ -19,6 +19,7 @@ check() { # label, then a command that must succeed
   else printf '  FAIL  %s\n        output: %s\n' "$label" "$out"; failed=$((failed + 1)); fi
 }
 says() { case "$out" in *"$1"*) return 0 ;; esac; return 1; }
+lacks() { ! says "$1"; }
 called() { grep -q -- "$1" "$tmp/calls"; }
 not_called() { ! called "$1"; }
 recorded() { (cd "$repo" && scripts/dev/verify-record.sh has verify-ui HEAD); }
@@ -28,7 +29,8 @@ repo="$tmp/repo"
 bin="$tmp/bin"
 mkdir -p "$bin" "$repo/scripts/dev" "$repo/scripts/ci" "$repo/OnlyCue"
 cp "$repo_root"/scripts/dev/verify-ui.sh "$repo_root"/scripts/dev/verify-record.sh \
-   "$repo_root"/scripts/dev/ui-baseline-suites.txt "$repo/scripts/dev/"
+   "$repo_root"/scripts/dev/ui-baseline-suites.txt \
+   "$repo_root"/scripts/dev/covering-windows.swift "$repo/scripts/dev/"
 cp "$repo_root/scripts/ci/run-with-watchdog.sh" "$repo/scripts/ci/"
 echo app >"$repo/OnlyCue/App.swift"
 echo "logs/" >"$repo/.gitignore"
@@ -46,13 +48,23 @@ fake pkill </dev/null
 fake killall </dev/null
 fake caffeinate </dev/null
 fake xcbeautify <<<'cat'
-fake automationmodetool </dev/null
+# Keeps the polling loops quick without letting them spin.
+fake sleep <<<'/bin/sleep 0.05'
+# Reports a covering window for the first $covered_polls calls.
+covered_polls=0
+fake swift <<E2
+n=\$(cat '$tmp/polls'); echo \$((n - 1)) >'$tmp/polls'
+[ "\$n" -gt 0 ] && echo Ghostty; true
+E2
+test_output=""
 fake defaults <<E2
 case "\$1" in export) cp '$tmp/prefs' "\$3" ;; import) cp "\$3" '$tmp/prefs' ;; delete) : >'$tmp/prefs' ;; esac
 E2
 
 run() { # locked? app-running? xcodebuild-test-exit [args]
   : >"$tmp/calls"
+  echo "$covered_polls" >"$tmp/polls"
+  echo "$test_output" >"$tmp/test-output"
   if [ "$1" = yes ]; then
     fake ioreg <<<'printf "<key>CGSSessionScreenIsLocked</key>\n<true/>\n"'
   else
@@ -60,7 +72,7 @@ run() { # locked? app-running? xcodebuild-test-exit [args]
   fi
   if [ "$2" = yes ]; then fake pgrep <<<'exit 0'; else fake pgrep <<<'exit 1'; fi
   # The app wipes its own defaults on every UI-test launch.
-  fake xcodebuild <<<"case \"\$1\" in test-without-building) echo wiped >'$tmp/prefs'; exit $3 ;; esac"
+  fake xcodebuild <<<"case \"\$1\" in test-without-building) echo wiped >'$tmp/prefs'; cat '$tmp/test-output'; exit $3 ;; esac"
   shift 3
   out="$(cd "$repo" && PATH="$bin:$PATH" scripts/dev/verify-ui.sh "$@" 2>&1)"
   status=$?
@@ -109,6 +121,26 @@ echo original >"$backup"; echo wiped >"$tmp/prefs"
 run no no 0
 check "exits 0" exits 0
 check "restores the older backup" prefs_are original
+
+echo "a window covering the app is waited out"
+covered_polls=3
+run no no 0
+check "exits 0" exits 0
+check "names the app to hide" says "Ghostty"
+check "does not warn once it is gone" lacks "still covered"
+
+echo "a window that never goes away does not block the run"
+covered_polls=9999
+run no no 0
+check "runs anyway" exits 0
+check "warns" says "still covered"
+covered_polls=0
+
+echo "a failure names the app that got in the way"
+test_output="    t = 5s Window at {{1, 3}, {6, 1}} from Application 'com.example.floater'"
+run no no 65
+check "exits non-zero" exits 65
+check "names it" says "Covered during the run by: com.example.floater"
 
 printf '\n%s passed, %s failed\n' "$passed" "$failed"
 [ "$failed" -eq 0 ]
