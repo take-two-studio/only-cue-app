@@ -117,7 +117,7 @@ private struct VideoPosterPreview<Fallback: View>: View {
             } else if let image {
                 Image(decorative: image, scale: 1)
                     .resizable()
-                    .aspectRatio(contentMode: .fill)
+                    .scaledToFill()
             } else {
                 ProgressView().controlSize(.small)
             }
