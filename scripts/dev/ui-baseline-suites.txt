@@ -1,0 +1,8 @@
+AudioSettingsScreenshotTests
+DocumentViewModeScreenshotTests
+LyricsLaneEditingUITests
+OSCMonitorScreenshotTests
+ShowModeUITests
+TempoGridOverlayScreenshotTests
+TimecodeSettingsSheetScreenshotTests
+TransportBarScreenshotTests

@@ -1,0 +1,39 @@
+#!/bin/bash
+# Refuses to push source that has not passed the local suites (#865).
+# Enable with `make setup`. It checks records and runs no tests itself.
+# Rules: docs/superpowers/specs/2026-12-23-local-first-ci-design.md
+
+set -uo pipefail
+
+record="$(git rev-parse --show-toplevel)/scripts/dev/verify-record.sh"
+missing=""
+
+need() { # kind commit
+  "$record" has "$1" "$2" && return
+  case " $missing " in *" $1 "*) ;; *) missing="$missing $1" ;; esac
+}
+
+while read -r _ local_oid remote_ref _; do
+  case "$local_oid" in *[!0]*) ;; *) continue ;; esac   # deletion
+  case "$remote_ref" in refs/heads/*) ;; *) continue ;; esac
+
+  base=""
+  if [ "$remote_ref" != refs/heads/main ]; then
+    base="$(git merge-base "$local_oid" refs/remotes/origin/dev 2>/dev/null)"
+  fi
+
+  for kind in verify verify-ui; do
+    if [ -n "$base" ] && "$record" same "$kind" "$base" "$local_oid"; then
+      continue
+    fi
+    need "$kind" "$local_oid"
+  done
+done
+
+[ -z "$missing" ] && exit 0
+
+{
+  echo "pre-push: this source has not passed the local tests. Commit, then run:"
+  for kind in $missing; do echo "    make $kind"; done
+} >&2
+exit 1
