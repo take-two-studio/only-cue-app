@@ -4,7 +4,7 @@ A native macOS app for lighting designers to plan cue lists against media. See `
 
 ## Feature workflow
 
-Follow the standard feature lifecycle: brainstorm/design → spec → plan → GitHub issue(s) → TDD implementation → CI green → PR → review → merge.
+Follow the standard feature lifecycle: brainstorm/design → spec → plan → GitHub issue(s) → TDD implementation → `make verify` / `make verify-ui` green → PR → review → merge.
 
 ## Pull requests
 
@@ -49,6 +49,10 @@ Never bundle spec/design files into feature or bug-fix commits — commit specs 
 - Branch name for issue work: `issues/<N>` (enforced by the `gh-dev` skill).
 - Issue branches base off `dev`. PRs merge into `dev`. Periodically `dev` is fast-forwarded into `main` for releases.
 - Do not push to `dev` or `main` directly except for repo-metadata work that has no review value (rare — e.g., post-merge README/status updates after a session).
+
+## Local test gate
+
+Tests run locally, not on GitHub. Run `make setup` once per clone; the pre-push hook then refuses source without a recorded pass. Commit first, then run `make verify`, plus `make verify-ui` when `OnlyCue/`, `OnlyCueUITests/` or `project.yml` changed. `make verify-ui` takes over the screen, so ask the user before starting it. Never use `git push --no-verify` unless the user asks. Details: `docs/verification.md#local-gate`.
 
 ## Bootstrapping the Xcode project
 

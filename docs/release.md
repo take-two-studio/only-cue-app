@@ -27,7 +27,7 @@ That's it. No Apple Developer Program enrollment, no certificates, no notarizati
 
 1. Bump `CFBundleShortVersionString` in `OnlyCue/Resources/Info.plist`. Bump `CFBundleVersion` to a strictly increasing integer.
 
-2. Make sure `dev` is green and you're on a clean working tree.
+2. On a clean working tree at the commit to release, run `make verify` and `make verify-ui`. Nothing tests `dev` after a merge, so this is the release gate; the pre-push hook refuses to push `main` without both.
 
 3. Build the .app (ad-hoc signed):
 
@@ -131,7 +131,7 @@ Tagging and `gh release create` belong to E10 (#12), which consumes the DMG prod
 - **Notary returns `Invalid` status** — fetch the log: `xcrun notarytool log <submission-id> --keychain-profile OnlyCueNotary`. Most common cause is unsigned embedded resources; the export step's `--options=runtime` flag plus `signingStyle=automatic` in `scripts/export-options.plist` should already cover this.
 - **`spctl --assess` says "rejected"** after staple (signed mode) — the staple may not have completed. Re-run `xcrun stapler staple build/export/OnlyCue.app` and try again.
 - **`create-dmg` complains about volume names** — make sure no DMG with the same volume name is already mounted (`hdiutil info`).
-- **"OnlyCue would like to access files in your Documents folder" on every rebuild** (unsigned mode, #634) — TCC binds the Documents grant to the app's code-signing identity, and every ad-hoc rebuild has a new `cdhash`, so macOS re-prompts per build. The real fix is a stable Developer ID signature (signed mode above). Mitigation on the dev/CI machine: keep the working checkout **outside** the TCC-protected folders (Documents/Desktop/Downloads) — the maintainer's checkout lives in `~/Projects/only-cue` and the self-hosted runner works in `~/github-runner/_work`, so UI-test launches never trip the prompt. A modal TCC dialog left on screen will wedge XCUITest runs on the shared dev/runner machine.
+- **"OnlyCue would like to access files in your Documents folder" on every rebuild** (unsigned mode, #634) — TCC binds the Documents grant to the app's code-signing identity, and every ad-hoc rebuild has a new `cdhash`, so macOS re-prompts per build. The real fix is a stable Developer ID signature (signed mode above). Mitigation on the development machine: keep the working checkout **outside** the TCC-protected folders (Documents/Desktop/Downloads) so UI-test launches never trip the prompt. A modal TCC dialog left on screen will wedge `make verify-ui`.
 
 ## Why no sandbox
 

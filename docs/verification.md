@@ -76,42 +76,41 @@ We deliberately keep UI tests minimal — they are slow and flaky. Coverage live
 
 #### Which suites run where
 
-CI splits `OnlyCueUITests` across two steps in `.github/workflows/ci.yml`:
+| Command | Selection |
+|---|---|
+| `make verify-ui` | the whole target, minus `scripts/dev/ui-baseline-suites.txt` |
+| `make ui-baseline` | only the suites in that file |
 
-| Step | Selection | When |
+Both read the same list, so a suite cannot fall between them (#812).
+`scripts/ci/check-ui-test-coverage.sh` catches names left behind by a rename.
+
+A suite belongs in the list only if it is a screenshot generator. A behavioral suite that is merely
+flaky does not qualify: parking it there means the regression it guards goes unverified, which is how
+the Mini Player key-window bug (#770) survived three releases. Promote or park a suite on
+measurement, never on the assumption that a fix worked (#819).
+
+### Local gate
+
+Tests run on the developer's Mac, and a pre-push hook checks that they passed (#865). Enable it once
+per clone with `make setup`.
+
+| Pushed change | `make verify` | `make verify-ui` |
 |---|---|---|
-| UI tests (behavioral) | the whole target, minus a `-skip-testing` list | push to `dev` |
-| UI baseline screenshots | an explicit `-only-testing` list | `workflow_dispatch` only |
+| `docs/` and `*.md` only | not needed | not needed |
+| Unit tests, C# core, tooling | required | not needed |
+| `OnlyCue/`, `OnlyCueUITests/`, `project.yml`, the UI-test scripts | required | required |
+| Anything, to `main` | required | required |
 
-The second list is meant to pick up exactly what the first one drops, so **every suite is selected
-by one step or the other**. The two were maintained by hand and independently, and six suites had
-fallen into the gap between them — compiled into the target, run by no job, so a regression in any
-of them landed on `dev` fully green (#812).
+- Commit first. A pass is recorded against the committed content, so a run on a dirty tree does not
+  count. Rewording a commit or editing docs keeps the record.
+- `make verify-ui` drives the real desktop. It needs an unlocked screen, with OnlyCue closed, and
+  takes over the mouse and keyboard until it finishes. The first run on a Mac asks for a password to
+  enable UI automation. It backs up OnlyCue's preferences and restores them afterwards.
+- `git push --no-verify` skips the hook, and merging on GitHub never runs it. Nothing tests `dev`
+  after a merge, so two PRs that only break together surface at the release gate.
 
-`scripts/ci/check-ui-test-coverage.sh` now enforces that the two lists are the same set, and runs in
-the "CI script tests" step on every push and PR. It also catches a suite listed in both (runs twice),
-a duplicated entry, and a name left behind by a rename. `scripts/ci/check-ui-test-coverage.test.sh`
-tests the guard itself — including that finding zero suites fails loudly rather than passing
-vacuously, since a guard that silently stops guarding is worse than none.
-
-A suite belongs in the baseline list only if it is a screenshot generator. A behavioral suite that is
-merely flaky on the self-hosted runner does not qualify: parking it there means the regression it
-guards is unverified on every push, which is how the Mini Player key-window bug (#770) survived three
-releases.
-
-Nine suites were parked there for exactly that disqualified reason and were promoted back to the
-behavioral step in #819. Measured 5× each locally under the CI flags first: eight were 5/5 clean, and
-`GeneralSettingsScreenshotTests` failed once in 25 (`⌘,` opened no Settings window inside 15 s).
-Twenty instrumented reruns could not reproduce it — activation succeeded, the app was frontmost, the
-window count went 1 → 2 every time — so the mechanism is still unproven. The handling is
-`SettingsWindowFinder.open(in:above:)`, which **retries the `⌘,` keystroke** rather than waiting
-longer, and prints the frontmost bundle id and window titles on each failed attempt so the next
-occurrence is self-describing. A suite is promoted on measurement, never on the assumption that a
-fix worked.
-
-Promoting a suite costs nothing in coverage: screenshots are `XCTAttachment`s written into the
-result bundle, so a promoted suite still captures them — on every push to `dev` rather than only when
-someone dispatches the workflow.
+GitHub Actions runs one job, the C# golden vectors on Windows, for non-draft PRs that touch
+`windows/`, `golden/` or `ci.yml`.
 
 ## Performance budgets
 
