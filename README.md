@@ -10,7 +10,6 @@ Import an audio or video file, preview it, and lay out a cue list: an ordered se
 
 [![Release](https://img.shields.io/github/v/release/chienchuanw/only-cue?sort=semver&color=6a66ee&label=release)](https://github.com/chienchuanw/only-cue/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/chienchuanw/only-cue/total?color=6a66ee&label=downloads)](https://github.com/chienchuanw/only-cue/releases)
-[![CI](https://img.shields.io/github/actions/workflow/status/chienchuanw/only-cue/ci.yml?branch=dev&label=CI)](https://github.com/chienchuanw/only-cue/actions/workflows/ci.yml)
 ![Platform](https://img.shields.io/badge/macOS-14%2B-000000?logo=apple)
 ![Swift](https://img.shields.io/badge/Swift-5.10-F05138?logo=swift&logoColor=white)
 ![SwiftUI](https://img.shields.io/badge/UI-SwiftUI-0A84FF)
@@ -93,7 +92,8 @@ Requires macOS 14 (Sonoma) or later, Apple silicon or Intel. Prefer to avoid the
 OnlyCue's Xcode project is generated from `project.yml` via [XcodeGen](https://github.com/yonaskolb/XcodeGen) and is not committed.
 
 ```bash
-brew install xcodegen swiftlint   # one-time
+brew install xcodegen swiftlint dotnet   # one-time
+make setup                        # one-time: enables the pre-push hook
 xcodegen generate                 # produces OnlyCue.xcodeproj from project.yml
 open OnlyCue.xcodeproj
 ```
@@ -101,9 +101,11 @@ open OnlyCue.xcodeproj
 Run tests and lint:
 
 ```bash
-xcodebuild test -project OnlyCue.xcodeproj -scheme OnlyCue -destination 'platform=macOS'
-swiftlint --strict
+make verify      # lint, build, unit tests, C# core
+make verify-ui   # UI tests; needs an unlocked screen and takes it over
 ```
+
+The pre-push hook refuses source that has not passed them; see [`docs/verification.md`](docs/verification.md#local-gate).
 
 Re-run `xcodegen generate` whenever `project.yml`, `Info.plist`, or the source folder structure changes. Building an installer DMG: `bash scripts/build-release.sh && bash scripts/make-dmg.sh` (default `RELEASE_MODE=unsigned`; see [`docs/release.md`](docs/release.md)).
 
