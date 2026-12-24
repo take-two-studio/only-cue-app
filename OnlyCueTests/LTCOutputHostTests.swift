@@ -155,4 +155,42 @@ final class LTCOutputHostTests: XCTestCase {
 
         XCTAssertEqual(filteredOnArrival, [true, true])
     }
+
+    /// Clicking through clips quickly: a slow file must not land on top of the
+    /// clip picked after it.
+    func test_aClipSwitchedAwayFromWhileLoading_isNotLoaded() async throws {
+        let first = try makeClip(.auto)
+        let second = try makeClip(.auto)
+        let document = makeDocument([first, second])
+        let engine = PlayerEngine()
+
+        let slow = Task { try await MediaImporter.loadActive(into: document, engine: engine) }
+        await Task.yield()
+        CueCommands.setActiveItem(id: second.id, in: document)
+        try await slow.value
+
+        XCTAssertNil(engine.loadedItem)
+    }
+
+    /// Two loads of one clip can overlap (selecting it, and stepping to it to play).
+    /// Play must wait for the new clip instead of starting the outgoing one.
+    func test_playWhileAClipIsBeingPrepared_startsThatClip() async throws {
+        let clip = try makeClip(.auto)
+        let url = try XCTUnwrap(urls.first)
+        let engine = PlayerEngine()
+        await engine.load(asset: AVURLAsset(url: url), for: UUID())
+        let (gate, openGate) = AsyncStream<Void>.makeStream()
+        engine.prepareItem = { _, _ in for await _ in gate {} }
+
+        let load = Task { await engine.load(asset: AVURLAsset(url: url), for: clip.id) }
+        try await Task.sleep(for: .milliseconds(50))
+        engine.play()
+        XCTAssertEqual(engine.player.rate, 0, "the outgoing clip must not start")
+        openGate.finish()
+        await load.value
+
+        XCTAssertEqual(engine.loadedClipID, clip.id)
+        XCTAssertGreaterThan(engine.player.rate, 0)
+        engine.pause()
+    }
 }

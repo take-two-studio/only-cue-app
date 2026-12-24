@@ -33,6 +33,12 @@ final class PlayerEngine {
     /// does not replace the one that came after it.
     @ObservationIgnored
     private var loadGeneration = 0
+    /// True while the next item is being prepared: `player` still holds the
+    /// outgoing one, so `play()` waits rather than starting that.
+    @ObservationIgnored
+    private var isPreparing = false
+    @ObservationIgnored
+    private var playsWhenPrepared = false
 
     /// User-facing playback rate. Range `[0.1, 3.0]`, snapped to 0.1.
     /// Distinct from `rate`, which reflects `AVPlayer.rate` (0 when paused).
@@ -105,14 +111,20 @@ final class PlayerEngine {
         item.audioTimePitchAlgorithm = .spectral
         loadGeneration += 1
         let generation = loadGeneration
+        isPreparing = true
         await prepareItem?(item, clipID)
         guard generation == loadGeneration else { return }
+        isPreparing = false
         player.replaceCurrentItem(with: item)
         loadedClipID = clipID
         loadedItem = item
         rebindEndOfMediaObserver(to: item)
         rate = 0
         currentTime = 0
+        if playsWhenPrepared {
+            playsWhenPrepared = false
+            play()
+        }
         if let cmDuration = try? await asset.load(.duration) {
             duration = CMTimeGetSeconds(cmDuration)
         }
@@ -120,6 +132,8 @@ final class PlayerEngine {
 
     func unload() async {
         loadGeneration += 1
+        isPreparing = false
+        playsWhenPrepared = false
         wantsToPlay = false
         player.pause()
         player.replaceCurrentItem(with: nil)
@@ -133,6 +147,10 @@ final class PlayerEngine {
 
     func play() {
         wantsToPlay = true
+        guard !isPreparing else {
+            playsWhenPrepared = true
+            return
+        }
         outputLatency = outputLatencyProvider()
         player.play()
         // Set after play() so AVPlayer's timeControlStatus flips first; otherwise
@@ -149,6 +167,7 @@ final class PlayerEngine {
 
     func pause() {
         wantsToPlay = false
+        playsWhenPrepared = false
         player.pause()
         rate = player.rate
     }
