@@ -116,8 +116,23 @@ per clone with `make setup`.
 - `git push --no-verify` skips the hook, and merging on GitHub never runs it. Nothing tests `dev`
   after a merge, so two PRs that only break together surface at the release gate.
 
-GitHub Actions runs one job, the C# golden vectors on Windows, for non-draft PRs that touch
-`windows/`, `golden/` or `ci.yml`.
+GitHub Actions runs one job on Windows for non-draft PRs that touch `windows/`, `golden/` or
+`ci.yml`: the C# golden vectors (`OnlyCue.sln`), then the whole Windows solution
+(`OnlyCue.Windows.slnx` — the WinUI app builds and its headless tests run).
+
+### Windows app (#870)
+
+The WinUI app cannot build on a Mac, so its own checks run on a Windows machine
+([`windows/README.md`](../windows/README.md#test)):
+
+| Layer | Command | Runs where |
+|---|---|---|
+| Core, Services, view models (ported Swift tests + golden vectors) | `dotnet test windows/OnlyCue.sln` | Mac (`make verify`) and Windows |
+| Platform (Media Foundation, WASAPI, winmm) | `dotnet test windows/OnlyCue.Platform.Windows.Tests` | Windows; device tests skip without hardware |
+| UI acceptance (FlaUI over the real app) | `ONLYCUE_UI_TESTS=1 dotnet test windows/OnlyCue.App.UITests` | Windows, unlocked screen, OnlyCue closed |
+
+The pre-push hook records `make verify`, which needs a Mac: a Windows-only change still has to
+pass it there before it is pushed.
 
 ## Performance budgets
 

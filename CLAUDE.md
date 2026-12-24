@@ -78,7 +78,7 @@ If you add a new source folder under `OnlyCue/`, add it as a `sources` path in `
   - Show-control integrations: `MA2/` (grandMA2), `MIDI/` (MIDI control and MTC output), `OSC/`, `LTC/` (linear timecode).
   - `Update/` — in-app updates; `Resources/`, `Utilities/` — assets and shared helpers.
 - `OnlyCueTests/`, `OnlyCueUITests/` — tests.
-- `windows/` — the C# core of the Windows port (`OnlyCue.Core`) and its tests. `golden/` — the vectors both platforms must reproduce. Swift is the source of truth: when a Swift contract changes, update the golden file and mirror the change in C#.
+- `windows/` — the Windows port (WinUI 3 + .NET 10; see `windows/README.md`). `OnlyCue.sln` holds only the `net10.0` projects (Core, Services, ViewModels and their tests) so `make verify` builds it on the Mac; `OnlyCue.Windows.slnx` adds the WinUI app, the NAudio platform layer and the FlaUI UI tests. Model mutations go through the C# `CueCommands` port, as on macOS. `golden/` — the vectors both platforms must reproduce. Swift is the source of truth: when a Swift contract changes, update the golden file and mirror the change in C#.
 - `scripts/dev/` — the local test gate; `scripts/ci/` — its helpers; `.githooks/` — the pre-push hook.
 
 ## SwiftUI / UI conventions

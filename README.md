@@ -109,6 +109,19 @@ The pre-push hook refuses source that has not passed them; see [`docs/verificati
 
 Re-run `xcodegen generate` whenever `project.yml`, `Info.plist`, or the source folder structure changes. Building an installer DMG: `bash scripts/build-release.sh && bash scripts/make-dmg.sh` (default `RELEASE_MODE=unsigned`; see [`docs/release.md`](docs/release.md)).
 
+### Windows
+
+A WinUI 3 port lives in [`windows/`](windows/README.md) and opens the same `.cuelist` documents. It needs only the .NET 10 SDK:
+
+```powershell
+dotnet build windows/OnlyCue.Windows.slnx
+dotnet run --project windows/OnlyCue.App
+dotnet test windows/OnlyCue.Windows.slnx
+powershell -ExecutionPolicy Bypass -File windows/scripts/publish.ps1   # self-contained zip
+```
+
+See [`windows/README.md`](windows/README.md) for the layout, UI tests and the differences from macOS.
+
 ## Tech stack
 
 | | |
