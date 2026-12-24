@@ -120,19 +120,19 @@ public sealed partial class WaveformCanvas : UserControl
 
     private double VisibleDuration => Duration / Math.Max(1, ViewModel?.Zoom ?? 1);
 
-    private float Width => (float)Math.Max(1, ActualWidth);
+    private float ViewWidth => (float)Math.Max(1, ActualWidth);
 
-    private float Height => (float)Math.Max(1, ActualHeight);
+    private float ViewHeight => (float)Math.Max(1, ActualHeight);
 
     private bool HasLyrics => ViewModel?.LyricMarkers.Count > 0;
 
     private float EnvelopeTop => RulerHeight + MarkerHeadHeight;
 
-    private float EnvelopeBottom => Height - (HasLyrics ? LyricLaneHeight : 0) - (_scroll.Visibility == Visibility.Visible ? 12 : 0);
+    private float EnvelopeBottom => ViewHeight - (HasLyrics ? LyricLaneHeight : 0) - (_scroll.Visibility == Visibility.Visible ? 12 : 0);
 
-    private float TimeToX(double time) => (float)((time - _viewStart) / VisibleDuration * Width);
+    private float TimeToX(double time) => (float)((time - _viewStart) / VisibleDuration * ViewWidth);
 
-    private double XToTime(double x) => _viewStart + x / Width * VisibleDuration;
+    private double XToTime(double x) => _viewStart + x / ViewWidth * VisibleDuration;
 
     public void Invalidate()
     {
@@ -203,7 +203,7 @@ public sealed partial class WaveformCanvas : UserControl
     {
         var ds = args.DrawingSession;
         ds.Antialiasing = CanvasAntialiasing.Antialiased;
-        ds.FillRectangle(0, 0, Width, Height, Token("DSColorSurfaceSunken"));
+        ds.FillRectangle(0, 0, ViewWidth, ViewHeight, Token("DSColorSurfaceSunken"));
         if (ViewModel is not { } vm)
         {
             return;
@@ -221,13 +221,13 @@ public sealed partial class WaveformCanvas : UserControl
     {
         var tickColor = Token("DSColorBorderStrong");
         var labelColor = Token("DSColorTextTertiary");
-        var interval = NiceInterval(VisibleDuration / Math.Max(1, Width / 90));
+        var interval = NiceInterval(VisibleDuration / Math.Max(1, ViewWidth / 90));
         using var format = new CanvasTextFormat { FontFamily = "Cascadia Mono", FontSize = 9 };
         var first = Math.Floor(_viewStart / interval) * interval;
         for (var t = first; t <= _viewStart + VisibleDuration + interval; t += interval)
         {
             var x = TimeToX(t);
-            if (x < -40 || x > Width + 40)
+            if (x < -40 || x > ViewWidth + 40)
             {
                 continue;
             }
@@ -236,7 +236,7 @@ public sealed partial class WaveformCanvas : UserControl
             ds.DrawText(FormatRuler(t, interval), x + 3, 2, labelColor, format);
         }
 
-        ds.DrawLine(0, RulerHeight, Width, RulerHeight, Token("DSColorBorder"));
+        ds.DrawLine(0, RulerHeight, ViewWidth, RulerHeight, Token("DSColorBorder"));
     }
 
     private static double NiceInterval(double raw)
@@ -265,7 +265,7 @@ public sealed partial class WaveformCanvas : UserControl
         foreach (var line in vm.GridLines)
         {
             var x = TimeToX(line.Time);
-            if (x >= 0 && x <= Width)
+            if (x >= 0 && x <= ViewWidth)
             {
                 ds.DrawLine(x, EnvelopeTop, x, EnvelopeBottom, line.IsDownbeat ? bar : beat, line.IsDownbeat ? 1.2f : 0.6f);
             }
@@ -283,7 +283,7 @@ public sealed partial class WaveformCanvas : UserControl
         var outline = Token("DSColorWaveformPeak");
         var lanes = vm.SplitChannels ? data.ChannelCount : 1;
         var laneHeight = (EnvelopeBottom - EnvelopeTop) / lanes;
-        var columns = (int)Width;
+        var columns = (int)ViewWidth;
         for (var lane = 0; lane < lanes; lane++)
         {
             var centre = EnvelopeTop + laneHeight * (lane + 0.5f);
@@ -333,13 +333,13 @@ public sealed partial class WaveformCanvas : UserControl
             return;
         }
 
-        var top = Height - LyricLaneHeight + 3 - (_scroll.Visibility == Visibility.Visible ? 12 : 0);
+        var top = ViewHeight - LyricLaneHeight + 3 - (_scroll.Visibility == Visibility.Visible ? 12 : 0);
         var chip = Token("DSColorLyric");
         using var format = new CanvasTextFormat { FontFamily = "Segoe UI", FontSize = 10, WordWrapping = CanvasWordWrapping.NoWrap };
         foreach (var lyric in vm.LyricMarkers)
         {
             var x = TimeToX(lyric.Time);
-            if (x < -150 || x > Width)
+            if (x < -150 || x > ViewWidth)
             {
                 continue;
             }
@@ -364,7 +364,7 @@ public sealed partial class WaveformCanvas : UserControl
         foreach (var marker in vm.Markers)
         {
             var x = TimeToX(marker.Time);
-            if (x < -10 || x > Width + 10)
+            if (x < -10 || x > ViewWidth + 10)
             {
                 continue;
             }
@@ -389,7 +389,7 @@ public sealed partial class WaveformCanvas : UserControl
     private void DrawPlayhead(CanvasDrawingSession ds, WaveformViewModel vm)
     {
         var x = TimeToX(vm.PlayheadTime);
-        if (x < 0 || x > Width)
+        if (x < 0 || x > ViewWidth)
         {
             return;
         }
@@ -429,7 +429,7 @@ public sealed partial class WaveformCanvas : UserControl
 
         Focus(FocusState.Pointer);
         var point = e.GetCurrentPoint(this).Position;
-        if (_scroll.Visibility == Visibility.Visible && point.Y > Height - 14)
+        if (_scroll.Visibility == Visibility.Visible && point.Y > ViewHeight - 14)
         {
             return;
         }
@@ -515,7 +515,7 @@ public sealed partial class WaveformCanvas : UserControl
                 vm.ZoomOut();
             }
 
-            _viewStart = Math.Clamp(anchorTime - anchorX / Width * VisibleDuration, 0, Math.Max(0, Duration - VisibleDuration));
+            _viewStart = Math.Clamp(anchorTime - anchorX / ViewWidth * VisibleDuration, 0, Math.Max(0, Duration - VisibleDuration));
             Invalidate();
             e.Handled = true;
             return;

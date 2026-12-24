@@ -32,7 +32,7 @@ public sealed partial class LyricsPane : UserControl
 
     public LyricsPane()
     {
-        _count.Style = Style("DSSmall");
+        _count.Style = Look("DSSmall");
         var paste = new Button { Content = L.T("Paste Lyrics from Clipboard") };
         paste.Click += async (_, _) => await PasteAsync();
         AutomationProperties.SetAutomationId(paste, "pasteLyricsButton");
@@ -45,7 +45,7 @@ public sealed partial class LyricsPane : UserControl
         };
 
         var header = new Grid();
-        header.Children.Add(new TextBlock { Text = L.T("LYRICS"), Style = Style("DSSectionHeader") });
+        header.Children.Add(new TextBlock { Text = L.T("LYRICS"), Style = Look("DSSectionHeader") });
         _count.HorizontalAlignment = HorizontalAlignment.Right;
         header.Children.Add(_count);
 
@@ -53,9 +53,9 @@ public sealed partial class LyricsPane : UserControl
         content.Children.Add(header);
         content.Children.Add(paste);
         content.Children.Add(_offset);
-        content.Children.Add(new TextBlock { Text = L.T("Unplaced · Next to place"), Style = Style("DSSectionHeader") });
+        content.Children.Add(new TextBlock { Text = L.T("Unplaced · Next to place"), Style = Look("DSSectionHeader") });
         content.Children.Add(_unplaced);
-        content.Children.Add(new TextBlock { Text = L.T("Placed"), Style = Style("DSSectionHeader") });
+        content.Children.Add(new TextBlock { Text = L.T("Placed"), Style = Look("DSSectionHeader") });
         content.Children.Add(_placed);
 
         Content = new Border
@@ -68,7 +68,7 @@ public sealed partial class LyricsPane : UserControl
         AutomationProperties.SetAutomationId(this, "lyricsInspector");
     }
 
-    private static Style Style(string key) => (Style)Application.Current.Resources[key];
+    private static Style Look(string key) => (Style)Application.Current.Resources[key];
 
     public DocumentViewModel? Document
     {
@@ -143,7 +143,7 @@ public sealed partial class LyricsPane : UserControl
 
         if (lyrics.Unplaced.Count == 0)
         {
-            _unplaced.Children.Add(new TextBlock { Text = L.T("All lines are placed."), Style = Style("DSSmall") });
+            _unplaced.Children.Add(new TextBlock { Text = L.T("All lines are placed."), Style = Look("DSSmall") });
         }
 
         foreach (var row in lyrics.Placed)
@@ -152,7 +152,7 @@ public sealed partial class LyricsPane : UserControl
             line.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(64) });
             line.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            var time = new TextBlock { Text = row.TimeText, Style = Style("DSMonoSmall"), VerticalAlignment = VerticalAlignment.Center };
+            var time = new TextBlock { Text = row.TimeText, Style = Look("DSMonoSmall"), VerticalAlignment = VerticalAlignment.Center };
             var text = new TextBox { Text = row.Text, PlaceholderText = L.T("lyric line") };
             var id = row.Id;
             text.LostFocus += (_, _) => _document.Lyrics.CommitText(id, text.Text);
