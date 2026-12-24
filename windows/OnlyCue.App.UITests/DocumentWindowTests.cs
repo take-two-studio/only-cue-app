@@ -126,6 +126,40 @@ public sealed class DocumentWindowTests
     }
 
     [UiFact]
+    public void Save_WritesADocumentThatReopensWithTheNewCue()
+    {
+        // Scenario: open a macOS document on Windows — "saving it writes a document macOS can open"
+        var workDir = Path.Combine(Path.GetTempPath(), "onlycue-ui-" + Guid.NewGuid().ToString("N")[..8]);
+        Directory.CreateDirectory(workDir);
+        var path = MakeDocument(workDir);
+        using var app = AppSession.Launch(path);
+        app.Find("audioWaveform").Click();
+        app.Press(VirtualKeyShort.KEY_M);
+        Assert.True(app.WaitUntil(() => app.Find("documentTitle").Name.StartsWith("•", StringComparison.Ordinal)));
+
+        app.Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_S);
+
+        Assert.True(app.WaitUntil(() => !app.Find("documentTitle").Name.StartsWith("•", StringComparison.Ordinal)));
+        var saved = CueListDocument.DecodeModel(File.ReadAllBytes(path));
+        Assert.Single(saved.Items[0].Cues);
+        Assert.Equal("OCUE"u8.ToArray(), File.ReadAllBytes(path)[..4]);
+    }
+
+    [UiFact]
+    public void LyricMode_ShowsTheLyricsInspector()
+    {
+        var workDir = Path.Combine(Path.GetTempPath(), "onlycue-ui-" + Guid.NewGuid().ToString("N")[..8]);
+        Directory.CreateDirectory(workDir);
+        using var app = AppSession.Launch(MakeDocument(workDir));
+        app.Find("audioWaveform").Click();
+
+        app.Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_2);
+
+        Assert.NotNull(app.Find("pasteLyricsButton"));
+        Assert.Contains("Lyric", app.Find("editorModeSubtitle").Name);
+    }
+
+    [UiFact]
     public void Settings_OpensWithItsTabs()
     {
         using var app = AppSession.Launch();
