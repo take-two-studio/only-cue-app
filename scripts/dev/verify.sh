@@ -8,7 +8,19 @@ cd "$(dirname "$0")/../.." || exit 1
 
 tested="$(scripts/dev/verify-record.sh begin verify)"
 out="$(mktemp -d)"
-trap 'rm -rf "$out"' EXIT
+passed=0
+cleanup() {
+  rm -rf "$out"
+  # A failed run's result bundle is in the build.
+  if [ "$passed" -eq 1 ]; then
+    scripts/dev/clean-test-artifacts.sh --build
+  else
+    scripts/dev/clean-test-artifacts.sh
+  fi
+}
+trap cleanup EXIT
+# An earlier run that was killed outright never got to clean up.
+scripts/dev/clean-test-artifacts.sh
 failed=""
 
 names=()
@@ -27,6 +39,7 @@ start watchdog-tests scripts/ci/run-with-watchdog.test.sh
 start ui-suite-list scripts/ci/check-ui-test-coverage.test.sh
 start record-tests scripts/dev/verify-record.test.sh
 start verify-ui-tests scripts/dev/verify-ui.test.sh
+start clean-tests scripts/dev/clean-test-artifacts.test.sh
 # The projects target net10.0; roll forward when only a newer runtime exists.
 start dotnet env DOTNET_ROLL_FORWARD=Major dotnet test windows/OnlyCue.sln --configuration Release
 
@@ -54,5 +67,6 @@ echo "ok    build"
 killall -9 testmanagerd 2>/dev/null
 xcode test-without-building -only-testing:OnlyCueTests -parallel-testing-enabled NO || exit 1
 echo "ok    unit tests"
+passed=1
 
 scripts/dev/verify-record.sh finish verify "$tested"

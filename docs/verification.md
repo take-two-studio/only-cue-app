@@ -107,6 +107,10 @@ per clone with `make setup`.
   takes over the mouse and keyboard until it finishes. The first run on a Mac asks for a password to
   enable UI automation. Hide windows that float above other apps, such as a drop-down terminal: the
   script waits up to a minute for that, then warns and goes ahead. It backs up OnlyCue's preferences and restores them afterwards.
+- Both clean up after themselves (#869): seeded files, test preferences and, after a pass, this
+  clone's DerivedData, so the next run builds from scratch. A failed run keeps DerivedData because the
+  result bundle is in it, `make ui-baseline` keeps it for the screenshots, and nothing removes it
+  while Xcode is open. After running tests from Xcode, use `make clean-tests`.
 - `git push --no-verify` skips the hook, and merging on GitHub never runs it. Nothing tests `dev`
   after a merge, so two PRs that only break together surface at the release gate.
 
