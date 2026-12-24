@@ -140,5 +140,5 @@ public interface IWaveformProvider
     /// <summary>Decodes <paramref name="path"/>'s audio and returns its
     /// envelope; <paramref name="progress"/> receives partial results so a long
     /// file streams in (as on macOS).</summary>
-    Task<WaveformData?> LoadAsync(string path, IProgress<WaveformData>? progress, CancellationToken cancellationToken);
+    Task<WaveformData?> LoadAsync(string path, int? excludingChannel, IProgress<WaveformData>? progress, CancellationToken cancellationToken);
 }

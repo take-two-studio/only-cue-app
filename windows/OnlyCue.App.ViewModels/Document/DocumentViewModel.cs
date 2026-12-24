@@ -37,6 +37,8 @@ public sealed partial class DocumentViewModel : ObservableObject, IDisposable
         Transport = new TransportViewModel(this);
         Waveform = new WaveformViewModel(this);
         Lyrics = new LyricsViewModel(this);
+        Timecode = new TimecodeViewModel(this, services.StripedTimecode, services.StripedCache);
+        Timecode.TrackChanged += (_, _) => OnTimecodeTrackChanged();
 
         Document.Changed += OnDocumentChanged;
         Undo.Changed += OnUndoChanged;
@@ -67,6 +69,19 @@ public sealed partial class DocumentViewModel : ObservableObject, IDisposable
     public WaveformViewModel Waveform { get; }
 
     public LyricsViewModel Lyrics { get; }
+
+    public TimecodeViewModel Timecode { get; }
+
+    /// <summary>Whether LTC output is enabled in Settings → Audio (set by the app);
+    /// shows the LTC strip and the SMPTE readout.</summary>
+    [ObservableProperty]
+    private bool _ltcOutputEnabled;
+
+    partial void OnLtcOutputEnabledChanged(bool value)
+    {
+        Timecode.OnDocumentChanged();
+        Timecode.Tick(Engine.CurrentTime);
+    }
 
     public ProjectModel Model => Document.Model;
 
@@ -203,6 +218,11 @@ public sealed partial class DocumentViewModel : ObservableObject, IDisposable
             {
                 CueList.ClearSelection();
                 _ = ReloadActiveAsync();
+            }
+            else
+            {
+                Timecode.OnDocumentChanged();
+                OnTimecodeTrackChanged(); // e.g. the source-audio toggle changes the excluded channel
             }
         });
     }
@@ -351,18 +371,11 @@ public sealed partial class DocumentViewModel : ObservableObject, IDisposable
                 Engine.Play();
             }
 
-            var progress = new Progress<WaveformData>(partial =>
-            {
-                if (!cancellation.IsCancellationRequested)
-                {
-                    Waveform.Data = partial;
-                }
-            });
-            var data = await Services.Waveforms.LoadAsync(path, progress, cancellation.Token);
-            if (!cancellation.IsCancellationRequested)
-            {
-                Waveform.Data = data;
-            }
+            // Detection first, so a fast (cached or remembered) answer already
+            // shapes the first waveform; a slower one reloads it via TrackChanged.
+            _ = Timecode.RunAsync();
+            _waveformPath = path;
+            await LoadWaveformAsync(cancellation.Token);
         }
         catch (OperationCanceledException)
         {
@@ -371,6 +384,52 @@ public sealed partial class DocumentViewModel : ObservableObject, IDisposable
         {
             await Services.Dialogs.AlertAsync(L.T("Unsupported file"), exception.Message);
         }
+    }
+
+    private string? _waveformPath;
+    private int? _waveformExcluded;
+    private CancellationTokenSource? _waveformCancellation;
+
+    /// <summary>Decodes the active clip's waveform without its LTC channel when it
+    /// plays music only (v0.20, v0.22). Streams partial results as it goes.</summary>
+    private async Task LoadWaveformAsync(CancellationToken loadToken)
+    {
+        if (_waveformPath is not { } path)
+        {
+            return;
+        }
+
+        _waveformCancellation?.Cancel();
+        var cancellation = _waveformCancellation = CancellationTokenSource.CreateLinkedTokenSource(loadToken);
+        var excluded = _waveformExcluded = Timecode.ExcludedChannel;
+        var progress = new Progress<WaveformData>(partial =>
+        {
+            if (!cancellation.IsCancellationRequested)
+            {
+                Waveform.Data = partial;
+            }
+        });
+        try
+        {
+            var data = await Services.Waveforms.LoadAsync(path, excluded, progress, cancellation.Token);
+            if (!cancellation.IsCancellationRequested)
+            {
+                Waveform.Data = data;
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    private void OnTimecodeTrackChanged()
+    {
+        if (_waveformPath is not null && Timecode.ExcludedChannel != _waveformExcluded && _loadCancellation is { } load)
+        {
+            _ = LoadWaveformAsync(load.Token);
+        }
+
+        MediaLibrary.Refresh();
     }
 
     /// <summary>The channel muted for music-only playback: a striped item that

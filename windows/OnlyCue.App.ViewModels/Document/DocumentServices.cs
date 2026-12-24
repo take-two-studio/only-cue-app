@@ -12,7 +12,9 @@ public sealed record DocumentServices(
     IPlaybackEngine Engine,
     IMediaPathResolver PathResolver,
     IWaveformProvider Waveforms,
-    ISettingsStore Settings);
+    ISettingsStore Settings,
+    OnlyCue.Core.Ltc.IStripedTimecodeResolver? StripedTimecode = null,
+    OnlyCue.Core.Ltc.StripedTimecodeCache? StripedCache = null);
 
 /// <summary>The three editor modes. Mirrors Swift <c>EditorMode</c>
 /// (<c>OnlyCue/UI/EditorMode.swift</c>).</summary>

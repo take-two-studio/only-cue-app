@@ -55,6 +55,14 @@ public sealed partial class WaveformViewModel : ObservableObject
     [ObservableProperty]
     private IReadOnlyList<GridLine> _gridLines = [];
 
+    /// <summary>The measured valid extent of the clip's striped LTC (#793); the
+    /// waveform shades outside it. <c>null</c> = unbounded on that side.</summary>
+    [ObservableProperty]
+    private double? _validFrom;
+
+    [ObservableProperty]
+    private double? _validUntil;
+
     public double Duration
     {
         get

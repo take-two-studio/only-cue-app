@@ -10,7 +10,18 @@ namespace OnlyCue.Core.Ltc;
 /// waveform) resolves through it. Media resolution is injected (spec W3); unresolvable
 /// or unreadable media reads as "nothing", never as an error.
 /// </summary>
-public sealed class StripedTimecodeResolver
+/// <summary>What <see cref="StripedTimecodeHost"/> needs from the decoder side —
+/// an interface so a host can be driven by a fake in view-model tests.</summary>
+public interface IStripedTimecodeResolver
+{
+    Task<StripedTimecodeTrack?> StripedTimecodeAsync(MediaItem? item, CancellationToken cancellationToken = default);
+
+    Task<StripedTimecodeTrack?> FullFileStripedTimecodeAsync(MediaItem? item, int channel, CancellationToken cancellationToken = default);
+
+    Task<int> AudioChannelCountAsync(MediaItem? item, CancellationToken cancellationToken = default);
+}
+
+public sealed class StripedTimecodeResolver : IStripedTimecodeResolver
 {
     private readonly LtcAudioReader _reader;
     private readonly StripedTimecodeCache _cache;
@@ -142,7 +153,7 @@ public readonly struct StripedTimecodeKey : IEquatable<StripedTimecodeKey>
 /// </summary>
 public sealed class StripedTimecodeHost
 {
-    private readonly StripedTimecodeResolver _resolver;
+    private readonly IStripedTimecodeResolver _resolver;
     private readonly StripedTimecodeCache _cache;
     private readonly Func<Guid, MediaItem?> _findLiveItem;
     private readonly Action<StripedTimecodeTrack, Guid> _rememberLtc;
@@ -151,7 +162,7 @@ public sealed class StripedTimecodeHost
     /// <param name="rememberLtc">Swift <c>CueCommands.rememberLTC</c>.</param>
     /// <param name="refineRememberedLtc">Swift <c>CueCommands.refineRememberedLTC</c>.</param>
     public StripedTimecodeHost(
-        StripedTimecodeResolver resolver,
+        IStripedTimecodeResolver resolver,
         StripedTimecodeCache cache,
         Func<Guid, MediaItem?> findLiveItem,
         Action<StripedTimecodeTrack, Guid> rememberLtc,

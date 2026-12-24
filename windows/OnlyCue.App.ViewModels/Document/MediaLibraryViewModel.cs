@@ -176,6 +176,10 @@ public sealed partial class MediaItemRowViewModel : ObservableObject
     [ObservableProperty]
     private int _cueCount;
 
+    /// <summary>The compact `LTC` tag on clips with remembered timecode (#754).</summary>
+    [ObservableProperty]
+    private bool _hasLtc;
+
     public bool HasColor => ColorHex is not null;
 
     internal void Update(MediaItem item, bool isActive)
@@ -186,6 +190,7 @@ public sealed partial class MediaItemRowViewModel : ObservableObject
         IsActive = isActive;
         ColorHex = item.ColorHex;
         CueCount = item.Cues.Count;
+        HasLtc = item.RememberedLtc is not null && !item.LtcChannelSelection.DeniesLtc;
         StartTimecodeText = Core.Timecode.FromFrameCount(item.StartTimecodeFrames, _owner.Model.TimecodeSettings.Framerate).DisplayString;
         OnPropertyChanged(nameof(HasColor));
     }
