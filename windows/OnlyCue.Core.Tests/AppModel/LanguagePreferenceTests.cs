@@ -52,7 +52,7 @@ public sealed class LanguagePreferenceTests
     {
         LanguagePreference.Set(AppLanguage.TraditionalChinese, _settings);
         Assert.Equal(AppLanguage.TraditionalChinese, LanguagePreference.Current(_settings));
-        Assert.Equal(["zh-Hant"], AppleLanguages());
+        Assert.Equal(new[] { "zh-Hant" }, AppleLanguages());
         Assert.Equal("traditionalChinese", _settings.GetString(LanguagePreference.ChoiceKey));
     }
 
@@ -61,7 +61,7 @@ public sealed class LanguagePreferenceTests
     {
         LanguagePreference.Set(AppLanguage.English, _settings);
         Assert.Equal(AppLanguage.English, LanguagePreference.Current(_settings));
-        Assert.Equal(["en"], AppleLanguages());
+        Assert.Equal(new[] { "en" }, AppleLanguages());
     }
 
     [Fact]
