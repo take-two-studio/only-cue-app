@@ -34,6 +34,42 @@ final class WaveformBucketCoordinatorTests: XCTestCase {
         XCTAssertEqual(calls.count, 2, "each distinct key produces independently")
     }
 
+    /// Switching away and straight back: the abandoned decode takes a moment to
+    /// stop, and must not end the new one, which would leave the waveform loading
+    /// for good (#864).
+    func test_aCancelledProduction_doesNotEndTheOneThatReplacedIt() async throws {
+        let coordinator = WaveformBucketCoordinator()
+        let (gate, openGate) = AsyncStream<Void>.makeStream()
+        let abandoned = Task {
+            let stream = coordinator.stream(for: "key") {
+                // Detached, so it only ends once the gate opens, cancelled or not.
+                AsyncThrowingStream(unfolding: {
+                    await Task.detached { for await _ in gate {} }.value
+                    return nil
+                })
+            }
+            for try await _ in stream {}
+        }
+        try await Task.sleep(for: .milliseconds(100))
+        abandoned.cancel()
+        try await Task.sleep(for: .milliseconds(100))
+
+        let (replacement, produce) = AsyncThrowingStream<[WaveformBucket], Error>.makeStream()
+        let snapshots = Task {
+            var count = 0
+            for try await _ in coordinator.stream(for: "key", produce: { replacement }) { count += 1 }
+            return count
+        }
+        try await Task.sleep(for: .milliseconds(100))
+        openGate.finish()
+        try await Task.sleep(for: .milliseconds(100))
+        produce.yield([])
+        produce.finish()
+
+        let received = try await snapshots.value
+        XCTAssertEqual(received, 1)
+    }
+
     // MARK: - Helpers
 
     /// A producer that bumps `calls` once per invocation and yields five growing

@@ -88,12 +88,14 @@ enum MediaImporter {
             let resolution = try Bookmarks.resolve(item.media.bookmarkData)
             let asset = AVURLAsset(url: resolution.url)
             _ = try await asset.load(.duration)
+            guard isCurrent(item, in: document) else { return }
             if resolution.isStale {
                 let refreshed = try Bookmarks.create(for: resolution.url)
                 CueCommands.refreshBookmark(itemID: item.id, to: refreshed, in: document)
             }
             await engine.load(asset: asset, for: item.id)
         } catch {
+            guard isCurrent(item, in: document) else { return }
             // The bookmark wouldn't resolve (moved file, or a project opened on
             // another install/version where the security-scoped bookmark is
             // invalid). Before bothering the user, try to re-locate the file at
@@ -107,6 +109,14 @@ enum MediaImporter {
                 original: error
             )
         }
+    }
+
+    /// Whether loading `item` still matters. Clicking through clips quickly leaves
+    /// slower loads behind, and one finishing late would replace the clip picked
+    /// after it, or blame that clip for its own cancellation (#864).
+    @MainActor
+    private static func isCurrent(_ item: MediaItem, in document: CueListDocument) -> Bool {
+        !Task.isCancelled && document.model.activeItemID == item.id
     }
 
     /// Best-effort silent relink: if the media is still at its saved path (or the
@@ -130,6 +140,7 @@ enum MediaImporter {
 
         let asset = AVURLAsset(url: url)
         _ = try await asset.load(.duration)
+        guard isCurrent(item, in: document) else { return }
         let refreshed = try Bookmarks.create(for: url)
         CueCommands.refreshBookmark(itemID: item.id, to: refreshed, in: document)
         await engine.load(asset: asset, for: item.id)

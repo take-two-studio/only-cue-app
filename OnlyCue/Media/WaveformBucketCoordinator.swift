@@ -13,6 +13,10 @@ actor WaveformBucketCoordinator {
     static let shared = WaveformBucketCoordinator()
 
     private struct Session {
+        /// Tells this production apart from a later one for the same key: a
+        /// cancelled producer still reports back once it stops, and must not end
+        /// its replacement (#864).
+        let id = UUID()
         var latest: [WaveformBucket] = []
         var subscribers: [UUID: AsyncThrowingStream<[WaveformBucket], Error>.Continuation] = [:]
         var producer: Task<Void, Never>?
@@ -55,6 +59,7 @@ actor WaveformBucketCoordinator {
         if !session.latest.isEmpty { continuation.yield(session.latest) }
         session.subscribers[id] = continuation
         let needsProducer = session.producer == nil
+        let sessionID = session.id
         sessions[key] = session
 
         guard needsProducer else { return }
@@ -62,26 +67,26 @@ actor WaveformBucketCoordinator {
             guard let self else { return }
             do {
                 for try await snapshot in produce() {
-                    await self.broadcast(key: key, snapshot: snapshot)
+                    await self.broadcast(key: key, sessionID: sessionID, snapshot: snapshot)
                 }
-                await self.complete(key: key, failure: nil)
+                await self.complete(key: key, sessionID: sessionID, failure: nil)
             } catch {
-                await self.complete(key: key, failure: error)
+                await self.complete(key: key, sessionID: sessionID, failure: error)
             }
         }
         sessions[key]?.producer = task
     }
 
-    private func broadcast(key: String, snapshot: [WaveformBucket]) {
-        guard let subscribers = sessions[key]?.subscribers else { return }
+    private func broadcast(key: String, sessionID: UUID, snapshot: [WaveformBucket]) {
+        guard let session = sessions[key], session.id == sessionID else { return }
         sessions[key]?.latest = snapshot
-        for continuation in subscribers.values {
+        for continuation in session.subscribers.values {
             continuation.yield(snapshot)
         }
     }
 
-    private func complete(key: String, failure: Error?) {
-        guard let session = sessions[key] else { return }
+    private func complete(key: String, sessionID: UUID, failure: Error?) {
+        guard let session = sessions[key], session.id == sessionID else { return }
         for continuation in session.subscribers.values {
             continuation.finish(throwing: failure)
         }
