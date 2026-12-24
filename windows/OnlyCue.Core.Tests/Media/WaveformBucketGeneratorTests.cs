@@ -179,7 +179,7 @@ public sealed class WaveformBucketGeneratorTests
         var stereo = _decoder.Add([TestSignals.Silence(0.1), TestSignals.Silence(0.1)], TestSignals.SampleRate);
 
         Assert.Null(Generator.KeptChannelIndices(mono, null));
-        Assert.Equal([0], Generator.KeptChannelIndices(stereo, 1));
+        Assert.Equal([0], Generator.KeptChannelIndices(stereo, 1)!);
     }
 
     /// <summary>The end-to-end half of <c>WaveformClickAlignmentTests</c>: a click at
