@@ -81,7 +81,7 @@ internal static class ModelFixtures
     }
 
     /// <summary>A fresh document holding <paramref name="items"/>, the first active.</summary>
-    public static CueListDocument Document(params MediaItem[] items)
+    public static CueListDocument DocumentWith(params MediaItem[] items)
     {
         var document = CueListDocument.CreateNew();
         document.Model.Items = [.. items];
