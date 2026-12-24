@@ -121,6 +121,11 @@ a factor of 4200. If LTC occupied only 1 % of the buffer the RMS would fall to
 the minimum interval *is* the half-bit period (measured: 9.96 samples, fps 30).
 Its doc comment is corrected to describe what it actually does.
 
+> **Superseded by #864.** Gating out noise is not enough: programme audio
+> bleeding into the LTC channel also produces short intervals, and they are loud
+> enough to pass the gate. The estimate is now anchored on the dominant interval
+> cluster instead of the minimum.
+
 > **Constraint that must survive future edits.** The reference amplitude is
 > computed over the whole buffer and must stay global. A per-block adaptive
 > reference re-introduces this exact bug: a block of pure noise has an RMS equal
@@ -163,6 +168,13 @@ Phase 2 sets both from the measured first and last frames.
 
 If the full-file pass finds the timecode discontinuous, only the run containing
 the anchor is adopted, and the UI warns. Multi-segment tracks are out of scope.
+
+> **Refined by #864.** An unreadable stretch is not a discontinuity. The run
+> continues past it when the timecode after it has advanced by as much as the
+> audio, within half a frame; a splice does not, so the range still ends there.
+> Inside such a stretch the readout is extrapolated. The anchor is the first run
+> of frames that agree with each other, not simply the first frame, which damage
+> can make a misread one.
 
 ### 3. Manual channel selection
 
