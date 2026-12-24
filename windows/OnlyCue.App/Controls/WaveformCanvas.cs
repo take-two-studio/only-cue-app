@@ -89,6 +89,9 @@ public sealed partial class WaveformCanvas : UserControl
         PointerReleased += OnPointerReleased;
         PointerCaptureLost += (_, _) => ResetPointerState();
         PointerWheelChanged += OnPointerWheelChanged;
+        PointerEntered += (_, _) => { _hovering = true; Invalidate(); };
+        PointerExited += (_, _) => { _hovering = false; Invalidate(); };
+        DoubleTapped += OnDoubleTapped;
         SizeChanged += (_, _) => Invalidate();
         Unloaded += (_, _) => _canvas.RemoveFromVisualTree();
         AutomationProperties.SetAutomationId(this, "audioWaveform");
@@ -142,6 +145,11 @@ public sealed partial class WaveformCanvas : UserControl
         if (e.PropertyName == nameof(WaveformViewModel.PlayheadTime))
         {
             FollowIfNeeded();
+        }
+
+        if (e.PropertyName == nameof(WaveformViewModel.Data) && ViewModel?.Data is not null)
+        {
+            FlashZoomHintOnce();
         }
 
         if (e.PropertyName == nameof(WaveformViewModel.Zoom))
@@ -264,6 +272,7 @@ public sealed partial class WaveformCanvas : UserControl
         DrawLtcStrip(ds, vm);
         DrawMarkers(ds, vm);
         DrawPlayhead(ds, vm);
+        DrawMagnifier(ds, vm);
     }
 
     private void DrawRuler(CanvasDrawingSession ds)
@@ -546,6 +555,64 @@ public sealed partial class WaveformCanvas : UserControl
         ds.FillGeometry(triangle, color);
     }
 
+    // MARK: - Zoom magnifier (macOS WaveformZoomMagnifier)
+
+    private bool _hovering;
+    private bool _hintShowing;
+    private bool _magnifierDrag;
+    private double _magnifierStartY;
+    private double _magnifierStartZoom;
+
+    private Rect MagnifierRect => new(ViewWidth - 30, EnvelopeTop + 8, 22, 96);
+
+    private bool MagnifierVisible => _hovering || _hintShowing || _magnifierDrag;
+
+    /// <summary>First load of a session flashes the magnifier for 1.5 s so it is
+    /// discoverable (macOS FirstLaunchHintTracker).</summary>
+    public async void FlashZoomHintOnce()
+    {
+        if (OnlyCue.Core.AppModel.FirstLaunchHintTracker.Shared.HasShownWaveformZoomHint)
+        {
+            return;
+        }
+
+        OnlyCue.Core.AppModel.FirstLaunchHintTracker.Shared.MarkShown();
+        _hintShowing = true;
+        Invalidate();
+        await Task.Delay(1500);
+        _hintShowing = false;
+        Invalidate();
+    }
+
+    private void DrawMagnifier(CanvasDrawingSession ds, WaveformViewModel vm)
+    {
+        if (!MagnifierVisible || vm.Data is null)
+        {
+            return;
+        }
+
+        var r = MagnifierRect;
+        ds.FillRoundedRectangle(r, 11, 11, Token("DSColorPanel"));
+        ds.DrawRoundedRectangle(r, 11, 11, Token("DSColorBorderStrong"));
+        var mid = (float)(r.X + r.Width / 2);
+        var ink = Token("DSColorTextSecondary");
+        ds.DrawLine(mid - 5, (float)r.Y + 14, mid + 5, (float)r.Y + 14, ink, 1.5f);
+        ds.DrawLine(mid, (float)r.Y + 9, mid, (float)r.Y + 19, ink, 1.5f);
+        ds.DrawLine(mid - 5, (float)(r.Bottom - 14), mid + 5, (float)(r.Bottom - 14), ink, 1.5f);
+        var fraction = Math.Log2(Math.Max(1, vm.Zoom)) / Math.Log2(WaveformViewModel.MaxZoom);
+        var y = (float)(r.Bottom - 28 - fraction * (r.Height - 56));
+        ds.FillCircle(mid, y, 4, Token("DSColorCueIndigo"));
+    }
+
+    private void OnDoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
+    {
+        if (ViewModel is { } vm && MagnifierVisible && MagnifierRect.Contains(e.GetPosition(this)))
+        {
+            vm.ZoomReset();
+            e.Handled = true;
+        }
+    }
+
     // MARK: - Input
 
     private Guid? HitMarker(Point point)
@@ -574,6 +641,17 @@ public sealed partial class WaveformCanvas : UserControl
 
         Focus(FocusState.Pointer);
         var point = e.GetCurrentPoint(this).Position;
+        if (MagnifierVisible && vm.Data is not null && MagnifierRect.Contains(point))
+        {
+            // Drag up to zoom in, down to zoom out (one octave per 40 DIPs).
+            _magnifierDrag = true;
+            _magnifierStartY = point.Y;
+            _magnifierStartZoom = vm.Zoom;
+            CapturePointer(e.Pointer);
+            e.Handled = true;
+            return;
+        }
+
         if (_scroll.Visibility == Visibility.Visible && point.Y > ViewHeight - 14)
         {
             return;
@@ -638,6 +716,13 @@ public sealed partial class WaveformCanvas : UserControl
         }
 
         var point = e.GetCurrentPoint(this).Position;
+        if (_magnifierDrag)
+        {
+            var octaves = (_magnifierStartY - point.Y) / 40.0;
+            vm.Zoom = Math.Clamp(_magnifierStartZoom * Math.Pow(2, octaves), WaveformViewModel.MinZoom, WaveformViewModel.MaxZoom);
+            return;
+        }
+
         if (_dragLyric is not null)
         {
             if (_dragMoved || Math.Abs(point.X - _pressX) >= DragThreshold)
@@ -701,6 +786,7 @@ public sealed partial class WaveformCanvas : UserControl
         }
 
         _dragLyric = null;
+        _magnifierDrag = false;
         _dragMarker = null;
         _dragMoved = false;
         _scrubbing = false;
