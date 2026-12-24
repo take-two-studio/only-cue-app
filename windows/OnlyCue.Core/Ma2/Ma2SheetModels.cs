@@ -88,6 +88,14 @@ public sealed class Ma2BatchPushModel
         }).ToList();
     }
 
+    /// <summary>One row per project song, pre-checking <paramref name="preselect"/>
+    /// (or the active song). Mirrors Swift <c>MA2PushSheetPresenter.makeModel</c>;
+    /// the presenter ignores a re-trigger while a model is already showing.</summary>
+    public static Ma2BatchPushModel ForProject(ProjectModel project, Guid? preselect) => new(
+        project.Items.Select(item => new SongInput(item.Id, item.ResolvedName, item.Cues, item.Ma2PushTarget)).ToList(),
+        project.ActiveItemId,
+        preselect);
+
     public IReadOnlyList<Row> Rows { get; }
 
     /// <summary>Global cue-type filter; empty = every cue.</summary>

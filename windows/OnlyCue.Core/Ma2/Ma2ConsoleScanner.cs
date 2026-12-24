@@ -61,6 +61,22 @@ public static class Ma2ConsoleScanner
         .Order(StringComparer.Ordinal)
         .ToList();
 
+    /// <summary>What Settings → grandMA2 does with a finished scan: an empty host
+    /// field takes the first console found; nothing found leaves the host alone and
+    /// explains why. Mirrors Swift <c>MA2SettingsView.scan()</c>.</summary>
+    public static (string Host, string? Note) ApplyScanResult(
+        IReadOnlyList<Ma2Console> found,
+        IReadOnlyList<string> subnets,
+        string currentHost)
+    {
+        if (found.Count == 0)
+        {
+            return (currentHost, EmptyScanNote(subnets));
+        }
+
+        return (currentHost.Length == 0 ? found[0].Host : currentHost, null);
+    }
+
     /// <summary>The note Settings → grandMA2 shows when a scan finds nothing.
     /// Mirrors Swift <c>MA2SettingsView.scan()</c>.</summary>
     public static string EmptyScanNote(IReadOnlyList<string> subnets) => subnets.Count == 0
