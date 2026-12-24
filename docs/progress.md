@@ -4,6 +4,21 @@ Append-only session log. Newer entries on top.
 
 ---
 
+## 2026-12-25 — OnlyCue runs on Windows: M1e through M4 (#870)
+
+**On branch `issues/870` (local; not pushed — needs the Mac `make verify` record first):**
+
+- `feat(windows)`: the first runnable Windows build. A WinUI 3 app (Windows App SDK 2.7, .NET 10, unpackaged and self-contained) that opens a macOS `.cuelist`, imports media, places and edits cues against a Win2D waveform or video, saves a document the Mac opens, and hands off to consoles. Closes out epic #728's M1e (view models + shell), M2 (media), M3 (LTC/MTC/MIDI hardware) and M4 (settings, zh-Hant, update check, packaging) in one branch.
+- Built from the .NET SDK alone — no Visual Studio. `windows/OnlyCue.sln` stays `net10.0`-only so `make verify` still builds it on the Mac; `windows/OnlyCue.Windows.slnx` adds the WinUI app, the NAudio platform layer and the FlaUI UI tests. CI now builds and tests both.
+- **TDD by porting.** Five parallel work packages ported the Swift units *with their XCTests first* (red, then green): the whole `CueCommands` family + `MediaImporter` + `.occues` transfer; exporters/bundles/PotPlayer/MA2 plugin writer; MA2 telnet/FTP/console scan, OSC UDP server, MIDI map/learn/dispatch, MTC settings; Media Foundation decode, waveform buckets/cache, `PlayerEngine` (NAudio WASAPI audio, `MediaPlayer` video, varispeed), LTC read/route/output, MTC output, winmm MIDI, spectral-flux tempo; keymap, workspaces, recents, update evaluation and ~40 pure UI rules. Duplicates the packages produced independently (`MtcOutputSettings`, `KeymapAction`, playhead stepping, rate decision) were reconciled to one owner each.
+- **Counts:** C# Core 1060 → 2808, Services 77, view models 79, platform 66 (+1 skipped: no MIDI input on the dev PC), UI acceptance 9 — all green in Release. Golden vectors untouched.
+- **Decisions:** ADR-033 (C# core locked by vectors *and* ported tests), ADR-034 (WinUI unpackaged + Inter), ADR-035 (Windows reads the macOS String Catalog directly — the 348 zh-Hant strings are shared, plus a small supplement for chrome macOS gets from AppKit), ADR-036 (Windows media paths ride in `bookmarkData`; no schema bump).
+- **Found by running it, not by tests:** the window opened at 853 DIPs on a 150% display (`AppWindow.Resize` is physical pixels); the UI Automation tree hid panels and the Win2D waveform (an accessibility bug as much as a test one); selecting a clip dirtied the document (dirty state now follows the NSDocument change count, not a model diff); `dotnet publish` dropped `OnlyCue.pri`/`.xbf` so the packaged app started with no UI (`EnableMsixTooling`); Windows PowerShell's `Compress-Archive` wrote backslash zip entries, and Git Bash's GNU `tar` shadowed the system bsdtar. The first Space UI test was a false positive — clicking the waveform already moved the readout — and was rewritten to compare readouts after the click.
+- **Independent review** of the App + view-model layers found 17 defects, all fixed: audio kept playing after a window closed; a nested alert inside the MA2 plugin sheet could deadlock every dialog in the app; type deletion's confirm queued behind its own sheet; the update dialog bypassed the dialog gate; closed windows leaked through static menu refreshers; a click on a cue marker retimed it by up to ~1.6 s; MIDI touched the engine off the UI thread; cue-list import had no Cancel (macOS has Replace / Add / Cancel); relaunch started a second instance before save prompts.
+- Known differences from macOS (in `windows/README.md`): varispeed rather than pitch-preserving rate; video audio isn't music-only filtered; one app-level OSC server driving the frontmost window; Open is Ctrl+Shift+O because Ctrl+O is Import Media. MSIX/signing waits on a certificate.
+
+---
+
 ## 2026-09-17 — The LTC *decoder* contract, and two mutants that had to be hunted (#862)
 
 **Shipped to `dev` (PR #863, rebase-merged, closes #862):**
