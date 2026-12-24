@@ -148,6 +148,18 @@ public sealed class DocumentViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task SwitchingItems_DoesNotDirtyTheDocument()
+    {
+        // macOS setActiveItem registers no undo, so it never dirties the document.
+        using var vm = MakeVm(DocumentWithItems("a.wav", "b.wav"));
+        await vm.ReloadActiveAsync();
+
+        await vm.MediaLibrary.ActivateAsync(vm.MediaLibrary.Rows[1]);
+
+        Assert.False(vm.IsDirty);
+    }
+
+    [Fact]
     public async Task SwitchingItems_ClearsTheCueSelection()
     {
         using var vm = MakeVm(DocumentWithItems("a.wav", "b.wav"));

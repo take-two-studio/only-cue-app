@@ -206,3 +206,36 @@ public sealed class UndoManagerTests
         Assert.Equal([3, 2], log);
     }
 }
+
+/// <summary>NSDocument's change count: +1 for a new step or a redo, −1 for an
+/// undo. A document is clean exactly when the count returns to the save point.</summary>
+public sealed class UndoManagerStepEventTests
+{
+    [Fact]
+    public void StepChanged_ReportsDoneUndoneRedoneAndCleared()
+    {
+        var undo = new UndoManager();
+        var kinds = new List<UndoStepKind>();
+        undo.StepChanged += (_, kind) => kinds.Add(kind);
+
+        undo.RegisterUndo(() => undo.RegisterUndo(() => { }));
+        undo.Undo();
+        undo.Redo();
+        undo.RemoveAllActions();
+
+        Assert.Equal([UndoStepKind.Done, UndoStepKind.Undone, UndoStepKind.Redone, UndoStepKind.Cleared], kinds);
+    }
+
+    [Fact]
+    public void ARegistrationReplayedDuringUndo_IsNotANewStep()
+    {
+        var undo = new UndoManager();
+        var kinds = new List<UndoStepKind>();
+        undo.RegisterUndo(() => undo.RegisterUndo(() => { }));
+        undo.StepChanged += (_, kind) => kinds.Add(kind);
+
+        undo.Undo();
+
+        Assert.Equal([UndoStepKind.Undone], kinds);
+    }
+}
