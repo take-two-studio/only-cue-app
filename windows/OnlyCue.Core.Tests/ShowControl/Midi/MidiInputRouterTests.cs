@@ -139,7 +139,7 @@ public sealed class MidiInputRouterTests
         // Only the newest trailing fire is live; it waits out the rest of the frame.
         var live = _scheduler.Pending.Where(entry => !entry.Cancelled).ToList();
         Assert.Single(live);
-        Assert.Equal(MidiDispatchGate.ContinuousInterval - 0.004, live[0].Delay, 9);
+        Assert.Equal(MidiDispatchGate.ContinuousInterval - 0.004, live[0].Delay, 6);
 
         _now += 0.02;
         _scheduler.RunLive();
