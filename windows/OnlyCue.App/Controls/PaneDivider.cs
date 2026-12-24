@@ -87,7 +87,10 @@ public sealed partial class PaneDivider : Grid
         var translation = e.GetCurrentPoint(null).Position.X - _startX;
         _pointerId = null;
         ReleasePointerCapture(e.Pointer);
-        DragCompleted?.Invoke(this, _dragging ? translation : 0);
+        // Judge the release by distance too: moves can be coalesced away, so a
+        // drag may end without a single PointerMoved.
+        var dragged = _dragging || Math.Abs(translation) >= InspectorDivider.MinimumDragDistance;
+        DragCompleted?.Invoke(this, dragged ? translation : 0);
         _dragging = false;
         e.Handled = true;
     }
