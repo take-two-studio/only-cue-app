@@ -28,3 +28,17 @@ public static partial class WindowSizing
 
     public static int Physical(Window window, double dips) => (int)Math.Round(dips * Scale(window));
 }
+
+/// <summary>Dark-only chrome (ADR-029/ADR-034): windows with the system title
+/// bar get its dark variant regardless of the Windows app theme.</summary>
+public static class WindowChrome
+{
+    public static void ApplyDark(Window window)
+    {
+        window.AppWindow.TitleBar.PreferredTheme = Microsoft.UI.Windowing.TitleBarTheme.Dark;
+        if (window.Content is FrameworkElement root)
+        {
+            root.RequestedTheme = ElementTheme.Dark;
+        }
+    }
+}

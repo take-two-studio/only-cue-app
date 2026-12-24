@@ -28,7 +28,7 @@ public sealed partial class AudioSettingsPage : UserControl
         AutomationProperties.SetAutomationId(enabled, "ltcEnableToggle");
 
         var list = devices.Current();
-        var device = new ComboBox { Header = L.T("Output device"), MinWidth = 320, ItemsSource = list.Select(d => $"{d.Name} — {d.OutputChannelCount} ch").ToList() };
+        var device = new ComboBox { Header = L.T("Output device"), PlaceholderText = L.T("Choose an output…"), MinWidth = 320, ItemsSource = list.Select(d => $"{d.Name} — {d.OutputChannelCount} ch").ToList() };
         device.SelectedIndex = list.ToList().FindIndex(d => d.Uid == settings.DeviceUid);
         device.SelectionChanged += (_, _) =>
         {
@@ -109,7 +109,7 @@ public sealed partial class MidiSettingsPage : UserControl
         AutomationProperties.SetAutomationId(enabled, "mtcEnableToggle");
 
         var destinations = catalog.Destinations();
-        var destination = new ComboBox { Header = L.T("MTC destination"), MinWidth = 320, ItemsSource = destinations.Select(d => d.Name).ToList() };
+        var destination = new ComboBox { Header = L.T("MTC destination"), PlaceholderText = L.T("Choose a destination…"), MinWidth = 320, ItemsSource = destinations.Select(d => d.Name).ToList() };
         destination.SelectedIndex = destinations.ToList().FindIndex(d => d.Uid == mtc.DestinationUid);
         destination.SelectionChanged += (_, _) =>
         {

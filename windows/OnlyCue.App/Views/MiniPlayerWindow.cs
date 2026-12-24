@@ -56,6 +56,7 @@ public sealed class MiniPlayerWindow : Window
         panel.Children.Add(controls);
         Content = new Grid { Background = (Brush)Application.Current.Resources["DSPanel"], Children = { panel } };
         Closed += (_, _) => Attach(null);
+        Infrastructure.WindowChrome.ApplyDark(this);
     }
 
     private static Style Style(string key) => (Style)Application.Current.Resources[key];

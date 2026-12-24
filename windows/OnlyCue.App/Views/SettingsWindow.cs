@@ -55,6 +55,7 @@ public sealed class SettingsWindow : Window
         nav.SelectedItem = nav.MenuItems[0];
         Content = new Grid { Background = (Brush)Application.Current.Resources["DSSurface"], Children = { nav } };
         ((Grid)Content).KeyDown += OnKeyDown;
+        WindowChrome.ApplyDark(this);
         AutomationProperties.SetAutomationId(nav, "settingsWindow");
     }
 

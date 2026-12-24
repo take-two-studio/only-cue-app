@@ -72,7 +72,7 @@ public sealed partial class CueListViewModel : ObservableObject
 
         Sync(ordered);
         _selection.RemoveAll(id => cues.All(cue => cue.Id != id));
-        CountText = L.T(CueListSectionHeader.CountText(cues.Count));
+        CountText = cues.Count == 1 ? L.T("1 cue") : L.F("%lld cues", cues.Count);
         ActiveMediaName = item?.ResolvedName ?? string.Empty;
         UpdateCurrent(_owner.Engine.CurrentTime);
         ApplySelectionFlags();
