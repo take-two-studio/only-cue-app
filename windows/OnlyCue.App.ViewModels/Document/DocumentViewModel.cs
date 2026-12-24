@@ -1,0 +1,411 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using OnlyCue.App.ViewModels.Infrastructure;
+using OnlyCue.App.ViewModels.Localization;
+using OnlyCue.Core.Commands;
+using OnlyCue.Core.Document;
+
+namespace OnlyCue.App.ViewModels.Document;
+
+/// <summary>
+/// One document window. Mirrors the state and handlers of the macOS
+/// <c>DocumentView</c> family; every model mutation goes through the
+/// <c>CueCommands</c> seam (CLAUDE.md "No direct mutations of ProjectModel").
+/// </summary>
+public sealed partial class DocumentViewModel : ObservableObject, IDisposable
+{
+    public static readonly FileTypeFilter CuelistFilter = new("OnlyCue Document", [".cuelist"]);
+
+    private readonly IUiTimer _ticker;
+    private string _savedSnapshot;
+    private CancellationTokenSource? _loadCancellation;
+    private Guid? _loadedItemId;
+    private double _lastTickTime;
+
+    public DocumentViewModel(CueListDocument document, string? filePath, DocumentServices services)
+    {
+        Document = document;
+        Services = services;
+        _filePath = filePath;
+        _savedSnapshot = Snapshot();
+
+        CueList = new CueListViewModel(this);
+        MediaLibrary = new MediaLibraryViewModel(this);
+        Transport = new TransportViewModel(this);
+        Waveform = new WaveformViewModel(this);
+
+        Document.Changed += OnDocumentChanged;
+        Undo.Changed += OnUndoChanged;
+        Services.Engine.StateChanged += OnEngineStateChanged;
+        Services.Engine.MediaEnded += OnEngineMediaEnded;
+
+        _ticker = Services.Timers.Create(TimeSpan.FromMilliseconds(33));
+        _ticker.Tick += (_, _) => OnTick();
+        _ticker.Start();
+
+        RefreshAll();
+    }
+
+    public CueListDocument Document { get; }
+
+    public UndoManager Undo { get; } = new();
+
+    public DocumentServices Services { get; }
+
+    public IPlaybackEngine Engine => Services.Engine;
+
+    public CueListViewModel CueList { get; }
+
+    public MediaLibraryViewModel MediaLibrary { get; }
+
+    public TransportViewModel Transport { get; }
+
+    public WaveformViewModel Waveform { get; }
+
+    public ProjectModel Model => Document.Model;
+
+    public MediaItem? ActiveItem => Model.ActiveItem;
+
+    public bool HasActiveItem => ActiveItem is not null;
+
+    /// <summary>The folder of the saved document, used to resolve bundle-relative
+    /// and sibling media (spec W3).</summary>
+    public string? DocumentDirectory => FilePath is null ? null : Path.GetDirectoryName(FilePath);
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DisplayName), nameof(WindowTitle))]
+    private string? _filePath;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(WindowTitle))]
+    private bool _isDirty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Subtitle), nameof(IsShowMode), nameof(IsCueMode), nameof(IsLyricMode), nameof(CanCreateCue))]
+    private EditorModeKind _editorMode = EditorModeKind.Cue;
+
+    [ObservableProperty]
+    private bool _pauseAtEachCue;
+
+    [ObservableProperty]
+    private bool _showNotesOverlay;
+
+    [ObservableProperty]
+    private bool _showLyricsOverlay;
+
+    [ObservableProperty]
+    private bool _showTimelineBreakdown;
+
+    [ObservableProperty]
+    private bool _isInspectorVisible = true;
+
+    [ObservableProperty]
+    private bool _isSidebarVisible = true;
+
+    /// <summary>Show mode's GO-by-type filter, as the raw id string Swift keeps
+    /// in scene storage; resolved through <c>CueListGoFilter</c>.</summary>
+    [ObservableProperty]
+    private string _showGoTypeIdRaw = string.Empty;
+
+    public string DisplayName => FilePath is null ? L.T("Untitled") : Path.GetFileName(FilePath);
+
+    public string WindowTitle => (IsDirty ? "• " : string.Empty) + DisplayName + " — OnlyCue";
+
+    public string Subtitle => L.F("%@ Mode", L.T(EditorMode.Title()));
+
+    public bool IsShowMode => EditorMode == EditorModeKind.Show;
+
+    public bool IsCueMode => EditorMode == EditorModeKind.Cue;
+
+    public bool IsLyricMode => EditorMode == EditorModeKind.Lyric;
+
+    public bool CanCreateCue => EditorMode.AllowsCueCreation(HasActiveItem);
+
+    /// <summary>The resolved GO-by-type filter; <c>null</c> = every type. Only
+    /// ever non-null in Show mode.</summary>
+    public Guid? ShowGoTypeId =>
+        Core.Presentation.CueListGoFilter.Resolve(ShowGoTypeIdRaw, Model.CuePointTypes, IsShowMode);
+
+    /// <summary>Raised when the view should present a sheet the VM cannot open
+    /// itself (export, MA2 push, type management, …).</summary>
+    public event EventHandler<SheetRequest>? SheetRequested;
+
+    public void RequestSheet(SheetKind kind, object? argument = null) =>
+        SheetRequested?.Invoke(this, new SheetRequest(kind, argument));
+
+    partial void OnEditorModeChanged(EditorModeKind value)
+    {
+        RefreshAll();
+    }
+
+    partial void OnShowGoTypeIdRawChanged(string value) => RefreshAll();
+
+    // MARK: - Undo / dirty
+
+    [RelayCommand]
+    private void UndoAction()
+    {
+        if (Undo.CanUndo)
+        {
+            Undo.Undo();
+        }
+    }
+
+    [RelayCommand]
+    private void RedoAction()
+    {
+        if (Undo.CanRedo)
+        {
+            Undo.Redo();
+        }
+    }
+
+    public IRelayCommand UndoCommand => UndoActionCommand;
+
+    public IRelayCommand RedoCommand => RedoActionCommand;
+
+    public string UndoMenuTitle => Undo.CanUndo ? L.F("Undo %@", L.T(Undo.UndoActionName)) : L.T("Undo");
+
+    public string RedoMenuTitle => Undo.CanRedo ? L.F("Redo %@", L.T(Undo.RedoActionName)) : L.T("Redo");
+
+    private void OnUndoChanged(object? sender, EventArgs e)
+    {
+        OnPropertyChanged(nameof(UndoMenuTitle));
+        OnPropertyChanged(nameof(RedoMenuTitle));
+    }
+
+    private string Snapshot() => ProjectModelCodec.Encode(Document.Model);
+
+    private void OnDocumentChanged(object? sender, EventArgs e)
+    {
+        Services.Dispatcher.Post(() =>
+        {
+            IsDirty = Snapshot() != _savedSnapshot;
+            RefreshAll();
+            if (Model.ActiveItemId != _loadedItemId)
+            {
+                CueList.ClearSelection();
+                _ = ReloadActiveAsync();
+            }
+        });
+    }
+
+    /// <summary>Re-derives every child view model from the model.</summary>
+    public void RefreshAll()
+    {
+        MediaLibrary.Refresh();
+        CueList.Refresh();
+        Waveform.RefreshMarkers();
+        Transport.Refresh();
+        OnPropertyChanged(nameof(HasActiveItem));
+        OnPropertyChanged(nameof(CanCreateCue));
+        OnPropertyChanged(nameof(ActiveItem));
+        OnPropertyChanged(nameof(ShowGoTypeId));
+    }
+
+    // MARK: - Save / close
+
+    [RelayCommand]
+    private Task<bool> Save() => SaveAsync();
+
+    [RelayCommand]
+    private Task<bool> SaveAs() => SaveAsAsync();
+
+    public async Task<bool> SaveAsync()
+    {
+        if (FilePath is null)
+        {
+            return await SaveAsAsync();
+        }
+
+        return WriteTo(FilePath);
+    }
+
+    public async Task<bool> SaveAsAsync()
+    {
+        var suggested = FilePath is null ? L.T("Untitled") + ".cuelist" : Path.GetFileName(FilePath);
+        var path = await Services.Dialogs.PickSaveFileAsync(L.T("Save"), suggested, [CuelistFilter]);
+        if (path is null)
+        {
+            return false;
+        }
+
+        if (!path.EndsWith(".cuelist", StringComparison.OrdinalIgnoreCase))
+        {
+            path += ".cuelist";
+        }
+
+        return WriteTo(path);
+    }
+
+    private bool WriteTo(string path)
+    {
+        try
+        {
+            var bytes = CueListDocument.EncodeModel(Document.Model);
+            var temp = path + ".tmp";
+            File.WriteAllBytes(temp, bytes);
+            File.Move(temp, path, overwrite: true);
+            FilePath = path;
+            _savedSnapshot = Snapshot();
+            IsDirty = false;
+            Saved?.Invoke(this, path);
+            return true;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            _ = Services.Dialogs.AlertAsync(L.T("The document could not be saved."), exception.Message);
+            return false;
+        }
+    }
+
+    /// <summary>Raised after a successful save with the file path (feeds the
+    /// recent-documents list).</summary>
+    public event EventHandler<string>? Saved;
+
+    /// <summary>Asks to save unsaved changes. Returns whether the window may close.</summary>
+    public async Task<bool> ConfirmCloseAsync()
+    {
+        if (!IsDirty)
+        {
+            return true;
+        }
+
+        return await Services.Dialogs.AskSaveChangesAsync(DisplayName) switch
+        {
+            SaveChangesChoice.Save => await SaveAsync(),
+            SaveChangesChoice.DontSave => true,
+            _ => false
+        };
+    }
+
+    public void Dispose()
+    {
+        _ticker.Dispose();
+        _loadCancellation?.Cancel();
+        Document.Changed -= OnDocumentChanged;
+        Undo.Changed -= OnUndoChanged;
+        Services.Engine.StateChanged -= OnEngineStateChanged;
+        Services.Engine.MediaEnded -= OnEngineMediaEnded;
+        Services.Engine.Dispose();
+    }
+
+    // MARK: - Media loading
+
+    /// <summary>Loads the active item's media into the engine and decodes its
+    /// waveform. Mirrors Swift <c>DocumentView.reloadActive()</c>; a missing
+    /// file offers relink.</summary>
+    public async Task ReloadActiveAsync(bool playWhenLoaded = false)
+    {
+        _loadCancellation?.Cancel();
+        var cancellation = _loadCancellation = new CancellationTokenSource();
+        var item = ActiveItem;
+        _loadedItemId = item?.Id;
+        if (item is null)
+        {
+            Engine.Unload();
+            Waveform.Data = null;
+            Transport.Refresh();
+            return;
+        }
+
+        var path = Services.PathResolver.Resolve(item, DocumentDirectory);
+        if (path is null)
+        {
+            Engine.Unload();
+            Waveform.Data = null;
+            await OfferRelinkAsync(item);
+            return;
+        }
+
+        try
+        {
+            var options = new MediaPlaybackOptions(MutedChannelFor(item));
+            await Engine.LoadAsync(path, item.Media.Kind, options, cancellation.Token);
+            if (cancellation.IsCancellationRequested)
+            {
+                return;
+            }
+
+            Transport.Refresh();
+            if (playWhenLoaded)
+            {
+                Engine.Play();
+            }
+
+            var progress = new Progress<WaveformData>(partial =>
+            {
+                if (!cancellation.IsCancellationRequested)
+                {
+                    Waveform.Data = partial;
+                }
+            });
+            var data = await Services.Waveforms.LoadAsync(path, progress, cancellation.Token);
+            if (!cancellation.IsCancellationRequested)
+            {
+                Waveform.Data = data;
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception exception) when (exception is IOException or InvalidOperationException or NotSupportedException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException)
+        {
+            await Services.Dialogs.AlertAsync(L.T("Unsupported file"), exception.Message);
+        }
+    }
+
+    /// <summary>The channel muted for music-only playback: a striped item that
+    /// does not play its original source audio mutes its remembered LTC
+    /// channel (schema v19/v20).</summary>
+    private static int? MutedChannelFor(MediaItem item) =>
+        !item.PlaysOriginalSourceAudio && !item.LtcChannelSelection.DeniesLtc && item.RememberedLtc is { } track
+            ? track.LtcChannel
+            : null;
+
+    private async Task OfferRelinkAsync(MediaItem item)
+    {
+        var relink = await Services.Dialogs.ConfirmAsync(
+            L.T("Missing media"),
+            L.F("%@ couldn't be opened from its saved location.", item.Media.DisplayName),
+            L.T("Relink media…"),
+            L.T("Continue without media"));
+        if (relink)
+        {
+            await MediaLibrary.RelinkAsync(item.Id);
+        }
+    }
+
+    // MARK: - Engine events
+
+    private void OnEngineStateChanged(object? sender, EventArgs e) =>
+        Services.Dispatcher.Post(() => Transport.Refresh());
+
+    private void OnEngineMediaEnded(object? sender, EventArgs e) =>
+        Services.Dispatcher.Post(() => _ = HandleMediaEndedAsync());
+}
+
+public enum SheetKind
+{
+    ExportCues,
+    ExportBundle,
+    ExportPotPlayer,
+    SendToMa2,
+    BatchSendToMa2,
+    ExportMa2Plugin,
+    ManageTypes,
+    TimecodeSettings,
+    NotesOverlayAppearance,
+    OscMonitor,
+    MidiMonitor,
+    EditMedia,
+    CueNotes,
+    CueType,
+    CueTempo,
+    RenumberCues,
+    SaveTemplate,
+    LoadTemplate,
+    ShortcutReference
+}
+
+public sealed record SheetRequest(SheetKind Kind, object? Argument);

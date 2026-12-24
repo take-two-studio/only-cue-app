@@ -1,0 +1,145 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+using OnlyCue.App.ViewModels.Infrastructure;
+using OnlyCue.Core.Tempo;
+
+namespace OnlyCue.App.ViewModels.Document;
+
+/// <summary>A cue marker on the waveform (<c>CueMarkersOverlay</c>).</summary>
+public sealed record CueMarker(Guid Id, double Time, string ColorHex, string Label, bool IsSelected, bool IsDimmed);
+
+/// <summary>A lyric line placed on the timeline (Lyric mode lane).</summary>
+public sealed record LyricMarker(Guid Id, double Time, string Text);
+
+/// <summary>A tempo-grid line (<c>TempoGridOverlay</c>).</summary>
+public sealed record GridLine(double Time, bool IsDownbeat);
+
+/// <summary>The Waveform View state: envelope, zoom, markers, playhead.</summary>
+public sealed partial class WaveformViewModel : ObservableObject
+{
+    public const double MinZoom = 1;
+    public const double MaxZoom = 64;
+
+    private readonly DocumentViewModel _owner;
+
+    public WaveformViewModel(DocumentViewModel owner)
+    {
+        _owner = owner;
+    }
+
+    [ObservableProperty]
+    private WaveformData? _data;
+
+    [ObservableProperty]
+    private double _playheadTime;
+
+    /// <summary>Horizontal zoom, 1 (whole clip) to 64×.</summary>
+    [ObservableProperty]
+    private double _zoom = 1;
+
+    /// <summary>Follow the playhead while playing (auto-scroll).</summary>
+    [ObservableProperty]
+    private bool _followPlayhead = true;
+
+    [ObservableProperty]
+    private bool _showTempoGrid;
+
+    [ObservableProperty]
+    private bool _splitChannels;
+
+    [ObservableProperty]
+    private IReadOnlyList<CueMarker> _markers = [];
+
+    [ObservableProperty]
+    private IReadOnlyList<LyricMarker> _lyricMarkers = [];
+
+    [ObservableProperty]
+    private IReadOnlyList<GridLine> _gridLines = [];
+
+    public double Duration
+    {
+        get
+        {
+            var engine = _owner.Engine;
+            if (engine.IsLoaded && engine.Duration > 0)
+            {
+                return engine.Duration;
+            }
+
+            return Data?.Duration ?? _owner.ActiveItem?.Media.Duration ?? 0;
+        }
+    }
+
+    public bool MarkersEditable => _owner.EditorMode.CueMarkersEditable();
+
+    partial void OnShowTempoGridChanged(bool value) => RefreshMarkers();
+
+    partial void OnDataChanged(WaveformData? value) => OnPropertyChanged(nameof(Duration));
+
+    public void ZoomIn() => Zoom = Math.Min(MaxZoom, Zoom * 2);
+
+    public void ZoomOut() => Zoom = Math.Max(MinZoom, Zoom / 2);
+
+    public void ZoomReset() => Zoom = MinZoom;
+
+    public void RefreshMarkers()
+    {
+        var item = _owner.ActiveItem;
+        if (item is null)
+        {
+            Markers = [];
+            LyricMarkers = [];
+            GridLines = [];
+            return;
+        }
+
+        var model = _owner.Model;
+        var selected = _owner.CueList.SelectedIds;
+        var filter = _owner.ShowGoTypeId;
+        Markers = item.Cues
+            .Select(cue => new CueMarker(
+                cue.Id,
+                cue.Time,
+                model.ColorHexFor(cue) ?? "#5B5BD6",
+                cue.CueNumber is { } n ? Core.Document.FadeTimeFormatting.FormatNumber(n) : string.Empty,
+                selected.Contains(cue.Id),
+                filter is { } id && cue.TypeId != id))
+            .ToList();
+        LyricMarkers = item.Lyrics.Lines
+            .Where(line => line.Time is not null)
+            .Select(line => new LyricMarker(line.Id, line.Time!.Value + item.Lyrics.OffsetSeconds, line.Text))
+            .ToList();
+        if (ShowTempoGrid)
+        {
+            var grid = DerivedTempoGrid.From(item.Cues);
+            GridLines = grid.BeatTimes(0, item.Media.Duration, item.Media.Duration)
+                .Select(beat => new GridLine(beat.Time, beat.IsDownbeat))
+                .ToList();
+        }
+        else
+        {
+            GridLines = [];
+        }
+
+        OnPropertyChanged(nameof(Duration));
+        OnPropertyChanged(nameof(MarkersEditable));
+    }
+
+    /// <summary>Click-to-seek from the waveform surface.</summary>
+    public Task SeekAsync(double time) => _owner.SeekAsync(Math.Clamp(time, 0, Duration));
+
+    public void SelectMarker(Guid id, bool toggle)
+    {
+        if (toggle)
+        {
+            _owner.CueList.ToggleSelection(id);
+        }
+        else
+        {
+            _owner.CueList.SelectOnly(id);
+        }
+
+        RefreshMarkers();
+    }
+
+    public void MoveMarker(Guid id, double time) => _owner.RetimeCue(id, Math.Clamp(time, 0, Duration));
+}
