@@ -153,3 +153,27 @@ public sealed class WaveformLaneTests
         Assert.Equal(12, Assert.Single(vm.Waveform.LyricMarkers).Time);
     }
 }
+
+/// <summary>P7 source audio from the clip menu, P17 Show in Explorer.</summary>
+public sealed class MediaRowActionTests
+{
+    [Fact]
+    public void SourceAudio_IsAnUndoableClipSetting_AndRevealResolvesThePath()
+    {
+        var document = CueListDocument.CreateNew();
+        var item = new MediaItem { Id = Guid.NewGuid(), Media = new MediaReference { DisplayName = "a.wav", Duration = 60 } };
+        document.Model.Items.Add(item);
+        document.Model.ActiveItemId = item.Id;
+        using var vm = new DocumentViewModel(document, null, new DocumentServices(
+            new FakeDialogService(), new InlineDispatcher(), new ManualTimerFactory(), new FakePlaybackEngine(),
+            new FakeMediaPathResolver("C:\\Shows"), new FakeWaveformProvider(), new InMemorySettingsStore()));
+
+        vm.MediaLibrary.SetPlaysOriginalSourceAudio(item.Id, true);
+        Assert.True(vm.Model.Items[0].PlaysOriginalSourceAudio);
+        Assert.True(vm.MediaLibrary.Rows[0].PlaysOriginalSourceAudio);
+        vm.UndoCommand.Execute(null);
+        Assert.False(vm.Model.Items[0].PlaysOriginalSourceAudio);
+
+        Assert.Equal(Path.Combine("C:\\Shows", "a.wav"), vm.MediaLibrary.ResolvePath(item.Id));
+    }
+}
