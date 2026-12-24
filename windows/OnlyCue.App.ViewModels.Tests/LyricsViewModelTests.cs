@@ -30,9 +30,10 @@ public sealed class LyricsViewModelTests
 
         vm.Lyrics.Paste("first line\nsecond line\n\nthird");
 
-        Assert.Equal(["first line", "second line", "third"], vm.Lyrics.Unplaced.Select(line => line.Text));
+        // Blank lines are kept: the inspector shows them as ♪ (instrumental) beats.
+        Assert.Equal(["first line", "second line", "", "third"], vm.Lyrics.Unplaced.Select(line => line.Text));
         Assert.Empty(vm.Lyrics.Placed);
-        Assert.Equal("3 lines", vm.Lyrics.LineCountText);
+        Assert.Equal("4 lines", vm.Lyrics.LineCountText);
     }
 
     [Fact]

@@ -33,6 +33,7 @@ public sealed partial class DocumentViewModel : ObservableObject, IDisposable
         MediaLibrary = new MediaLibraryViewModel(this);
         Transport = new TransportViewModel(this);
         Waveform = new WaveformViewModel(this);
+        Lyrics = new LyricsViewModel(this);
 
         Document.Changed += OnDocumentChanged;
         Undo.Changed += OnUndoChanged;
@@ -61,6 +62,8 @@ public sealed partial class DocumentViewModel : ObservableObject, IDisposable
     public TransportViewModel Transport { get; }
 
     public WaveformViewModel Waveform { get; }
+
+    public LyricsViewModel Lyrics { get; }
 
     public ProjectModel Model => Document.Model;
 
@@ -196,6 +199,7 @@ public sealed partial class DocumentViewModel : ObservableObject, IDisposable
         MediaLibrary.Refresh();
         CueList.Refresh();
         Waveform.RefreshMarkers();
+        Lyrics.Refresh();
         Transport.Refresh();
         OnPropertyChanged(nameof(HasActiveItem));
         OnPropertyChanged(nameof(CanCreateCue));
