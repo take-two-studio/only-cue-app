@@ -46,3 +46,9 @@ jobs:
 
       - name: dotnet test
         run: dotnet test windows/OnlyCue.sln --configuration Release --verbosity normal
+
+      # The WinUI app, the NAudio platform layer and their tests (#870). Kept
+      # out of OnlyCue.sln so `make verify` on the Mac never has to build
+      # WinUI. UI tests skip unless ONLYCUE_UI_TESTS=1.
+      - name: dotnet test (Windows solution)
+        run: dotnet test windows/OnlyCue.Windows.slnx --configuration Release --verbosity normal

@@ -78,3 +78,6 @@ ci-strategy.md
 
 # Claude Code local permission settings — per-machine
 .claude/settings.local.json
+
+# Windows publish output (windows/scripts/publish.ps1)
+windows/dist/
