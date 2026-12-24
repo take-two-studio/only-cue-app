@@ -93,11 +93,14 @@ public sealed class AppShell
 
         _midiInput = new MidiInput(_midiCatalog);
         _midiRouter = new MidiInputRouter(MidiMap, _midiLearn, MidiSnapshot, effect => _dispatcher.Post(() => ApplyMidi(effect)));
-        _midiInput.MessageReceived += (_, message) =>
+        // winmm delivers on its driver thread; the router reads the player
+        // engine (whose Refresh raises engine events), so hop to the UI thread
+        // before touching anything.
+        _midiInput.MessageReceived += (_, message) => _dispatcher.Post(() =>
         {
             _midiRouter.Receive(message.Bytes);
             MidiActivity?.Invoke();
-        };
+        });
         _midiInput.Start(MidiMap.SelectedInputUid);
         MidiMap.Changed += (_, _) => _midiInput.Start(MidiMap.SelectedInputUid);
         LtcRouting.SettingsChanged += (_, _) => UpdateInterlock();
@@ -247,7 +250,7 @@ public sealed class AppShell
         var window = new DocumentWindow(viewModel, this);
         dialogs.Target = window.Dialogs;
         var outputs = new DocumentOutputs(this, viewModel, engine);
-        window.Closed += (_, _) => outputs.Dispose();
+        window.BeforeDispose = outputs.Dispose;
 
         var probe = new MediaProbeAdapter(new WindowsMediaProbe(_decoder));
         viewModel.MediaLibrary.Importer = async paths =>
@@ -312,6 +315,16 @@ public sealed class AppShell
 
     public async void Exit()
     {
+        if (await CloseAllDocumentsAsync())
+        {
+            Shutdown();
+        }
+    }
+
+    /// <summary>Asks every document to close (save prompts included). Returns
+    /// false — leaving the rest open — as soon as one is cancelled.</summary>
+    private async Task<bool> CloseAllDocumentsAsync()
+    {
         _exiting = true;
         foreach (var window in _documents.ToList())
         {
@@ -319,12 +332,17 @@ public sealed class AppShell
             if (!await window.ViewModel.ConfirmCloseAsync())
             {
                 _exiting = false;
-                return;
+                return false;
             }
 
             window.CloseConfirmed();
         }
 
+        return true;
+    }
+
+    private void Shutdown()
+    {
         _settingsWindow?.Close();
         _mini?.Close();
         _start?.Close();
@@ -334,15 +352,22 @@ public sealed class AppShell
         Application.Current.Exit();
     }
 
-    public void Relaunch()
+    /// <summary>Relaunches (Language change). The new instance starts only after
+    /// every document agreed to close, so a cancelled save prompt never leaves
+    /// two instances running.</summary>
+    public async void Relaunch()
     {
-        var exe = Environment.ProcessPath;
-        if (exe is not null)
+        if (!await CloseAllDocumentsAsync())
+        {
+            return;
+        }
+
+        if (Environment.ProcessPath is { } exe)
         {
             Process.Start(new ProcessStartInfo(exe) { UseShellExecute = false });
         }
 
-        Exit();
+        Shutdown();
     }
 
     // MARK: - App windows
@@ -429,7 +454,8 @@ public sealed class AppShell
                 dialog.CloseButtonText = L.T(UpdateAlert.ButtonTitle(buttons[2]));
             }
 
-            var result = await dialog.ShowAsync();
+            // Through the shared gate: a relink prompt may be open at launch.
+            var result = await new WinUiDialogService(window).ShowAsync(dialog);
             var chosen = result switch
             {
                 ContentDialogResult.Primary when buttons.Count > 0 => buttons[0],
@@ -614,6 +640,9 @@ public sealed class AppShell
 
         public Task<bool> ConfirmAsync(string title, string message, string primaryButton, string closeButton) =>
             T.ConfirmAsync(title, message, primaryButton, closeButton);
+
+        public Task<DialogChoice> ChooseAsync(string title, string message, string primaryButton, string secondaryButton, string closeButton) =>
+            T.ChooseAsync(title, message, primaryButton, secondaryButton, closeButton);
 
         public Task<SaveChangesChoice> AskSaveChangesAsync(string documentName) => T.AskSaveChangesAsync(documentName);
     }

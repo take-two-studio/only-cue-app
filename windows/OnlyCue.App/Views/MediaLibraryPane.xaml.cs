@@ -41,10 +41,23 @@ public sealed partial class MediaLibraryPane : UserControl
                     SyncSelection();
                 }
             };
+
+            // Refresh re-adds the same row objects, which clears the ListView's
+            // selection without ActiveRow changing — resync after every rebuild.
+            document.MediaLibrary.Rows.CollectionChanged += (_, _) => DispatcherQueue.TryEnqueue(SyncSelection);
         }
 
         Bindings.Update();
         SyncSelection();
+        UpdateEditability();
+    }
+
+    /// <summary>Show mode is read-only: no drag-reorder of the set list.</summary>
+    public void UpdateEditability()
+    {
+        var editable = Document is { IsShowMode: false };
+        Items.CanReorderItems = editable;
+        Items.CanDragItems = editable;
     }
 
     private void SyncSelection()

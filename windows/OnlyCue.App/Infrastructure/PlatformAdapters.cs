@@ -73,7 +73,14 @@ public sealed class PlayerEngineAdapter : IPlaybackEngine
 
     public Task SeekAsync(double seconds) => Inner.SeekAsync(seconds);
 
-    public void Dispose() => Inner.Dispose();
+    /// <summary>Stops sound and releases the WASAPI device and MediaPlayer —
+    /// PlayerEngine.Dispose alone leaves the backend running.</summary>
+    public void Dispose()
+    {
+        Inner.Pause();
+        Inner.Dispose();
+        _backend.Dispose();
+    }
 }
 
 /// <summary>Resolves media on this machine per ADR-036 via the ported

@@ -53,7 +53,16 @@ public static class MenuBuilder
                 item.KeyboardAcceleratorTextOverride = accelerator;
             }
 
-            item.Click += (_, _) => set(item.IsChecked);
+            item.Click += (_, _) =>
+            {
+                set(item.IsChecked);
+                // Re-read every toggle: re-clicking the checked mode unchecks it
+                // locally while the model (and so the truth) is unchanged.
+                foreach (var refresh in refreshers)
+                {
+                    refresh();
+                }
+            };
             refreshers.Add(() => item.IsChecked = get());
             if (id is not null)
             {

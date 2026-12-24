@@ -176,9 +176,15 @@ public sealed partial class CueListPane : UserControl
             return;
         }
 
+        if (e.Key != VirtualKey.Enter)
+        {
+            _committedOnEnter.Remove(box); // a new edit in the same cell
+        }
+
         if (e.Key == VirtualKey.Enter)
         {
             Commit(box);
+            _committedOnEnter.Add(box);
             Rows.Focus(FocusState.Programmatic);
             e.Handled = true;
         }
@@ -201,13 +207,25 @@ public sealed partial class CueListPane : UserControl
         }
     }
 
-    private void OnNumberLostFocus(object sender, RoutedEventArgs e) => Commit((TextBox)sender);
+    /// <summary>Enter commits and then moves focus, which raises LostFocus; a field
+    /// already committed by Enter must not commit again (a second undo step).</summary>
+    private readonly HashSet<TextBox> _committedOnEnter = [];
 
-    private void OnNameLostFocus(object sender, RoutedEventArgs e) => Commit((TextBox)sender);
+    private void OnNumberLostFocus(object sender, RoutedEventArgs e) => CommitOnLostFocus((TextBox)sender);
 
-    private void OnFadeLostFocus(object sender, RoutedEventArgs e) => Commit((TextBox)sender);
+    private void OnNameLostFocus(object sender, RoutedEventArgs e) => CommitOnLostFocus((TextBox)sender);
 
-    private void OnNotesLostFocus(object sender, RoutedEventArgs e) => Commit((TextBox)sender);
+    private void OnFadeLostFocus(object sender, RoutedEventArgs e) => CommitOnLostFocus((TextBox)sender);
+
+    private void OnNotesLostFocus(object sender, RoutedEventArgs e) => CommitOnLostFocus((TextBox)sender);
+
+    private void CommitOnLostFocus(TextBox box)
+    {
+        if (!_committedOnEnter.Remove(box))
+        {
+            Commit(box);
+        }
+    }
 
     private static void Commit(TextBox box)
     {

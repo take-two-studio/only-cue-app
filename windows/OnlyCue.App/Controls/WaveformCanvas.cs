@@ -39,6 +39,19 @@ public sealed partial class WaveformCanvas : UserControl
     private Guid? _dragMarker;
     private bool _scrubbing;
 
+    /// <summary>Marker time minus the time under the cursor at press, so a drag
+    /// moves the marker by the pointer's delta rather than snapping it to the
+    /// cursor.</summary>
+    private double _grabOffset;
+
+    private double _pressX;
+
+    private bool _dragMoved;
+
+    /// <summary>Pointer travel (DIPs) before a press on a marker becomes a drag;
+    /// below it the press is a plain select (macOS CueMarkersOverlay tap threshold).</summary>
+    private const double DragThreshold = 3;
+
     public WaveformCanvas()
     {
         _canvas = new CanvasControl { ClearColor = Colors.Transparent };
@@ -66,6 +79,7 @@ public sealed partial class WaveformCanvas : UserControl
         PointerPressed += OnPointerPressed;
         PointerMoved += OnPointerMoved;
         PointerReleased += OnPointerReleased;
+        PointerCaptureLost += (_, _) => ResetPointerState();
         PointerWheelChanged += OnPointerWheelChanged;
         SizeChanged += (_, _) => Invalidate();
         Unloaded += (_, _) => _canvas.RemoveFromVisualTree();
@@ -441,6 +455,9 @@ public sealed partial class WaveformCanvas : UserControl
             if (!ctrl && vm.MarkersEditable)
             {
                 _dragMarker = id;
+                _dragMoved = false;
+                _pressX = point.X;
+                _grabOffset = (vm.Markers.FirstOrDefault(marker => marker.Id == id)?.Time ?? XToTime(point.X)) - XToTime(point.X);
                 CapturePointer(e.Pointer);
             }
 
@@ -464,8 +481,14 @@ public sealed partial class WaveformCanvas : UserControl
         var point = e.GetCurrentPoint(this).Position;
         if (_dragMarker is { } id)
         {
+            if (!_dragMoved && Math.Abs(point.X - _pressX) < DragThreshold)
+            {
+                return;
+            }
+
+            _dragMoved = true;
             vm.Markers = vm.Markers
-                .Select(marker => marker.Id == id ? marker with { Time = Math.Clamp(XToTime(point.X), 0, Duration) } : marker)
+                .Select(marker => marker.Id == id ? marker with { Time = Math.Clamp(XToTime(point.X) + _grabOffset, 0, Duration) } : marker)
                 .ToList();
             Invalidate();
         }
@@ -483,14 +506,27 @@ public sealed partial class WaveformCanvas : UserControl
 
     private void OnPointerReleased(object sender, PointerRoutedEventArgs e)
     {
-        if (ViewModel is { } vm && _dragMarker is { } id)
+        if (ViewModel is { } vm && _dragMarker is { } id && _dragMoved)
         {
-            vm.MoveMarker(id, XToTime(e.GetCurrentPoint(this).Position.X));
+            vm.MoveMarker(id, XToTime(e.GetCurrentPoint(this).Position.X) + _grabOffset);
+        }
+
+        ResetPointerState();
+        ReleasePointerCaptures();
+    }
+
+    /// <summary>Also runs on capture loss (alt-tab mid-drag), which would
+    /// otherwise leave a drag or scrub stuck on.</summary>
+    private void ResetPointerState()
+    {
+        if (_dragMarker is not null && _dragMoved)
+        {
+            ViewModel?.RefreshMarkers();
         }
 
         _dragMarker = null;
+        _dragMoved = false;
         _scrubbing = false;
-        ReleasePointerCaptures();
     }
 
     private void OnPointerWheelChanged(object sender, PointerRoutedEventArgs e)

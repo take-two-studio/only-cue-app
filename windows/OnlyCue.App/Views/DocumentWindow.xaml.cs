@@ -65,6 +65,10 @@ public sealed partial class DocumentWindow : Window
         };
         Closed += (_, _) =>
         {
+            // Outputs (LTC/MTC hosts) hook the engine, so they go first; then
+            // the menu's static refreshers, which would otherwise pin this window.
+            BeforeDispose?.Invoke();
+            MenuBuilder.Forget(Menu);
             ViewModel.Dispose();
             _shell.NoteClosed(this);
         };
@@ -74,6 +78,10 @@ public sealed partial class DocumentWindow : Window
     }
 
     public DocumentViewModel ViewModel { get; }
+
+    /// <summary>Set by <see cref="AppShell"/>: tears down what hangs off the
+    /// engine before the view model (and the engine) is disposed.</summary>
+    public Action? BeforeDispose { get; set; }
 
     public WinUiDialogService Dialogs { get; }
 
@@ -90,6 +98,7 @@ public sealed partial class DocumentWindow : Window
                 break;
             case nameof(DocumentViewModel.EditorMode):
                 UpdatePanes();
+                Sidebar.UpdateEditability();
                 break;
             case nameof(DocumentViewModel.IsSidebarVisible):
             case nameof(DocumentViewModel.IsInspectorVisible):
@@ -188,12 +197,27 @@ public sealed partial class DocumentWindow : Window
         }
 
         args.Cancel = true;
-        if (await ViewModel.ConfirmCloseAsync())
+        if (_closePromptOpen)
         {
-            _closeConfirmed = true;
-            Close();
+            return; // a second Alt+F4 while the save prompt is up
+        }
+
+        _closePromptOpen = true;
+        try
+        {
+            if (await ViewModel.ConfirmCloseAsync())
+            {
+                _closeConfirmed = true;
+                Close();
+            }
+        }
+        finally
+        {
+            _closePromptOpen = false;
         }
     }
+
+    private bool _closePromptOpen;
 
     /// <summary>Closes without asking (after the caller already confirmed).</summary>
     public void CloseConfirmed()

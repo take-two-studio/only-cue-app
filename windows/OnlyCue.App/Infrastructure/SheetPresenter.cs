@@ -395,21 +395,44 @@ public sealed partial class SheetPresenter(Window window, DocumentViewModel docu
                 visible.Click += (_, _) => vm.SetVisible(row.Id, visible.IsChecked == true);
                 ToolTipService.SetToolTip(visible, L.T("Visible"));
                 var delete = new Button { Content = new FontIcon { Glyph = "", FontSize = 12 }, IsEnabled = vm.Rows.Count > 1 };
-                delete.Click += async (_, _) =>
+                // Confirm in a flyout, not a ContentDialog: this sheet is itself a
+                // ContentDialog and WinUI shows one at a time.
+                delete.Click += (_, _) =>
                 {
                     if (vm.DeletionPlan(row.Id) is not { } plan)
                     {
                         return;
                     }
 
-                    if (plan.ReferencedCueCount == 0 || await dialogs.ConfirmAsync(
-                            L.F("Delete “%@”?", plan.TypeName),
-                            L.F("%lld cues will become “%@”.", plan.ReferencedCueCount, plan.ReassignTargetName),
-                            L.T("Delete"), L.T("Cancel")))
+                    if (plan.ReferencedCueCount == 0)
                     {
                         vm.Delete(row.Id);
                         Rebuild();
+                        return;
                     }
+
+                    var confirm = new Button { Content = L.T("Delete"), Style = (Style)Application.Current.Resources["DSPrimaryButton"] };
+                    var flyout = new Flyout
+                    {
+                        Content = new StackPanel
+                        {
+                            Spacing = 8,
+                            MaxWidth = 280,
+                            Children =
+                            {
+                                new TextBlock { Text = L.F("Delete “%@”?", plan.TypeName), Style = (Style)Application.Current.Resources["DSHeading"] },
+                                Note(L.F("%lld cues will become “%@”.", plan.ReferencedCueCount, plan.ReassignTargetName)),
+                                confirm
+                            }
+                        }
+                    };
+                    confirm.Click += (_, _) =>
+                    {
+                        flyout.Hide();
+                        vm.Delete(row.Id);
+                        Rebuild();
+                    };
+                    flyout.ShowAt(delete);
                 };
                 Grid.SetColumn(name, 1);
                 Grid.SetColumn(hotkey, 2);

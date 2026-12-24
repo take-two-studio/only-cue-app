@@ -32,6 +32,7 @@ public sealed class StartWindow : Window
 
         Content = Build();
         _viewModel.Recents.CollectionChanged += (_, _) => RebuildRecents();
+        Closed += (_, _) => _viewModel.Dispose();
         RebuildRecents();
     }
 

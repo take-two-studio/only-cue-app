@@ -55,7 +55,7 @@ public sealed class AppSession : IDisposable
     /// share one window, but its title changes).</summary>
     public Window RefreshMainWindow()
     {
-        MainWindow = _app.GetMainWindow(Automation, TimeSpan.FromSeconds(5));
+        MainWindow = _app.GetMainWindow(Automation, TimeSpan.FromSeconds(5)) ?? MainWindow;
         return MainWindow;
     }
 

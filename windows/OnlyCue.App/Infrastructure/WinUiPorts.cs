@@ -133,8 +133,26 @@ public sealed class WinUiDialogService(Window window) : IDialogService
         };
     }
 
+    public async Task<DialogChoice> ChooseAsync(string title, string message, string primaryButton, string secondaryButton, string closeButton)
+    {
+        var dialog = MakeDialog(title, message);
+        dialog.PrimaryButtonText = primaryButton;
+        dialog.SecondaryButtonText = secondaryButton;
+        dialog.CloseButtonText = closeButton;
+        dialog.DefaultButton = ContentDialogButton.Primary;
+        return await ShowAsync(dialog) switch
+        {
+            ContentDialogResult.Primary => DialogChoice.Primary,
+            ContentDialogResult.Secondary => DialogChoice.Secondary,
+            _ => DialogChoice.Cancel
+        };
+    }
+
     /// <summary>Shows a dialog, waiting for any dialog already open — WinUI
-    /// allows only one <c>ContentDialog</c> per thread at a time.</summary>
+    /// allows only one <c>ContentDialog</c> per thread at a time. Every dialog
+    /// in the app goes through here (one gate for all windows on the UI thread).
+    /// Never call it from inside an open dialog's handler: it would wait for
+    /// that dialog to close.</summary>
     public async Task<ContentDialogResult> ShowAsync(ContentDialog dialog)
     {
         dialog.XamlRoot ??= Root;
