@@ -3,13 +3,13 @@ import XCTest
 
 final class LanguagePreferenceTests: XCTestCase {
 
-    private var suiteName: String!
+    // Fixed, so repeated runs reuse one preferences file. `self.name` contains `[`,
+    // `]`, and spaces, which are invalid in a UserDefaults domain and silently
+    // break isolation.
+    private let suiteName = "com.chienchuanw.OnlyCue.LanguagePreferenceTests"
     private var defaults: UserDefaults!
 
     override func setUpWithError() throws {
-        // A clean suite name — `self.name` contains `[`, `]`, and spaces, which
-        // are invalid in a UserDefaults domain and silently break isolation.
-        suiteName = "LanguagePreferenceTests.\(UUID().uuidString)"
         defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
         defaults.removePersistentDomain(forName: suiteName)
     }
