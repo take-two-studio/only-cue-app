@@ -464,7 +464,8 @@ public sealed partial class WaveformCanvas : UserControl
         ds.FillRectangle(0, top, ViewWidth, StripHeight, Token("DSColorPanel"));
         ds.DrawLine(0, top, ViewWidth, top, Token("DSColorBorder"));
         var contentWidth = ViewWidth * Math.Max(1, vm.Zoom);
-        var bucket = OnlyCue.Core.Presentation.LtcTickInterval.Pick(VisibleDuration, ViewWidth / VisibleDuration);
+        // As macOS LTCStrip: the bucket comes from the whole clip at the content width.
+        var bucket = OnlyCue.Core.Presentation.LtcTickInterval.Pick(Duration, contentWidth / Duration);
         var offset = (float)(_viewStart / Duration * contentWidth);
         using var format = new CanvasTextFormat { FontFamily = "Cascadia Mono", FontSize = 9 };
         var muted = Token("DSColorTextTertiary");

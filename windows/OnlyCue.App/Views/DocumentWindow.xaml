@@ -103,26 +103,26 @@
         <!-- Transport Bar -->
         <Grid Grid.Row="3" Height="56" Background="{StaticResource DSPanel}" BorderBrush="{StaticResource DSBorder}" BorderThickness="{StaticResource DSHairlineTop}"
               AutomationProperties.AutomationId="transportBar">
-          <StackPanel Orientation="Horizontal" Spacing="12" Margin="16,0,16,0" VerticalAlignment="Center">
-            <Button Style="{StaticResource DSQuietButton}" Command="{x:Bind ViewModel.StepPreviousSongCommand}" IsEnabled="{x:Bind ViewModel.Transport.CanStepPreviousSong, Mode=OneWay}"
+          <StackPanel Orientation="Horizontal" Spacing="6" Margin="16,0,16,0" VerticalAlignment="Center">
+            <Button Style="{StaticResource DSQuietButton}" Command="{x:Bind ViewModel.StepPreviousSongCommand}" Padding="6,4,6,4" IsEnabled="{x:Bind ViewModel.Transport.CanStepPreviousSong, Mode=OneWay}"
                     ToolTipService.ToolTip="{views:Loc Key='Previous Song'}" AutomationProperties.AutomationId="stepPrevSongButton">
               <FontIcon Glyph="&#xE892;" FontSize="14" />
             </Button>
-            <Button Style="{StaticResource DSQuietButton}" Command="{x:Bind ViewModel.StepPreviousCueCommand}" ToolTipService.ToolTip="{views:Loc Key='Go to Previous Cue'}" AutomationProperties.AutomationId="stepPrevCueButton">
+            <Button Style="{StaticResource DSQuietButton}" Command="{x:Bind ViewModel.StepPreviousCueCommand}" Padding="6,4,6,4" ToolTipService.ToolTip="{views:Loc Key='Go to Previous Cue'}" AutomationProperties.AutomationId="stepPrevCueButton">
               <FontIcon Glyph="&#xEB9E;" FontSize="14" />
             </Button>
             <Button Command="{x:Bind ViewModel.PlayPauseCommand}" Width="40" Height="32" CornerRadius="{StaticResource DSRadiusSm}" AutomationProperties.AutomationId="playPauseButton"
                     Background="{StaticResource DSInk}" Foreground="{StaticResource DSInkOn}">
               <FontIcon x:Name="PlayGlyph" Glyph="&#xE768;" FontSize="14" />
             </Button>
-            <Button Style="{StaticResource DSQuietButton}" Command="{x:Bind ViewModel.StepNextCueCommand}" ToolTipService.ToolTip="{views:Loc Key='Go to Next Cue'}" AutomationProperties.AutomationId="stepNextCueButton">
+            <Button Style="{StaticResource DSQuietButton}" Command="{x:Bind ViewModel.StepNextCueCommand}" Padding="6,4,6,4" ToolTipService.ToolTip="{views:Loc Key='Go to Next Cue'}" AutomationProperties.AutomationId="stepNextCueButton">
               <FontIcon Glyph="&#xEB9D;" FontSize="14" />
             </Button>
-            <Button Style="{StaticResource DSQuietButton}" Command="{x:Bind ViewModel.StepNextSongCommand}" IsEnabled="{x:Bind ViewModel.Transport.CanStepNextSong, Mode=OneWay}"
+            <Button Style="{StaticResource DSQuietButton}" Command="{x:Bind ViewModel.StepNextSongCommand}" Padding="6,4,6,4" IsEnabled="{x:Bind ViewModel.Transport.CanStepNextSong, Mode=OneWay}"
                     ToolTipService.ToolTip="{views:Loc Key='Next Song'}" AutomationProperties.AutomationId="stepNextSongButton">
               <FontIcon Glyph="&#xE893;" FontSize="14" />
             </Button>
-            <Border Width="1" Height="28" Background="{StaticResource DSBorder}" />
+            <Border Width="1" Height="28" Margin="4,0,4,0" Background="{StaticResource DSBorder}" />
             <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
               <TextBlock Style="{StaticResource DSMonoHero}" Text="{x:Bind ViewModel.Transport.CurrentTimecode, Mode=OneWay}" AutomationProperties.AutomationId="currentTimeReadout" />
               <TextBlock Style="{StaticResource DSMonoSmall}" VerticalAlignment="Bottom" Margin="0,0,0,3" Text="/" />
@@ -133,7 +133,7 @@
               <TextBlock Style="{StaticResource DSSectionHeader}" Text="{x:Bind ViewModel.Timecode.ReadoutPrefix, Mode=OneWay}" />
               <TextBlock Style="{StaticResource DSMono}" Text="{x:Bind ViewModel.Timecode.ReadoutText, Mode=OneWay}" AutomationProperties.AutomationId="smpteTimecode" />
             </StackPanel>
-            <Border Width="1" Height="28" Background="{StaticResource DSBorder}" />
+            <Border Width="1" Height="28" Margin="4,0,4,0" Background="{StaticResource DSBorder}" />
             <StackPanel VerticalAlignment="Center" Tapped="OnCountdownTapped" Background="{StaticResource DSTransparent}"
                         ToolTipService.ToolTip="{views:Loc Key='Click to switch between time and beats'}" AutomationProperties.AutomationId="nextCueCountdownToggle">
               <TextBlock Style="{StaticResource DSSectionHeader}" Text="{x:Bind ViewModel.Transport.NextCueLabel}" />
