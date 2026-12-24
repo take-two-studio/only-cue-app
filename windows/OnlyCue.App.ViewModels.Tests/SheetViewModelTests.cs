@@ -180,3 +180,102 @@ public sealed class SheetViewModelTests : IDisposable
         Assert.Equal(vm.Model.CuePointTypes.Select(t => t.Name), template.CuePointTypes.Select(t => t.Name));
     }
 }
+
+/// <summary>Regressions found in review (#870).</summary>
+public sealed class SheetReviewRegressionTests : IDisposable
+{
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "onlycue-review-" + Guid.NewGuid().ToString("N")[..8]);
+    private readonly FakeDialogService _dialogs = new();
+
+    public SheetReviewRegressionTests() => Directory.CreateDirectory(_dir);
+
+    public void Dispose() => Directory.Delete(_dir, recursive: true);
+
+    private DocumentViewModel MakeVm(int cueCount)
+    {
+        var document = CueListDocument.CreateNew();
+        var item = new MediaItem { Id = Guid.NewGuid(), Media = new MediaReference { DisplayName = "song.wav", Duration = 60 } };
+        for (var i = 0; i < cueCount; i++)
+        {
+            item.Cues.Add(new Cue { Id = Guid.NewGuid(), TypeId = document.Model.CuePointTypes[0].Id, Time = i + 1, Name = "C" + i, CueNumber = i + 1 });
+        }
+
+        document.Model.Items.Add(item);
+        document.Model.ActiveItemId = item.Id;
+        return new DocumentViewModel(document, null, new DocumentServices(
+            _dialogs, new InlineDispatcher(), new ManualTimerFactory(), new FakePlaybackEngine(),
+            new FakeMediaPathResolver(_dir), new FakeWaveformProvider(), new InMemorySettingsStore()));
+    }
+
+    [Fact]
+    public async Task ImportCueList_CancelLeavesTheCuesAlone()
+    {
+        // macOS CueTransferAction offers Replace / Add / Cancel.
+        using var vm = MakeVm(2);
+        var path = Path.Combine(_dir, "x.occues");
+        _dialogs.SaveFileAnswers.Enqueue(path);
+        await CueTransferActions.ExportAsync(vm);
+        _dialogs.OpenFileAnswers.Enqueue(path);
+        _dialogs.ChoiceAnswers.Enqueue(DialogChoice.Cancel);
+
+        Assert.False(await CueTransferActions.ImportAsync(vm));
+        Assert.Equal(2, vm.Model.ActiveItem!.Cues.Count);
+        Assert.False(vm.IsDirty);
+    }
+
+    [Fact]
+    public async Task ImportCueList_SecondaryAddsToTheExistingCues()
+    {
+        using var vm = MakeVm(2);
+        var path = Path.Combine(_dir, "x.occues");
+        _dialogs.SaveFileAnswers.Enqueue(path);
+        await CueTransferActions.ExportAsync(vm);
+        _dialogs.OpenFileAnswers.Enqueue(path);
+        _dialogs.ChoiceAnswers.Enqueue(DialogChoice.Secondary);
+
+        Assert.True(await CueTransferActions.ImportAsync(vm));
+        Assert.Equal(4, vm.Model.ActiveItem!.Cues.Count);
+    }
+
+    [Fact]
+    public async Task PluginExport_WriteFailure_IsReportedInlineNotAsASecondDialog()
+    {
+        // A nested alert while the export sheet is open deadlocks WinUI's one-dialog rule.
+        using var vm = MakeVm(1);
+        var notAFolder = Path.Combine(_dir, "file.txt");
+        await File.WriteAllTextAsync(notAFolder, "x");
+        _dialogs.FolderAnswers.Enqueue(notAFolder);
+        var sheet = new Ma2PluginExportViewModel(vm, vm.Model.ActiveItem!);
+
+        Assert.False(await sheet.ExportAsync(DateTimeOffset.UnixEpoch));
+        Assert.Empty(_dialogs.Alerts);
+        Assert.NotEmpty(sheet.Issues);
+    }
+
+    [Fact]
+    public async Task TempoDetection_Failure_EndsWithAStatus()
+    {
+        using var vm = MakeVm(1);
+        var sheet = new CueTempoViewModel(vm, vm.Model.ActiveItem!.Cues[0].Id) { Detector = () => throw new IOException("moved") };
+
+        await sheet.DetectAsync();
+
+        Assert.NotNull(sheet.DetectionStatus);
+        Assert.NotEqual("Detecting…", sheet.DetectionStatus);
+    }
+
+    [Fact]
+    public void ReorderInShowMode_KeepsTheRowsInModelOrder()
+    {
+        using var vm = MakeVm(0);
+        CueCommands.AddItem(new MediaItem { Id = Guid.NewGuid(), Media = new MediaReference { DisplayName = "b.wav" } }, vm.Document, vm.Undo);
+        vm.EditorMode = EditorModeKind.Show;
+        var before = vm.MediaLibrary.Rows.Select(row => row.Id).ToList();
+        vm.MediaLibrary.Rows.Move(0, 1); // the ListView already moved the row
+
+        vm.MediaLibrary.Move(0, 1);
+
+        Assert.Equal(before, vm.MediaLibrary.Rows.Select(row => row.Id));
+        Assert.Equal(before, vm.Model.Items.Select(item => item.Id));
+    }
+}

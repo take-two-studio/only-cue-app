@@ -131,6 +131,8 @@ internal sealed class FakeDialogService : IDialogService
 
     public Queue<SaveChangesChoice> SaveChangesAnswers { get; } = new();
 
+    public Queue<DialogChoice> ChoiceAnswers { get; } = new();
+
     public List<(string Title, string Message)> Alerts { get; } = [];
 
     public List<(string Title, string Message)> Confirms { get; } = [];
@@ -157,6 +159,12 @@ internal sealed class FakeDialogService : IDialogService
     {
         Confirms.Add((title, message));
         return Task.FromResult(ConfirmAnswers.Count > 0 && ConfirmAnswers.Dequeue());
+    }
+
+    public Task<DialogChoice> ChooseAsync(string title, string message, string primaryButton, string secondaryButton, string closeButton)
+    {
+        Confirms.Add((title, message));
+        return Task.FromResult(ChoiceAnswers.Count > 0 ? ChoiceAnswers.Dequeue() : DialogChoice.Cancel);
     }
 
     public Task<SaveChangesChoice> AskSaveChangesAsync(string documentName) =>
