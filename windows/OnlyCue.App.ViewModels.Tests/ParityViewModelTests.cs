@@ -102,3 +102,54 @@ public sealed class ParityViewModelTests
         Assert.Equal(NotesOverlayText.FontSize(2), vm.Overlay.FontSize);
     }
 }
+
+/// <summary>P8 LTC strip and P15 lyric lane, as the waveform surface sees them.</summary>
+public sealed class WaveformLaneTests
+{
+    private readonly FakePlaybackEngine _engine = new();
+
+    private DocumentViewModel MakeVm()
+    {
+        var document = CueListDocument.CreateNew();
+        var item = new MediaItem { Id = Guid.NewGuid(), Media = new MediaReference { DisplayName = "a.wav", Duration = 60 }, StartTimecodeFrames = 30 * 60 };
+        document.Model.Items.Add(item);
+        document.Model.ActiveItemId = item.Id;
+        return new DocumentViewModel(document, null, new DocumentServices(
+            new FakeDialogService(), new InlineDispatcher(), new ManualTimerFactory(), _engine,
+            new FakeMediaPathResolver(Path.GetTempPath()), new FakeWaveformProvider(), new InMemorySettingsStore()));
+    }
+
+    [Fact]
+    public void P8_LtcStrip_AppearsWithLtcOutputAndCarriesTheClipStart()
+    {
+        using var vm = MakeVm();
+        Assert.Null(vm.Waveform.LtcStrip);
+
+        vm.LtcOutputEnabled = true;
+
+        Assert.NotNull(vm.Waveform.LtcStrip);
+        Assert.Equal(30 * 60, vm.Waveform.LtcStrip!.StartTimecodeFrames);
+        Assert.False(vm.Waveform.LtcStrip.IsMuted);
+
+        vm.Waveform.ToggleLtcMute();
+        Assert.True(vm.Model.ActiveItem!.LtcMuted);
+        Assert.True(vm.Waveform.LtcStrip!.IsMuted);
+    }
+
+    [Fact]
+    public void P15_LyricLane_ClickPlacesTheCursorLine_DragRetimes()
+    {
+        using var vm = MakeVm();
+        vm.Lyrics.Paste("one\ntwo");
+        Assert.False(vm.Waveform.LyricsEditable);
+        vm.EditorMode = EditorModeKind.Lyric;
+        Assert.True(vm.Waveform.LyricsEditable);
+
+        vm.Waveform.PlaceLyricAt(7);
+        var placed = Assert.Single(vm.Waveform.LyricMarkers);
+        Assert.Equal(7, placed.Time);
+
+        vm.Waveform.MoveLyric(placed.Id, 12);
+        Assert.Equal(12, Assert.Single(vm.Waveform.LyricMarkers).Time);
+    }
+}
