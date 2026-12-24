@@ -13,6 +13,7 @@ using OnlyCue.App.Views;
 using OnlyCue.Core.AppModel;
 using OnlyCue.Core.AppModel.Keyboard;
 using OnlyCue.Core.AppModel.Update;
+using OnlyCue.Core.AppModel.Workspace;
 using OnlyCue.Core.Commands;
 using OnlyCue.Core.Document;
 using OnlyCue.Core.Ltc;
@@ -84,6 +85,7 @@ public sealed class AppShell
         LtcRouting = new LtcRoutingStore(Settings);
         MtcSettings = new MtcOutputStore(Settings);
         MidiMap = new MidiMapStore(Settings);
+        Workspaces = new WorkspaceLayoutStore(Settings);
         Osc = new OscControlHost(new OscUdpServer(), OscSettings, _dispatcher, () => _active?.ViewModel);
 
         _midiInput = new MidiInput(_midiCatalog);
@@ -123,6 +125,10 @@ public sealed class AppShell
     public MtcOutputStore MtcSettings { get; }
 
     public MidiMapStore MidiMap { get; }
+
+    /// <summary>Workspace presets, shared by every document window (app
+    /// settings, never the document).</summary>
+    public WorkspaceLayoutStore Workspaces { get; }
 
     public event Action? MidiActivity;
 

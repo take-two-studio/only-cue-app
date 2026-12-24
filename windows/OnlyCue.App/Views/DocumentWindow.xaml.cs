@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml.Input;
 using OnlyCue.App.Infrastructure;
 using OnlyCue.App.ViewModels.Document;
 using OnlyCue.App.ViewModels.Localization;
+using OnlyCue.App.ViewModels.Workspace;
 using OnlyCue.Core.Document;
 using Windows.Media.Playback;
 
@@ -39,6 +40,10 @@ public sealed partial class DocumentWindow : Window
         Title = ViewModel.WindowTitle;
         EmptyTitle.Text = L.T("No media");
         EmptyMessage.Text = L.T("Click to import audio or video, or drop files here.");
+
+        Workspace = new WorkspaceViewModel(ViewModel, shell.Workspaces);
+        Closed += (_, _) => Workspace.Dispose();
+        HookPaneSizing();
 
         Dialogs = new WinUiDialogService(this);
         Sheets = new SheetPresenter(this, ViewModel, Dialogs, shell);
@@ -81,6 +86,9 @@ public sealed partial class DocumentWindow : Window
 
     public DocumentViewModel ViewModel { get; }
 
+    /// <summary>This window's pane arrangement and the View ▸ Workspace presets.</summary>
+    public WorkspaceViewModel Workspace { get; }
+
     /// <summary>Set by <see cref="AppShell"/>: tears down what hangs off the
     /// engine before the view model (and the engine) is disposed.</summary>
     public Action? BeforeDispose { get; set; }
@@ -120,15 +128,56 @@ public sealed partial class DocumentWindow : Window
         MenuBuilder.Refresh(Menu, ViewModel);
     }
 
+    private double _dividerDragStartWidth;
+
+    /// <summary>Pane sizing (P9): the columns follow the current mode's layout,
+    /// the dividers resize it live, and a drag is recorded on release only (the
+    /// settings file is written once, not per pointer move).</summary>
+    private void HookPaneSizing()
+    {
+        Workspace.PropertyChanged += (_, e) =>
+        {
+            switch (e.PropertyName)
+            {
+                case nameof(WorkspaceViewModel.CurrentPaneLayout):
+                    UpdatePanes();
+                    break;
+                case nameof(WorkspaceViewModel.PresetNames):
+                case nameof(WorkspaceViewModel.SelectedName):
+                    MenuBuilder.Refresh(Menu, ViewModel);
+                    break;
+            }
+        };
+        Root.SizeChanged += (_, _) => Workspace.AvailableWidth = Root.ActualWidth;
+
+        SidebarDivider.DragStarted += (_, _) => _dividerDragStartWidth = Workspace.SidebarWidth;
+        SidebarDivider.DragDelta += (_, dx) =>
+            SidebarColumn.Width = new GridLength(WorkspaceViewModel.SidebarWidthForDrag(_dividerDragStartWidth, dx));
+        SidebarDivider.DragCompleted += (_, dx) =>
+            Workspace.SetSidebarWidth(WorkspaceViewModel.SidebarWidthForDrag(_dividerDragStartWidth, dx));
+
+        InspectorDividerHandle.DragStarted += (_, _) => _dividerDragStartWidth = Workspace.InspectorWidth;
+        InspectorDividerHandle.DragDelta += (_, dx) =>
+            InspectorColumn.Width = new GridLength(WorkspaceViewModel.InspectorWidthForDrag(_dividerDragStartWidth, dx));
+        InspectorDividerHandle.DragCompleted += (_, dx) =>
+            Workspace.SetInspectorWidth(WorkspaceViewModel.InspectorWidthForDrag(_dividerDragStartWidth, dx));
+    }
+
     private void UpdatePanes()
     {
-        SidebarColumn.Width = ViewModel.IsSidebarVisible ? new GridLength(240) : new GridLength(0);
-        InspectorColumn.Width = ViewModel.IsInspectorVisible ? new GridLength(380) : new GridLength(0);
+        var pane = Workspace.CurrentPaneLayout;
+        var sidebar = ViewModel.IsSidebarVisible;
+        var inspector = ViewModel.IsInspectorVisible;
+        SidebarColumn.Width = new GridLength(sidebar ? pane.SidebarWidth : 0);
+        InspectorColumn.Width = new GridLength(inspector ? pane.InspectorWidth : 0);
+        Sidebar.Visibility = sidebar ? Visibility.Visible : Visibility.Collapsed;
+        SidebarDivider.Visibility = sidebar ? Visibility.Visible : Visibility.Collapsed;
+        InspectorDividerHandle.Visibility = inspector ? Visibility.Visible : Visibility.Collapsed;
         Waveform.Visibility = ViewModel.ShowTimelineBreakdown ? Visibility.Collapsed : Visibility.Visible;
         Breakdown.Visibility = ViewModel.ShowTimelineBreakdown ? Visibility.Visible : Visibility.Collapsed;
         var lyricMode = ViewModel.IsLyricMode;
-        Inspector.Visibility = lyricMode ? Visibility.Collapsed : Visibility.Visible;
-        LyricsInspector.Visibility = lyricMode ? Visibility.Visible : Visibility.Collapsed;
+        Inspector.Visibility = inspector && !lyricMode ? Visibility.Visible : Visibility.Collapsed;
+        LyricsInspector.Visibility = inspector && lyricMode ? Visibility.Visible : Visibility.Collapsed;
         LyricsInspector.Document = ViewModel;
         Breakdown.Document = ViewModel;
     }

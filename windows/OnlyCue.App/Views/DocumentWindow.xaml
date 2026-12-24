@@ -32,9 +32,11 @@
 
     <Grid Grid.Row="1">
       <Grid.ColumnDefinitions>
-        <ColumnDefinition x:Name="SidebarColumn" Width="240" MinWidth="0" MaxWidth="420" />
+        <!-- Widths come from the window's per-mode workspace layout (P9);
+             a collapsed pane is a zero-width column, never a zero width. -->
+        <ColumnDefinition x:Name="SidebarColumn" Width="240" MinWidth="0" />
         <ColumnDefinition Width="*" MinWidth="360" />
-        <ColumnDefinition x:Name="InspectorColumn" Width="380" MinWidth="0" MaxWidth="640" />
+        <ColumnDefinition x:Name="InspectorColumn" Width="360" MinWidth="0" />
       </Grid.ColumnDefinitions>
 
       <!-- Media Library Sidebar (ItemListPane) -->
@@ -151,6 +153,13 @@
       <!-- Cue List Pane -->
       <views:CueListPane x:Name="Inspector" Grid.Column="2" Document="{x:Bind ViewModel, Mode=OneWay}" />
       <views:LyricsPane x:Name="LyricsInspector" Grid.Column="2" Visibility="Collapsed" />
+
+      <!-- Pane dividers (macOS InspectorDivider / the sidebar split): hit areas
+           inside the centre pane's gutter, declared last so they sit on top. -->
+      <controls:PaneDivider x:Name="SidebarDivider" Grid.Column="1" HorizontalAlignment="Left"
+                            AutomationProperties.AutomationId="sidebarDivider" />
+      <controls:PaneDivider x:Name="InspectorDividerHandle" Grid.Column="1" HorizontalAlignment="Right"
+                            AutomationProperties.AutomationId="inspectorDivider" />
     </Grid>
   </Grid>
 </Window>

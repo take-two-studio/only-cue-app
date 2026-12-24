@@ -161,6 +161,8 @@ public static class MenuBuilder
             Toggle("Show Inspector", () => document.IsInspectorVisible, value => document.IsInspectorVisible = value, "Ctrl+Alt+I"),
             Item("Mini Player", () => shell.ToggleMiniPlayer(router.Window), "Ctrl+Alt+M", "miniPlayerMenuItem"),
             Sep(),
+            WorkspaceUi.BuildMenu(router.Window, refreshers),
+            Sep(),
             Toggle("Show Notes Overlay", () => document.ShowNotesOverlay, value => document.ShowNotesOverlay = value, Chord(KeymapAction.ToggleNotesOverlay)),
             Toggle("Show Lyrics Overlay", () => document.ShowLyricsOverlay, value => document.ShowLyricsOverlay = value),
             Toggle("Show Timeline Breakdown", () => document.ShowTimelineBreakdown, value => document.ShowTimelineBreakdown = value, Chord(KeymapAction.ToggleTimelineBreakdown)),
