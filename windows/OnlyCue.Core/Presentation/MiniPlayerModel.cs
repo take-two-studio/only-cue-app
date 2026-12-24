@@ -90,7 +90,7 @@ public sealed record MiniPlayerModel(
             cuePointTypes.FirstOrDefault(type => type.Id == cue.TypeId)?.ColorHex);
 
         var current = item.ActiveCue(currentTime, filterTypeId) is { } active ? Display(active) : null;
-        var next = PlayheadStepping.Cue(item, currentTime, PlayheadStep.Next, filterTypeId) is { } upcoming
+        var next = item.CueSteppingFrom(currentTime, PlayheadStep.Next, filterTypeId) is { } upcoming
             ? new MiniPlayerNextCue(
                 Display(upcoming),
                 TransportBar.CountdownLabel(CountdownMode.Time, Math.Max(0, upcoming.Time - currentTime), null, rate))

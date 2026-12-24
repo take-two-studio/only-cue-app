@@ -1,3 +1,4 @@
+using OnlyCue.Core.AppModel.Keyboard;
 namespace OnlyCue.Core.Midi;
 
 /// <summary>

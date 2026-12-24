@@ -1,3 +1,4 @@
+using OnlyCue.Core.AppModel.Keyboard;
 using OnlyCue.Core.Midi;
 
 namespace OnlyCue.Core.Tests.ShowControl.Midi;
@@ -150,7 +151,7 @@ public sealed class MidiActionTests
         Assert.Equal(swiftRawValues.Length, Enum.GetValues<KeymapAction>().Length);
         foreach (var raw in swiftRawValues)
         {
-            var action = KeymapActions.FromRawValue(raw);
+            var action = KeymapActions.Parse(raw);
             Assert.NotNull(action);
             Assert.Equal(raw, action!.Value.RawValue());
         }

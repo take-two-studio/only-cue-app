@@ -81,7 +81,7 @@ public static class MiniPlaybackKeymap
 /// (<c>OnlyCue/UI/MiniPlaybackActions.swift</c>). The engine-driving half
 /// (play / seek / GO through the shared seek task) belongs to the view-model
 /// layer, which owns the player engine; it composes these with
-/// <see cref="PlayheadStepping"/> and <see cref="PlaybackRateController"/>.
+/// <see cref="MediaItemNavigation"/> and <see cref="PlaybackRateController"/>.
 /// </summary>
 public static class MiniPlaybackActions
 {
