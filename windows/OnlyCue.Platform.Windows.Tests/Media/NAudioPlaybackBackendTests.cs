@@ -210,7 +210,14 @@ public sealed class NAudioPlaybackBackendTests : IDisposable
         engine.Refresh();
         Assert.Equal(1.0, engine.CurrentTime, 0.05);
 
+        // End-of-media comes off the render thread and is posted to the context the
+        // engine was built on, so give the posted callback a moment to run.
         _sink.Pump(48_000);
+        for (var i = 0; i < 100 && ended == 0; i++)
+        {
+            await Task.Delay(10);
+        }
+
         Assert.Equal(1, ended);
         Assert.False(engine.IsPlaying);
     }

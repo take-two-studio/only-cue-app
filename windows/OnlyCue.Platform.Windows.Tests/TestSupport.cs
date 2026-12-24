@@ -63,7 +63,11 @@ internal sealed class TempWavs : IDisposable
                 }
             }
 
-            writer.WriteSamples(interleaved, 0, interleaved.Length);
+            // Raw bytes, not WriteSamples: NAudio's WriteSamples truncates float samples
+            // to integers for an extensible header, which would write silence.
+            var bytes = new byte[interleaved.Length * 4];
+            Buffer.BlockCopy(interleaved, 0, bytes, 0, bytes.Length);
+            writer.Write(bytes, 0, bytes.Length);
         }
 
         _paths.Add(path);
