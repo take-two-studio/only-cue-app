@@ -1,0 +1,194 @@
+using OnlyCue.App.ViewModels.Infrastructure;
+using OnlyCue.Core.Document;
+
+namespace OnlyCue.App.ViewModels.Tests;
+
+internal sealed class InlineDispatcher : IUiDispatcher
+{
+    public void Post(Action action) => action();
+}
+
+internal sealed class ManualTimerFactory : IUiTimerFactory
+{
+    public List<ManualTimer> Timers { get; } = [];
+
+    public IUiTimer Create(TimeSpan interval)
+    {
+        var timer = new ManualTimer();
+        Timers.Add(timer);
+        return timer;
+    }
+
+    /// <summary>Fires every running timer once.</summary>
+    public void TickAll()
+    {
+        foreach (var timer in Timers.Where(timer => timer.IsRunning).ToList())
+        {
+            timer.Fire();
+        }
+    }
+
+    internal sealed class ManualTimer : IUiTimer
+    {
+        public event EventHandler? Tick;
+
+        public bool IsRunning { get; private set; }
+
+        public void Start() => IsRunning = true;
+
+        public void Stop() => IsRunning = false;
+
+        public void Fire() => Tick?.Invoke(this, EventArgs.Empty);
+
+        public void Dispose() => IsRunning = false;
+    }
+}
+
+internal sealed class FakePlaybackEngine : IPlaybackEngine
+{
+    public event EventHandler? StateChanged;
+
+    public event EventHandler? MediaEnded;
+
+    public double CurrentTime { get; set; }
+
+    public double Duration { get; set; } = 120;
+
+    public bool IsPlaying { get; private set; }
+
+    public bool IsLoaded => LoadedPath is not null;
+
+    public double Rate { get; set; } = 1;
+
+    public MediaKind? LoadedKind { get; private set; }
+
+    public object? VideoSurface => null;
+
+    public string? LoadedPath { get; private set; }
+
+    public MediaPlaybackOptions? LoadedOptions { get; private set; }
+
+    public List<string> Log { get; } = [];
+
+    public Task LoadAsync(string path, MediaKind kind, MediaPlaybackOptions options, CancellationToken cancellationToken)
+    {
+        LoadedPath = path;
+        LoadedKind = kind;
+        LoadedOptions = options;
+        CurrentTime = 0;
+        Log.Add($"load {Path.GetFileName(path)}");
+        StateChanged?.Invoke(this, EventArgs.Empty);
+        return Task.CompletedTask;
+    }
+
+    public void Unload()
+    {
+        LoadedPath = null;
+        LoadedKind = null;
+        IsPlaying = false;
+        Log.Add("unload");
+    }
+
+    public void Play()
+    {
+        IsPlaying = true;
+        Log.Add("play");
+        StateChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    public void Pause()
+    {
+        IsPlaying = false;
+        Log.Add("pause");
+        StateChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    public Task SeekAsync(double seconds)
+    {
+        CurrentTime = seconds;
+        Log.Add($"seek {seconds.ToString(System.Globalization.CultureInfo.InvariantCulture)}");
+        return Task.CompletedTask;
+    }
+
+    public void RaiseEnded() => MediaEnded?.Invoke(this, EventArgs.Empty);
+
+    public void Dispose()
+    {
+    }
+}
+
+internal sealed class FakeDialogService : IDialogService
+{
+    public Queue<string?> OpenFileAnswers { get; } = new();
+
+    public Queue<IReadOnlyList<string>> OpenFilesAnswers { get; } = new();
+
+    public Queue<string?> SaveFileAnswers { get; } = new();
+
+    public Queue<string?> FolderAnswers { get; } = new();
+
+    public Queue<bool> ConfirmAnswers { get; } = new();
+
+    public Queue<SaveChangesChoice> SaveChangesAnswers { get; } = new();
+
+    public List<(string Title, string Message)> Alerts { get; } = [];
+
+    public List<(string Title, string Message)> Confirms { get; } = [];
+
+    public Task<string?> PickOpenFileAsync(string title, IReadOnlyList<FileTypeFilter> filters) =>
+        Task.FromResult(OpenFileAnswers.Count > 0 ? OpenFileAnswers.Dequeue() : null);
+
+    public Task<IReadOnlyList<string>> PickOpenFilesAsync(string title, IReadOnlyList<FileTypeFilter> filters) =>
+        Task.FromResult(OpenFilesAnswers.Count > 0 ? OpenFilesAnswers.Dequeue() : (IReadOnlyList<string>)[]);
+
+    public Task<string?> PickSaveFileAsync(string title, string suggestedFileName, IReadOnlyList<FileTypeFilter> filters) =>
+        Task.FromResult(SaveFileAnswers.Count > 0 ? SaveFileAnswers.Dequeue() : null);
+
+    public Task<string?> PickFolderAsync(string title) =>
+        Task.FromResult(FolderAnswers.Count > 0 ? FolderAnswers.Dequeue() : null);
+
+    public Task AlertAsync(string title, string message)
+    {
+        Alerts.Add((title, message));
+        return Task.CompletedTask;
+    }
+
+    public Task<bool> ConfirmAsync(string title, string message, string primaryButton, string closeButton)
+    {
+        Confirms.Add((title, message));
+        return Task.FromResult(ConfirmAnswers.Count > 0 && ConfirmAnswers.Dequeue());
+    }
+
+    public Task<SaveChangesChoice> AskSaveChangesAsync(string documentName) =>
+        Task.FromResult(SaveChangesAnswers.Count > 0 ? SaveChangesAnswers.Dequeue() : SaveChangesChoice.Cancel);
+}
+
+/// <summary>Resolves every item to <c>{root}/{displayName}</c> unless the
+/// display name is listed as missing.</summary>
+internal sealed class FakeMediaPathResolver(string root, bool requireExisting = false) : IMediaPathResolver
+{
+    public HashSet<string> Missing { get; } = [];
+
+    public string? Resolve(MediaItem item, string? documentDirectory)
+    {
+        var path = Path.Combine(root, item.Media.DisplayName);
+        if (Missing.Contains(item.Media.DisplayName) || requireExisting && !File.Exists(path))
+        {
+            return null;
+        }
+
+        return path;
+    }
+}
+
+internal sealed class FakeWaveformProvider : IWaveformProvider
+{
+    public int Calls { get; private set; }
+
+    public Task<WaveformData?> LoadAsync(string path, IProgress<WaveformData>? progress, CancellationToken cancellationToken)
+    {
+        Calls++;
+        var data = new WaveformData(120, 10, [new float[1200]], [new float[1200]]);
+        return Task.FromResult<WaveformData?>(data);
+    }
+}

@@ -1,0 +1,348 @@
+using OnlyCue.App.ViewModels.Document;
+using OnlyCue.App.ViewModels.Infrastructure;
+using OnlyCue.Core.Document;
+using OnlyCue.Core;
+using OnlyCue.Core.Settings;
+
+namespace OnlyCue.App.ViewModels.Tests;
+
+/// <summary>
+/// The document window's behaviour, mirrored from the macOS <c>DocumentView</c>
+/// family (<c>OnlyCue/UI/DocumentView*.swift</c>) and the Gherkin scenarios in
+/// #870. Everything here runs headless against fakes.
+/// </summary>
+public sealed class DocumentViewModelTests : IDisposable
+{
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "onlycue-vm-" + Guid.NewGuid().ToString("N")[..8]);
+    private readonly FakePlaybackEngine _engine = new();
+    private readonly FakeDialogService _dialogs = new();
+    private readonly ManualTimerFactory _timers = new();
+    private readonly FakeMediaPathResolver _resolver;
+    private readonly FakeWaveformProvider _waveforms = new();
+    private readonly InMemorySettingsStore _settings = new();
+
+    public DocumentViewModelTests()
+    {
+        Directory.CreateDirectory(_dir);
+        _resolver = new FakeMediaPathResolver(_dir);
+    }
+
+    public void Dispose() => Directory.Delete(_dir, recursive: true);
+
+    private DocumentServices Services() => new(
+        _dialogs, new InlineDispatcher(), _timers, _engine, _resolver, _waveforms, _settings);
+
+    private DocumentViewModel MakeVm(CueListDocument? document = null, string? path = null) =>
+        new(document ?? CueListDocument.CreateNew(), path, Services());
+
+    private static CueListDocument DocumentWithItems(params string[] names)
+    {
+        var document = CueListDocument.CreateNew();
+        foreach (var name in names)
+        {
+            document.Model.Items.Add(new MediaItem
+            {
+                Id = Guid.NewGuid(),
+                Media = new MediaReference { DisplayName = name, Kind = MediaKind.Audio, Duration = 120 }
+            });
+        }
+
+        document.Model.ActiveItemId = document.Model.Items.FirstOrDefault()?.Id;
+        return document;
+    }
+
+    private static List<Cue> ActiveCues(DocumentViewModel vm) => vm.Document.Model.ActiveItem?.Cues ?? [];
+
+    [Fact]
+    public void NewDocument_IsUntitledAndClean()
+    {
+        using var vm = MakeVm();
+
+        Assert.Equal("Untitled", vm.DisplayName);
+        Assert.False(vm.IsDirty);
+        Assert.Equal(EditorModeKind.Cue, vm.EditorMode);
+        Assert.Equal("Cue Mode", vm.Subtitle);
+        Assert.False(vm.HasActiveItem);
+    }
+
+    [Fact]
+    public async Task OpeningADocumentWithAnActiveItem_LoadsItsMedia()
+    {
+        using var vm = MakeVm(DocumentWithItems("song.wav"));
+
+        await vm.ReloadActiveAsync();
+
+        Assert.Equal(Path.Combine(_dir, "song.wav"), _engine.LoadedPath);
+        Assert.Equal(1, _waveforms.Calls);
+        Assert.NotNull(vm.Waveform.Data);
+    }
+
+    [Fact]
+    public async Task MissingMedia_OffersRelink()
+    {
+        _resolver.Missing.Add("song.wav");
+        _dialogs.ConfirmAnswers.Enqueue(false);
+        using var vm = MakeVm(DocumentWithItems("song.wav"));
+
+        await vm.ReloadActiveAsync();
+
+        Assert.Null(_engine.LoadedPath);
+        var prompt = Assert.Single(_dialogs.Confirms);
+        Assert.Equal("Missing media", prompt.Title);
+        Assert.Contains("song.wav", prompt.Message);
+    }
+
+    [Fact]
+    public async Task AddCue_AtThePlayhead_IsListedAndUndoable()
+    {
+        // Scenario: plan cues against media
+        using var vm = MakeVm(DocumentWithItems("song.wav"));
+        await vm.ReloadActiveAsync();
+        _engine.CurrentTime = 5.25;
+
+        vm.AddCueAtPlayheadCommand.Execute(null);
+
+        var cue = Assert.Single(ActiveCues(vm));
+        Assert.Equal(5.25, cue.Time, 3);
+        Assert.Single(vm.CueList.Rows);
+        Assert.Single(vm.Waveform.Markers);
+        Assert.True(vm.IsDirty);
+
+        vm.UndoCommand.Execute(null);
+
+        Assert.Empty(ActiveCues(vm));
+        Assert.Empty(vm.CueList.Rows);
+        Assert.False(vm.IsDirty);
+
+        vm.RedoCommand.Execute(null);
+        Assert.Single(ActiveCues(vm));
+    }
+
+    [Fact]
+    public async Task AddCue_IsRefusedInShowMode()
+    {
+        using var vm = MakeVm(DocumentWithItems("song.wav"));
+        await vm.ReloadActiveAsync();
+        vm.EditorMode = EditorModeKind.Show;
+
+        vm.AddCueAtPlayheadCommand.Execute(null);
+        vm.AddCueOfType(0);
+
+        Assert.Empty(ActiveCues(vm));
+        Assert.Equal("Show Mode", vm.Subtitle);
+    }
+
+    [Fact]
+    public async Task AddCueOfType_UsesTheTypeBoundToThatDigit()
+    {
+        var document = DocumentWithItems("song.wav");
+        var lighting = document.Model.CuePointTypes[1];
+        lighting.Hotkey = 3;
+        using var vm = MakeVm(document);
+        await vm.ReloadActiveAsync();
+        _engine.CurrentTime = 2;
+
+        vm.AddCueOfType(3);
+
+        Assert.Equal(lighting.Id, Assert.Single(ActiveCues(vm)).TypeId);
+    }
+
+    [Fact]
+    public async Task SwitchingItems_ClearsTheCueSelection()
+    {
+        using var vm = MakeVm(DocumentWithItems("a.wav", "b.wav"));
+        await vm.ReloadActiveAsync();
+        vm.AddCueAtPlayheadCommand.Execute(null);
+        vm.CueList.SelectOnly(ActiveCues(vm)[0].Id);
+
+        await vm.MediaLibrary.ActivateAsync(vm.MediaLibrary.Rows[1]);
+
+        Assert.Empty(vm.CueList.SelectedIds);
+        Assert.Equal(Path.Combine(_dir, "b.wav"), _engine.LoadedPath);
+    }
+
+    [Fact]
+    public async Task DeleteSelected_RemovesEverySelectedCue()
+    {
+        using var vm = MakeVm(DocumentWithItems("song.wav"));
+        await vm.ReloadActiveAsync();
+        foreach (var time in new[] { 1.0, 2.0, 3.0 })
+        {
+            _engine.CurrentTime = time;
+            vm.AddCueAtPlayheadCommand.Execute(null);
+        }
+
+        vm.CueList.SelectOnly(ActiveCues(vm)[0].Id);
+        vm.CueList.ToggleSelection(ActiveCues(vm)[2].Id);
+        vm.DeleteSelectedCuesCommand.Execute(null);
+
+        Assert.Equal([2.0], ActiveCues(vm).Select(cue => cue.Time));
+    }
+
+    [Fact]
+    public async Task StepNextAndPreviousCue_SeekThePlayhead()
+    {
+        using var vm = MakeVm(DocumentWithItems("song.wav"));
+        await vm.ReloadActiveAsync();
+        foreach (var time in new[] { 4.0, 8.0 })
+        {
+            _engine.CurrentTime = time;
+            vm.AddCueAtPlayheadCommand.Execute(null);
+        }
+
+        _engine.CurrentTime = 0;
+        await vm.StepCueAsync(forward: true);
+        Assert.Equal(4.0, _engine.CurrentTime);
+        await vm.StepCueAsync(forward: true);
+        Assert.Equal(8.0, _engine.CurrentTime);
+        await vm.StepCueAsync(forward: false);
+        Assert.Equal(4.0, _engine.CurrentTime);
+    }
+
+    [Fact]
+    public async Task Go_InShowMode_SeeksToTheNextCueAndPlays()
+    {
+        using var vm = MakeVm(DocumentWithItems("song.wav"));
+        await vm.ReloadActiveAsync();
+        _engine.CurrentTime = 6;
+        vm.AddCueAtPlayheadCommand.Execute(null);
+        _engine.CurrentTime = 1;
+        vm.EditorMode = EditorModeKind.Show;
+
+        await vm.GoAsync();
+
+        Assert.Equal(6, _engine.CurrentTime);
+        Assert.True(_engine.IsPlaying);
+    }
+
+    [Fact]
+    public async Task PauseAtEachCue_PausesWhenThePlayheadCrossesACue()
+    {
+        using var vm = MakeVm(DocumentWithItems("song.wav"));
+        await vm.ReloadActiveAsync();
+        _engine.CurrentTime = 3;
+        vm.AddCueAtPlayheadCommand.Execute(null);
+        vm.PauseAtEachCue = true;
+        _engine.CurrentTime = 2.9;
+        _engine.Play();
+        _timers.TickAll();
+
+        _engine.CurrentTime = 3.05;
+        _timers.TickAll();
+
+        Assert.False(_engine.IsPlaying);
+        Assert.Equal([ActiveCues(vm)[0].Id], vm.CueList.SelectedIds);
+    }
+
+    [Fact]
+    public async Task MediaEnd_LoopRestartsAndAutoNextAdvances()
+    {
+        var document = DocumentWithItems("a.wav", "b.wav");
+        document.Model.PlaybackMode = PlaybackMode.Loop;
+        using var vm = MakeVm(document);
+        await vm.ReloadActiveAsync();
+        _engine.CurrentTime = 119;
+
+        await vm.HandleMediaEndedAsync();
+        Assert.Equal(0, _engine.CurrentTime);
+        Assert.True(_engine.IsPlaying);
+
+        document.Model.PlaybackMode = PlaybackMode.AutoNext;
+        await vm.HandleMediaEndedAsync();
+        Assert.Equal(document.Model.Items[1].Id, document.Model.ActiveItemId);
+        Assert.Equal(Path.Combine(_dir, "b.wav"), _engine.LoadedPath);
+        Assert.True(_engine.IsPlaying);
+    }
+
+    [Fact]
+    public async Task Save_AsksForAPath_WritesAnEnvelopeAndCleans()
+    {
+        var target = Path.Combine(_dir, "show.cuelist");
+        _dialogs.SaveFileAnswers.Enqueue(target);
+        using var vm = MakeVm(DocumentWithItems("song.wav"));
+        await vm.ReloadActiveAsync();
+        vm.AddCueAtPlayheadCommand.Execute(null);
+
+        var saved = await vm.SaveAsync();
+
+        Assert.True(saved);
+        Assert.False(vm.IsDirty);
+        Assert.Equal("show.cuelist", vm.DisplayName);
+        var reopened = CueListDocument.DecodeModel(await File.ReadAllBytesAsync(target));
+        Assert.Single(reopened.Items[0].Cues);
+    }
+
+    [Fact]
+    public async Task CloseRequest_WithUnsavedChanges_AsksAndHonoursCancel()
+    {
+        using var vm = MakeVm(DocumentWithItems("song.wav"));
+        await vm.ReloadActiveAsync();
+        vm.AddCueAtPlayheadCommand.Execute(null);
+        _dialogs.SaveChangesAnswers.Enqueue(SaveChangesChoice.Cancel);
+
+        Assert.False(await vm.ConfirmCloseAsync());
+
+        _dialogs.SaveChangesAnswers.Enqueue(SaveChangesChoice.DontSave);
+        Assert.True(await vm.ConfirmCloseAsync());
+    }
+
+    [Fact]
+    public async Task TimerTick_UpdatesTheTransportReadouts()
+    {
+        var document = DocumentWithItems("song.wav");
+        document.Model.TimecodeSettings.Framerate = SmpteFramerate.Fps25;
+        using var vm = MakeVm(document);
+        await vm.ReloadActiveAsync();
+        _engine.CurrentTime = 61.5;
+
+        _timers.TickAll();
+
+        Assert.Equal("00:01:01:13", vm.Transport.CurrentTimecode);
+        Assert.Equal("00:02:00:00", vm.Transport.TotalTimecode);
+    }
+
+    [Fact]
+    public async Task CueRow_InvalidNumber_IsRejectedWithTheValidatorMessage()
+    {
+        using var vm = MakeVm(DocumentWithItems("song.wav"));
+        await vm.ReloadActiveAsync();
+        _engine.CurrentTime = 1;
+        vm.AddCueAtPlayheadCommand.Execute(null);
+        var row = Assert.Single(vm.CueList.Rows);
+
+        var error = row.CommitNumber("abc");
+
+        Assert.NotNull(error);
+        Assert.Null(ActiveCues(vm)[0].CueNumber);
+        Assert.Null(row.CommitNumber("2.5"));
+        Assert.Equal(2.5, ActiveCues(vm)[0].CueNumber);
+        Assert.Equal("2.5", vm.CueList.Rows[0].NumberText);
+    }
+
+    [Fact]
+    public async Task CueRow_NameAndFadeEdits_ReachTheModel()
+    {
+        using var vm = MakeVm(DocumentWithItems("song.wav"));
+        await vm.ReloadActiveAsync();
+        vm.AddCueAtPlayheadCommand.Execute(null);
+
+        vm.CueList.Rows[0].CommitName("Lights Up");
+        vm.CueList.Rows[0].CommitFade("1.5");
+
+        Assert.Equal("Lights Up", ActiveCues(vm)[0].Name);
+        Assert.Equal(1.5, ActiveCues(vm)[0].FadeTime.FadeIn);
+        Assert.Equal("Lights Up", vm.CueList.Rows[0].Name);
+    }
+
+    [Fact]
+    public async Task PlayPause_TogglesTheEngine()
+    {
+        using var vm = MakeVm(DocumentWithItems("song.wav"));
+        await vm.ReloadActiveAsync();
+
+        vm.PlayPauseCommand.Execute(null);
+        Assert.True(_engine.IsPlaying);
+        vm.PlayPauseCommand.Execute(null);
+        Assert.False(_engine.IsPlaying);
+    }
+}
