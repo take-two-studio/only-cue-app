@@ -47,8 +47,12 @@ final class BreakdownReshowLaneUITests: OnlyCueUITestCase {
         labelled(app, "Hide the Teal lane").click()
 
         // The new single-lane re-show affordance appears once lanes are hidden.
+        // macOS 27 exposes the menu by its visible title, not its accessibility label.
+        let reshowMenu = app.menuButtons.matching(
+            NSPredicate(format: "label == %@ OR title == %@", "Show hidden lanes", "2 hidden lanes")
+        ).firstMatch
         XCTAssertTrue(
-            app.menuButtons["Show hidden lanes"].waitForExistence(timeout: 5),
+            reshowMenu.waitForExistence(timeout: 5),
             "the footer offers the hidden-lanes menu"
         )
         // Amber and Teal are gone as lanes; Gold (untouched) is still shown.

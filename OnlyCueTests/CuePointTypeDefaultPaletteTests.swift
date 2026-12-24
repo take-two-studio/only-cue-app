@@ -23,7 +23,7 @@ final class CuePointTypeDefaultPaletteTests: XCTestCase {
 
     func test_paletteNameLooksUpByHex() {
         let green = CuePointType.defaultPalette[3]
-        XCTAssertEqual(CuePointType.paletteName(forHex: green).map { String(localized: $0) }, "Green")
+        XCTAssertEqual(CuePointType.paletteName(forHex: green).map { String(localized: $0) }, String(localized: "Green"))
     }
 
     /// A hand-edited `.cuelist` can carry a hex that is not in the palette. The

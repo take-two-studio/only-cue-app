@@ -56,6 +56,10 @@ final class LTCStripAlignmentUITests: OnlyCueUITestCase {
             app.descendants(matching: .any).matching(identifier: "ltcStrip").firstMatch.waitForExistence(timeout: 5)
         )
 
+        // Loading a waveform resets the zoom, so let it finish first.
+        let loaded = app.descendants(matching: .any).matching(identifier: "playheadOverlay").firstMatch
+        XCTAssertTrue(loaded.waitForExistence(timeout: 15), "the waveform loads")
+
         // Zoom in a few steps (×1.5 each → ~3.4×). Menu zoom anchors on the
         // viewport centre, so the visible window is around the clip's midpoint.
         for _ in 0..<3 {
@@ -67,7 +71,7 @@ final class LTCStripAlignmentUITests: OnlyCueUITestCase {
         // with its time-label unclamped, so `playheadOverlay.midX` is the line x.
         let preview = app.descendants(matching: .any).matching(identifier: "previewPane").firstMatch
         XCTAssertTrue(preview.waitForExistence(timeout: 5))
-        preview.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6)).tap()
+        preview.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6)).click()
         Thread.sleep(forTimeInterval: 0.5)
 
         let waveform = app.descendants(matching: .any).matching(identifier: "playheadOverlay").firstMatch

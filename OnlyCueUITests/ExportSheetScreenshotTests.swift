@@ -27,7 +27,8 @@ final class ExportSheetScreenshotTests: XCTestCase {
 
     private func runExportSheetCapture(appearance: String?, screenshotName: String) throws {
         let app = XCUIApplication()
-        app.launchArguments += ["-ApplePersistenceIgnoreState", "YES"]
+        // English menus whatever the Mac's language: they are found by title.
+        app.launchArguments += ["-ApplePersistenceIgnoreState", "YES", "-AppleLanguages", "(en)"]
         if let appearance {
             app.launchArguments += ["--ui-test-appearance=\(appearance)"]
         }

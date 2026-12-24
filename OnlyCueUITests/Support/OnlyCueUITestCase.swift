@@ -65,6 +65,13 @@ class OnlyCueUITestCase: XCTestCase {
             "--ui-test-first-launch=suppress",
             "-ApplePersistenceIgnoreState", "YES"
         ]
+        // Queries and assertions quote the English source strings, so the Mac's
+        // own language must not leak in. A test about localization overrides it.
+        // Before the seed: AppKit pairs up dashed arguments, and after an unpaired one
+        // it takes "(en)" for a document to open and shows an error over the window.
+        if !extraArguments.contains("-AppleLanguages") {
+            app.launchArguments += ["-AppleLanguages", "(en)"]
+        }
         if let seed {
             app.launchArguments.append(seed.launchArgument)
         }
