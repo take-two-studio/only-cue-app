@@ -43,7 +43,13 @@ struct MediaEditSheet: View {
     /// probe returns, which is why the loop below is over an empty range then.
     @State private var channelCount = 0
 
-    private var ltcChannel: Int? { resolvedTrack?.ltcChannel }
+    private var excludedChannel: Int? {
+        LTCChannelFilter.excludedChannel(
+            selection: channelDraft,
+            track: resolvedTrack,
+            channelCount: channelCount > 0 ? channelCount : nil
+        )
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -55,7 +61,7 @@ struct MediaEditSheet: View {
             MediaPreviewStrip(
                 kind: item.media.kind,
                 bookmarkData: item.media.bookmarkData,
-                excludingChannel: ltcChannel
+                excludingChannel: excludedChannel
             )
 
             HStack(spacing: 8) {
@@ -112,7 +118,8 @@ struct MediaEditSheet: View {
                         // Array(...) not a bare 0..<channelCount: SwiftUI treats a bare range
                         // as constant and does not re-render when the probe returns.
                         ForEach(Array(0..<channelCount), id: \.self) { index in
-                            Text("Channel \(index + 1)").tag(LTCChannelSelection.channel(index))
+                            Text(verbatim: LTCDetectionLabel.channelName(index, channelCount: channelCount))
+                                .tag(LTCChannelSelection.channel(index))
                         }
                         Text("No LTC").tag(LTCChannelSelection.none)
                     }
@@ -136,7 +143,7 @@ struct MediaEditSheet: View {
                     Toggle("Mute LTC for this clip", isOn: $mutedDraft)
                         .accessibilityIdentifier("mediaEditMuteToggle")
                     Toggle("Play original source audio (with timecode)", isOn: $playsOriginalDraft)
-                        .help("Off = music only (mutes the detected timecode channel)")
+                        .help("Off = music only (mutes the LTC channel)")
                         .accessibilityIdentifier("mediaEditSourceAudioToggle")
                 }
             }
@@ -158,34 +165,39 @@ struct MediaEditSheet: View {
         .onAppear { syncDraftsFromItem() }
         .task(id: fetchToken) {
             detecting = true
-            channelCount = await MediaImporter.audioChannelCount(for: item)
-            resolvedTrack = await MediaImporter.resolvedStripedTimecode(for: item)
+            // `item` is the snapshot the sheet opened with; resolve against the
+            // channel the picker shows now, not the one it showed then (#864).
+            var current = item
+            current.ltcChannelSelection = channelDraft
+            let count = await MediaImporter.audioChannelCount(for: current)
+            guard !Task.isCancelled else { return }
+            channelCount = count
+            let track = await MediaImporter.resolvedStripedTimecode(for: current)
+            guard !Task.isCancelled else { return }
+            resolvedTrack = track
             detecting = false
         }
     }
 
-    /// Names what Auto actually found, so the user can accept it or override
-    /// it from the same list without first reading the Status row.
     private var autoChannelLabel: String {
-        guard let channel = resolvedTrack?.ltcChannel, channelDraft == .auto else { return "Auto" }
-        return "Auto (detected: Channel \(channel + 1))"
+        LTCDetectionLabel.auto(
+            detected: channelDraft == .auto ? resolvedTrack?.ltcChannel : nil,
+            channelCount: channelCount
+        )
     }
 
     /// The LTC status line. "Remembered" whenever a persisted value exists (the
     /// write-once truth); "Detected" for a fresh, not-yet-remembered hit.
     private var ltcStatusText: String {
-        if detecting { return "Detecting…" }
-        guard let track = resolvedTrack else { return "Not found" }
-        let prefix = item.rememberedLTC == nil ? "Detected" : "Remembered"
-        let tc = track.timecode(atPlaybackSeconds: track.anchorPlaybackSeconds).displayString
-        var line = "\(prefix) · channel \(track.ltcChannel + 1) · \(tc)"
-        // Present only once the full-file pass has measured something. A range
-        // visibly shorter than the media is also how a truncated/discontinuous
-        // stripe announces itself (spec section 2).
-        if let extent = LTCExtentLabel.text(validFrom: track.validFrom, validUntil: track.validUntil) {
-            line += " · \(extent)"
-        }
-        return line
+        if detecting { return String(localized: "Detecting…") }
+        return LTCDetectionLabel.status(
+            track: resolvedTrack,
+            isRemembered: item.rememberedLTC != nil,
+            selection: channelDraft,
+            // The saved mode, not the draft: the toggle only takes effect on Save.
+            filteredChannel: item.playsOriginalSourceAudio ? nil : excludedChannel,
+            channelCount: channelCount
+        )
     }
 
     private func redetect() {

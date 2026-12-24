@@ -40,6 +40,8 @@ enum SeedKey: String {
     /// Three digit-named media + a cue type bound to hotkey "1", so a digit
     /// keypress must create a cue rather than type-select a media item (#750).
     case digitLeadingMediaTypeSelect = "digit-media-typeselect"
+    /// A single active stereo clip, a distinct tone per channel and no LTC.
+    case splitChannels = "split-channels"
 
     var launchArgument: String { "--ui-test-seed=\(rawValue)" }
 }

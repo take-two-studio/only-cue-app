@@ -74,7 +74,9 @@ private struct WaveformPreview<Fallback: View>: View {
                 ProgressView().controlSize(.small)
             }
         }
-        .task(id: url) { await load() }
+        // The channel is part of the key: it changes when the user picks one, and
+        // when detection resolves after the sheet has opened (#864).
+        .task(id: WaveformLoadKey(url: url, excludingChannel: excludingChannel, split: false)) { await load() }
     }
 
     private func load() async {
@@ -94,8 +96,10 @@ private struct WaveformPreview<Fallback: View>: View {
             try? WaveformCache.shared.writeBuckets(
                 generated, assetHash: hash, bucketMillis: bucketMillis, excludingChannel: excludingChannel
             )
+            guard !Task.isCancelled else { return }
             buckets = generated
         } catch {
+            guard !Task.isCancelled else { return }
             failed = true
         }
     }

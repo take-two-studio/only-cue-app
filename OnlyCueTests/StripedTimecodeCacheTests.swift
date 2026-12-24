@@ -23,8 +23,8 @@ final class StripedTimecodeCacheTests: XCTestCase {
         var decodes = 0
         let expected = track(anchor)
 
-        let first = await cache.track(for: idA) { decodes += 1; return expected }
-        let second = await cache.track(for: idA) { decodes += 1; return expected }
+        let first = await cache.track(for: idA, selection: .auto) { decodes += 1; return expected }
+        let second = await cache.track(for: idA, selection: .auto) { decodes += 1; return expected }
 
         XCTAssertEqual(decodes, 1, "the second lookup must not re-read the audio")
         XCTAssertEqual(first?.anchorTimecode, anchor)
@@ -39,8 +39,8 @@ final class StripedTimecodeCacheTests: XCTestCase {
         let cache = StripedTimecodeCache()
         var decodes = 0
 
-        let first = await cache.track(for: idA) { decodes += 1; return nil }
-        let second = await cache.track(for: idA) { decodes += 1; return nil }
+        let first = await cache.track(for: idA, selection: .auto) { decodes += 1; return nil }
+        let second = await cache.track(for: idA, selection: .auto) { decodes += 1; return nil }
 
         XCTAssertEqual(decodes, 1, "a known-negative must not be recomputed")
         XCTAssertNil(first)
@@ -54,13 +54,13 @@ final class StripedTimecodeCacheTests: XCTestCase {
         let cache = StripedTimecodeCache()
         var decodes = 0
 
-        _ = await cache.track(for: idA) { decodes += 1; return nil }
-        _ = await cache.track(for: idB) { decodes += 1; return nil }
+        _ = await cache.track(for: idA, selection: .auto) { decodes += 1; return nil }
+        _ = await cache.track(for: idB, selection: .auto) { decodes += 1; return nil }
         cache.invalidate(idA)
 
-        let rescanned = await cache.track(for: idA) { decodes += 1; return self.track(self.anchor) }
+        let rescanned = await cache.track(for: idA, selection: .auto) { decodes += 1; return self.track(self.anchor) }
         XCTAssertEqual(rescanned?.anchorTimecode, anchor, "the relinked file's LTC must be found")
-        _ = await cache.track(for: idB) { decodes += 1; return nil }
+        _ = await cache.track(for: idB, selection: .auto) { decodes += 1; return nil }
         XCTAssertEqual(decodes, 3, "only the invalidated item re-decodes")
     }
 
@@ -72,11 +72,11 @@ final class StripedTimecodeCacheTests: XCTestCase {
 
         // The body can't start until this actor suspends at `await`, so the
         // cancel is guaranteed to land first.
-        let task = Task { await cache.track(for: self.idA) { decodes += 1; return nil } }
+        let task = Task { await cache.track(for: self.idA, selection: .auto) { decodes += 1; return nil } }
         task.cancel()
         _ = await task.value
 
-        _ = await cache.track(for: idA) { decodes += 1; return self.track(self.anchor) }
+        _ = await cache.track(for: idA, selection: .auto) { decodes += 1; return self.track(self.anchor) }
         XCTAssertEqual(decodes, 2, "the cancelled scan's answer must not have been stored")
     }
 
@@ -84,12 +84,39 @@ final class StripedTimecodeCacheTests: XCTestCase {
         let cache = StripedTimecodeCache()
         var decodes = 0
 
-        _ = await cache.track(for: idA) { decodes += 1; return nil }
-        _ = await cache.track(for: idB) { decodes += 1; return self.track(self.anchor) }
+        _ = await cache.track(for: idA, selection: .auto) { decodes += 1; return nil }
+        _ = await cache.track(for: idB, selection: .auto) { decodes += 1; return self.track(self.anchor) }
 
         XCTAssertEqual(decodes, 2)
-        let reread = await cache.track(for: idB) { decodes += 1; return nil }
+        let reread = await cache.track(for: idB, selection: .auto) { decodes += 1; return nil }
         XCTAssertEqual(decodes, 2)
         XCTAssertEqual(reread?.anchorTimecode, anchor)
+    }
+
+    // Changing the channel must not serve the previous channel's answer, and a
+    // slow scan for the old selection must not land on the new one (#864).
+    func test_eachSelectionHasItsOwnAnswer() async {
+        let cache = StripedTimecodeCache()
+
+        let named = await cache.track(for: idA, selection: .channel(1)) { nil }
+        let auto = await cache.track(for: idA, selection: .auto) { self.track(self.anchor) }
+        let namedAgain = await cache.track(for: idA, selection: .channel(1)) { self.track(self.anchor) }
+
+        XCTAssertNil(named)
+        XCTAssertEqual(auto?.anchorTimecode, anchor)
+        XCTAssertNil(namedAgain, "the named channel's own miss is still remembered")
+    }
+
+    func test_invalidate_forgetsEverySelection() async {
+        let cache = StripedTimecodeCache()
+        var decodes = 0
+
+        _ = await cache.track(for: idA, selection: .auto) { decodes += 1; return nil }
+        _ = await cache.track(for: idA, selection: .channel(1)) { decodes += 1; return nil }
+        cache.invalidate(idA)
+        _ = await cache.track(for: idA, selection: .auto) { decodes += 1; return nil }
+        _ = await cache.track(for: idA, selection: .channel(1)) { decodes += 1; return nil }
+
+        XCTAssertEqual(decodes, 4)
     }
 }

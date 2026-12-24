@@ -40,6 +40,9 @@ final class ProgramAudioTap {
     private let ltcChannel: Int?
     private weak var item: AVPlayerItem?
     private var tap: MTAudioProcessingTap?
+    /// Bumped by every `detach`, so an `attach` still loading tracks when its tap
+    /// is removed does not install a mix that nothing owns (#864).
+    private var generation = 0
 
     init(ring: ProgramAudioRingBuffer, renderSampleRate: Double, ltcChannel: Int? = nil) {
         self.ring = ring
@@ -54,8 +57,9 @@ final class ProgramAudioTap {
     /// raise on macOS 13+).
     func attach(to item: AVPlayerItem) async {
         detach()
+        let attachGeneration = generation
         let audioTracks = try? await item.asset.loadTracks(withMediaType: .audio)
-        guard let track = audioTracks?.first else { return }
+        guard attachGeneration == generation, let track = audioTracks?.first else { return }
 
         let context = ProgramTapContext(ring: ring, renderSampleRate: renderSampleRate, ltcChannel: ltcChannel)
         let clientInfo = Unmanaged.passRetained(context).toOpaque()
@@ -91,6 +95,7 @@ final class ProgramAudioTap {
     /// Remove the tap from the item and release it (the retained context is freed
     /// by the tap's `finalize` callback). Flushes the ring buffer.
     func detach() {
+        generation += 1
         item?.audioMix = nil
         item = nil
         tap = nil

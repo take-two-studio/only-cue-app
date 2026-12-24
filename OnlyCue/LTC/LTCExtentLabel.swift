@@ -14,9 +14,9 @@ enum LTCExtentLabel {
         case (nil, nil):
             return nil
         case (let from?, nil):
-            return "from \(clock(from))"
+            return String(localized: "from \(clock(from))")
         case (nil, let until?):
-            return "to \(clock(until))"
+            return String(localized: "to \(clock(until))")
         case (let from?, let until?):
             return "\(clock(from)) – \(clock(until))"
         }

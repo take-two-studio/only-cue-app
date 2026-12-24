@@ -31,6 +31,7 @@ struct PreviewPane: View {
 
     @Environment(\.undoManager) private var undoManager
     @Environment(\.stripedTimecode) private var stripedTimecode
+    @Environment(\.ltcExcludedChannel) private var ltcExcludedChannel
     @State private var waveformURL: URL?
     @AppStorage("showNotesOverlay") private var showNotesOverlay = false
     @AppStorage("showLyricsOverlay") private var showLyricsOverlay = false
@@ -66,8 +67,8 @@ struct PreviewPane: View {
             .frame(maxWidth: .infinity, minHeight: 180, maxHeight: .infinity)
             .clipShape(RoundedRectangle(cornerRadius: DS.Radius.sm))
             .overlay(alignment: .topLeading) {
-                if let track = stripedTimecode {
-                    ltcDetectedBadge(track: track)
+                if let badgeText = ltcBadgeText {
+                    ltcDetectedBadge(badgeText)
                         .padding(DS.Space.sm)
                 }
             }
@@ -343,16 +344,21 @@ extension PreviewPane {
     }
 
     /// Small badge shown in the top-leading corner of the waveform well when
-    /// LTC is detected on the active clip. Names the LTC channel, its muted
-    /// state, and the detected start timecode.
-    /// Absent when `stripedTimecode` is nil (no LTC detected).
-    fileprivate func ltcDetectedBadge(track: StripedTimecodeTrack) -> some View {
-        let badgeText = LTCBadgeLabel.text(
-            channel: track.ltcChannel,
-            channelCount: nil,   // not cheaply available here; index mapping covers the common stereo case
-            startTimecode: track.anchorTimecode.displayString
+    /// the active clip has LTC detected on it, or a channel the user named is
+    /// filtered (#864). Names the channel, whether it is muted, and the start
+    /// timecode when one could be read.
+    fileprivate var ltcBadgeText: String? {
+        guard let channel = stripedTimecode?.ltcChannel ?? ltcExcludedChannel else { return nil }
+        return LTCBadgeLabel.text(
+            channel: channel,
+            startTimecode: stripedTimecode?.anchorTimecode.displayString,
+            isFiltered: ltcExcludedChannel != nil
+                && document.model.activeItem?.playsOriginalSourceAudio == false
         )
-        return HStack(spacing: DS.Space.xs) {
+    }
+
+    fileprivate func ltcDetectedBadge(_ badgeText: String) -> some View {
+        HStack(spacing: DS.Space.xs) {
             Image(systemName: "timecode")
                 .font(DS.Text.monoSmall)
                 .foregroundStyle(DS.Color.textSecondary)

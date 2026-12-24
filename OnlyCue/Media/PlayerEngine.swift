@@ -15,6 +15,25 @@ final class PlayerEngine {
     private(set) var rate: Float = 0
     private(set) var duration: TimeInterval = 0
 
+    /// The item `load(asset:)` last put into `player`. `AVPlayer.currentItem` is
+    /// invisible to Observation, so a view that has to act on every new item,
+    /// even while paused, observes this instead (#864).
+    private(set) var loadedItem: AVPlayerItem?
+    /// The clip `loadedItem` was loaded for. Not always the active clip: that one
+    /// changes first and its file loads a moment later.
+    private(set) var loadedClipID: MediaItem.ID?
+
+    /// Awaited on every new item before it reaches `player`. A playing player
+    /// starts on a new item at once, so anything that must hold from its first
+    /// sample, such as the LTC filter, has to be in place by then (#864).
+    @ObservationIgnored
+    var prepareItem: ((AVPlayerItem, MediaItem.ID?) async -> Void)?
+
+    /// Bumped by every `load` and `unload`, so a load still preparing its item
+    /// does not replace the one that came after it.
+    @ObservationIgnored
+    private var loadGeneration = 0
+
     /// User-facing playback rate. Range `[0.1, 3.0]`, snapped to 0.1.
     /// Distinct from `rate`, which reflects `AVPlayer.rate` (0 when paused).
     /// `playbackRate` is the rate `play()` will apply to the player.
@@ -81,10 +100,16 @@ final class PlayerEngine {
         }
     }
 
-    func load(asset: AVAsset) async {
+    func load(asset: AVAsset, for clipID: MediaItem.ID? = nil) async {
         let item = AVPlayerItem(asset: asset)
         item.audioTimePitchAlgorithm = .spectral
+        loadGeneration += 1
+        let generation = loadGeneration
+        await prepareItem?(item, clipID)
+        guard generation == loadGeneration else { return }
         player.replaceCurrentItem(with: item)
+        loadedClipID = clipID
+        loadedItem = item
         rebindEndOfMediaObserver(to: item)
         rate = 0
         currentTime = 0
@@ -94,9 +119,12 @@ final class PlayerEngine {
     }
 
     func unload() async {
+        loadGeneration += 1
         wantsToPlay = false
         player.pause()
         player.replaceCurrentItem(with: nil)
+        loadedClipID = nil
+        loadedItem = nil
         unbindEndOfMediaObserver()
         rate = 0
         currentTime = 0

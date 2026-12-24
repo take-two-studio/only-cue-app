@@ -6,10 +6,6 @@ import Foundation
 /// - index 0 → "L" (left)
 /// - index 1 → "R" (right)
 /// - index >= 2 → "Ch \(index + 1)"
-///
-/// The mapping is index-based and does not require `channelCount` to be present.
-/// `channelCount` is accepted for forward-compatibility but does not alter the
-/// L/R/Ch mapping defined above.
 enum LTCBadgeLabel {
 
     /// Returns a display string naming the LTC channel and its muted state.
@@ -18,16 +14,18 @@ enum LTCBadgeLabel {
     ///
     /// - Parameters:
     ///   - channel: Zero-based index of the audio channel carrying LTC.
-    ///   - channelCount: Total channel count of the asset, if known. Accepted
-    ///     for forward-compatibility; does not change the L/R/Ch mapping.
-    ///   - startTimecode: The detected start timecode display string.
-    static func text(channel: Int, channelCount: Int?, startTimecode: String) -> String {
+    ///   - startTimecode: The detected start timecode display string, or `nil`
+    ///     when the channel is filtered but carries no readable timecode (#864).
+    ///   - isFiltered: Whether the channel is actually kept out of playback.
+    static func text(channel: Int, startTimecode: String?, isFiltered: Bool) -> String {
         let channelName: String
         switch channel {
         case 0:  channelName = "L"
         case 1:  channelName = "R"
         default: channelName = "Ch \(channel + 1)"
         }
-        return "\(channelName) = LTC (muted) · \(startTimecode)"
+        let name = isFiltered ? "\(channelName) = LTC (muted)" : "\(channelName) = LTC"
+        guard let startTimecode else { return name }
+        return "\(name) · \(startTimecode)"
     }
 }

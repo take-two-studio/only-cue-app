@@ -58,6 +58,39 @@ final class MediaEditSheetUITests: OnlyCueUITestCase {
         )
     }
 
+    /// #864
+    ///
+    /// Given a stereo clip whose right channel carries no readable timecode
+    /// When the user names Right as the LTC channel
+    /// Then the sheet says it is filtered without readable timecode
+    /// And the active clip shows it muted, with no timecode, without a clip switch
+    /// And undo removes the filter
+    func test_namingAnUndecodableChannel_filtersItOnTheActiveClip() throws {
+        let app = launchWithSeed(.splitChannels)
+        try openEditSheet(in: app)
+
+        let picker = app.popUpButtons["mediaEditLTCChannelPicker"]
+        XCTAssertTrue(picker.waitForExistence(timeout: 5), "LTC channel picker should be present.")
+        picker.click()
+        // Within the picker: the Window menu has a "Right" of its own.
+        let right = picker.menuItems["Right"]
+        XCTAssertTrue(right.waitForExistence(timeout: 5), "A stereo file should offer Left and Right.")
+        right.click()
+
+        let status = app.staticTexts["mediaEditLTCStatus"]
+        let filtered = NSPredicate(format: "value == %@", "Right channel filtered · no readable timecode")
+        expectation(for: filtered, evaluatedWith: status)
+        waitForExpectations(timeout: 15)
+        app.buttons["mediaEditCancel"].click()
+
+        // By its text: `previewPane` stamps its own identifier on everything inside.
+        let badge = app.staticTexts.matching(NSPredicate(format: "value == %@", "R = LTC (muted)")).firstMatch
+        XCTAssertTrue(badge.waitForExistence(timeout: 5), "The filter should reach the active clip.")
+
+        app.typeKey("z", modifierFlags: .command)
+        XCTAssertTrue(badge.waitForNonExistence(timeout: 5), "Undo should remove the filter.")
+    }
+
     /// #649 — the Start timecode field must be wide enough to show and enter a
     /// full `HH:MM:SS:FF` value. Types a full timecode and reads it back, and
     /// captures a screenshot of the sheet for review.
