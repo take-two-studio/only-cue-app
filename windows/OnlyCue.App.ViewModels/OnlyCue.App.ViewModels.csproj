@@ -11,6 +11,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The macOS String Catalog, shared rather than copied (spec W6). -->
+    <EmbeddedResource Include="..\..\OnlyCue\Resources\Localizable.xcstrings" LogicalName="Localizable.xcstrings" Link="Localization\Localizable.xcstrings" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="OnlyCue.App.ViewModels.Tests" />
   </ItemGroup>
 

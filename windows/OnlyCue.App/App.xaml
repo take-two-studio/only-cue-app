@@ -7,7 +7,40 @@
     <ResourceDictionary>
       <ResourceDictionary.MergedDictionaries>
         <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
+        <ResourceDictionary Source="ms-appx:///Themes/DS.xaml" />
       </ResourceDictionary.MergedDictionaries>
+
+      <!-- WinUI wears the OnlyCue brand theme rather than default Fluent
+           (parent spec decision 5): the stock controls' theme keys are
+           re-pointed at DS tokens. Dark only (ADR-029). -->
+      <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Dark">
+          <Color x:Key="SystemAccentColor">#FF5B5BD6</Color>
+          <Color x:Key="SystemAccentColorLight1">#FF6E6EDD</Color>
+          <Color x:Key="SystemAccentColorLight2">#FF8080E3</Color>
+          <Color x:Key="SystemAccentColorLight3">#FF9A9AEA</Color>
+          <Color x:Key="SystemAccentColorDark1">#FF4E4EC0</Color>
+          <Color x:Key="SystemAccentColorDark2">#FF4141A8</Color>
+          <Color x:Key="SystemAccentColorDark3">#FF34348F</Color>
+          <SolidColorBrush x:Key="ApplicationPageBackgroundThemeBrush" Color="#FF232220" />
+          <SolidColorBrush x:Key="SolidBackgroundFillColorBaseBrush" Color="#FF232220" />
+          <SolidColorBrush x:Key="LayerFillColorDefaultBrush" Color="#FF2B2926" />
+          <SolidColorBrush x:Key="CardBackgroundFillColorDefaultBrush" Color="#FF2B2926" />
+          <SolidColorBrush x:Key="ContentDialogBackground" Color="#FF2B2926" />
+          <SolidColorBrush x:Key="ContentDialogTopOverlay" Color="#FF2B2926" />
+          <SolidColorBrush x:Key="ContentDialogBorderBrush" Color="#FF423F3A" />
+          <SolidColorBrush x:Key="MenuFlyoutPresenterBackground" Color="#FF2B2926" />
+          <SolidColorBrush x:Key="FlyoutPresenterBackground" Color="#FF2B2926" />
+          <SolidColorBrush x:Key="TextFillColorPrimaryBrush" Color="#FFEBE9E3" />
+          <SolidColorBrush x:Key="TextFillColorSecondaryBrush" Color="#FFB3AFA5" />
+          <SolidColorBrush x:Key="TextFillColorTertiaryBrush" Color="#FF8A877E" />
+          <SolidColorBrush x:Key="DividerStrokeColorDefaultBrush" Color="#FF423F3A" />
+          <SolidColorBrush x:Key="ListViewItemBackgroundSelected" Color="#FF3A3733" />
+          <SolidColorBrush x:Key="ListViewItemBackgroundSelectedPointerOver" Color="#FF3A3733" />
+          <SolidColorBrush x:Key="ListViewItemBackgroundSelectedPressed" Color="#FF3A3733" />
+          <SolidColorBrush x:Key="MenuBarBackground" Color="#FF1C1B19" />
+        </ResourceDictionary>
+      </ResourceDictionary.ThemeDictionaries>
     </ResourceDictionary>
   </Application.Resources>
 </Application>
