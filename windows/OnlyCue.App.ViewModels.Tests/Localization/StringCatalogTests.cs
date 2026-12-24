@@ -107,3 +107,25 @@ public sealed class StringCatalogTests
         Assert.True(catalog.Count > 300);
     }
 }
+
+/// <summary>Menu-bar and dialog words macOS takes from AppKit rather than the
+/// catalog; Windows supplies them so a zh-Hant window has no English chrome.</summary>
+public sealed class PlatformChromeStringsTests
+{
+    [Theory]
+    [InlineData("File", "檔案")]
+    [InlineData("Edit", "編輯")]
+    [InlineData("View", "顯示方式")]
+    [InlineData("Help", "說明")]
+    [InlineData("Save As…", "另存新檔…")]
+    public void ChromeWords_AreTranslated(string key, string expected) =>
+        Assert.Equal(expected, StringCatalog.Embedded.Get(key, "zh-Hant"));
+
+    [Fact]
+    public void ChromeWords_StayEnglishInEnglish() =>
+        Assert.Equal("File", StringCatalog.Embedded.Get("File", "en"));
+
+    [Fact]
+    public void TheCatalog_WinsOverTheSupplement() =>
+        Assert.Equal("取消", StringCatalog.Parse("""{"strings":{"Cancel":{"localizations":{"zh-Hant":{"stringUnit":{"state":"translated","value":"取消"}}}}}}""").Get("Cancel", "zh-Hant"));
+}
