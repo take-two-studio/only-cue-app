@@ -73,7 +73,7 @@ public sealed class AppSession : IDisposable
             .Where(element => SafeId(element).StartsWith(prefix, StringComparison.Ordinal))
             .ToList();
 
-    public void Press(VirtualKeyShort key) => Keyboard.Press(key);
+    public void Press(VirtualKeyShort key) => Keyboard.Type(key);
 
     public void Chord(params VirtualKeyShort[] keys)
     {

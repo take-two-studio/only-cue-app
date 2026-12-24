@@ -112,13 +112,17 @@ public sealed class DocumentWindowTests
         Directory.CreateDirectory(workDir);
         using var app = AppSession.Launch(MakeDocument(workDir));
         app.Find("audioWaveform").Click();
+        Thread.Sleep(300);
         var before = app.Find("currentTimeReadout").Name;
+        Thread.Sleep(800);
+        Assert.Equal(before, app.Find("currentTimeReadout").Name); // paused: the readout holds
 
         app.Press(VirtualKeyShort.SPACE);
         Thread.Sleep(1500);
+        var playing = app.Find("currentTimeReadout").Name;
         app.Press(VirtualKeyShort.SPACE);
 
-        Assert.NotEqual(before, app.Find("currentTimeReadout").Name);
+        Assert.NotEqual(before, playing);
     }
 
     [UiFact]
