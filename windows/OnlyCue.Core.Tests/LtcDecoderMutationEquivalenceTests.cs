@@ -18,8 +18,9 @@ namespace OnlyCue.Core.Tests;
 /// <list type="number">
 /// <item><b>threshold computed in <c>double</c></b> — <c>(double)0.3f * reference</c>
 /// instead of the <c>float</c> product.</item>
-/// <item><b><c>&lt;=</c> instead of <c>&lt;</c></b> in the half-bit cluster
-/// filter.</item>
+/// <item><b><c>&gt;</c> instead of <c>&gt;=</c></b> in the half-bit cluster's
+/// share test. Replaces the original <c>&lt;=</c>-for-<c>&lt;</c> mutant, whose
+/// minimum-anchored filter no longer exists (#864).</item>
 /// <item><b>banker's rounding</b> instead of half-away-from-zero in
 /// <see cref="LtcDecoder.FramesPerSecond"/>.</item>
 /// </list>
@@ -105,25 +106,20 @@ public class LtcDecoderMutationEquivalenceTests
     }
 
     /// <summary>
-    /// <b>Mutant 5 — <c>&lt;</c> versus <c>&lt;=</c> in the cluster filter.</b> The
-    /// two differ only on an interval exactly equal to <c>1.5 × smallest</c>.
+    /// <b>Mutant 5 — <c>&gt;=</c> versus <c>&gt;</c> in the half-bit test.</b> The
+    /// estimator takes the cluster at half the dominant interval when it holds at
+    /// least a quarter of the dominant count. The two comparisons differ only when
+    /// it holds <i>exactly</i> a quarter.
     /// <para>
-    /// Biphase-mark intervals are bimodal: a half-bit period <c>h</c> and a whole
-    /// bit <c>2h</c>, each rounded to whole samples. <c>1.5h</c> sits strictly
-    /// between the two modes, so no interval can land on it — which is why the
-    /// mutant survives, and also why it is safe. Measured worst case over the whole
-    /// matrix: <b>3.5 samples</b> clear of the boundary (interval 10 against a
-    /// boundary of 13.5, at <c>clean/30@44100</c>). Asserted rather than argued,
-    /// because a future signal at some other sample rate could in principle produce
-    /// a rounding that lands there.
+    /// The sync word alone puts 26 half-bit intervals in every frame, so a real
+    /// half-bit cluster clears the quarter comfortably, and when the dominant
+    /// cluster already is the half-bit there is next to nothing at half of it.
+    /// Asserted rather than argued, because a future signal could land on the tie.
     /// </para>
     /// </summary>
     [Fact]
-    public void ClusterFilterBoundary_IsUnobservable_BecauseNoIntervalLandsOnIt()
+    public void HalfBitClusterShare_IsUnobservable_BecauseNoSignalLandsOnExactlyAQuarter()
     {
-        var worst = double.PositiveInfinity;
-        var worstLabel = "(none)";
-
         foreach (var goldenCase in Signals)
         {
             var transitions = LtcDecoder.TransitionIndices(LtcDecodeRecipe.Samples(goldenCase.Input));
@@ -135,22 +131,14 @@ public class LtcDecoderMutationEquivalenceTests
                 continue;
             }
 
-            var boundary = 1.5 * intervals.Min();
-            foreach (var interval in intervals.Distinct())
-            {
-                var margin = Math.Abs(interval - boundary);
-                if (margin < worst)
-                {
-                    worst = margin;
-                    worstLabel = $"{goldenCase.Label} (interval {interval}, boundary {boundary})";
-                }
-            }
-        }
+            int ClusterCount(int center) => intervals.Count(interval => Math.Abs(interval - center) <= 1);
+            var dominant = intervals.Distinct().Order().MaxBy(ClusterCount);
 
-        Assert.True(
-            worst > 0,
-            $"an interval now sits exactly on 1.5x the smallest ({worstLabel}) — mutant 5 "
-            + "is no longer equivalent and must be re-run");
+            Assert.True(
+                ClusterCount(dominant / 2) * 4 != ClusterCount(dominant),
+                $"{goldenCase.Label}: the half-bit cluster holds exactly a quarter of the dominant "
+                + "one — mutant 5 is no longer equivalent and must be re-run");
+        }
     }
 
     /// <summary>

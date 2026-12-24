@@ -73,6 +73,7 @@ struct LTCDecodeGoldenVector: Codable, Equatable {
         var trailSilenceSamples = 0
         var truncateToSamples: Int?
         var flips: [FrameFlip]?      // bit flips, per encoded frame
+        var glitches: [Glitch]?      // polarity flips, in samples
         var offsetBy: GoldenDouble?  // DC added to every sample, last
     }
 
@@ -82,6 +83,14 @@ struct LTCDecodeGoldenVector: Codable, Equatable {
     struct FrameFlip: Codable, Equatable {
         let frame: Int       // 0-based index into the encoded frames
         let indices: [Int]   // 0-based bit positions, transmission order
+    }
+
+    /// `sampleCount` samples from `startSample` with their polarity inverted —
+    /// the deterministic stand-in for programme audio bleeding into the LTC
+    /// channel, whose damage is a few spurious short transitions (#864).
+    struct Glitch: Codable, Equatable {
+        let startSample: Int
+        let sampleCount: Int
     }
 
     struct Frame: Codable, Equatable {

@@ -4328,6 +4328,221 @@
           11988
         ],
         "sampleCount" : 12000,
+        "transitionCount" : 579
+      },
+      "input" : {
+        "amplitude" : "0.800000011920929",
+        "frameCount" : 6,
+        "glitches" : [
+          {
+            "sampleCount" : 2,
+            "startSample" : 4005
+          },
+          {
+            "sampleCount" : 2,
+            "startSample" : 4505
+          },
+          {
+            "sampleCount" : 2,
+            "startSample" : 5005
+          }
+        ],
+        "leadSilenceSamples" : 0,
+        "rate" : "24",
+        "sampleRate" : "48000.0",
+        "timecode" : [
+          1,
+          0,
+          0,
+          0
+        ],
+        "trailSilenceSamples" : 0
+      },
+      "label" : "transitions/programme-bleed/24@48000/01:00:00:00/x6",
+      "op" : "transitions"
+    },
+    {
+      "expect" : {
+        "halfBitSamples" : "12.502673796791443",
+        "sampleCount" : 12000
+      },
+      "input" : {
+        "amplitude" : "0.800000011920929",
+        "frameCount" : 6,
+        "glitches" : [
+          {
+            "sampleCount" : 2,
+            "startSample" : 4005
+          },
+          {
+            "sampleCount" : 2,
+            "startSample" : 4505
+          },
+          {
+            "sampleCount" : 2,
+            "startSample" : 5005
+          }
+        ],
+        "leadSilenceSamples" : 0,
+        "rate" : "24",
+        "sampleRate" : "48000.0",
+        "timecode" : [
+          1,
+          0,
+          0,
+          0
+        ],
+        "trailSilenceSamples" : 0
+      },
+      "label" : "halfBit/programme-bleed/24@48000/01:00:00:00/x6",
+      "op" : "halfBit"
+    },
+    {
+      "expect" : {
+        "framesPerSecond" : 24,
+        "sampleCount" : 12000
+      },
+      "input" : {
+        "amplitude" : "0.800000011920929",
+        "frameCount" : 6,
+        "glitches" : [
+          {
+            "sampleCount" : 2,
+            "startSample" : 4005
+          },
+          {
+            "sampleCount" : 2,
+            "startSample" : 4505
+          },
+          {
+            "sampleCount" : 2,
+            "startSample" : 5005
+          }
+        ],
+        "leadSilenceSamples" : 0,
+        "rate" : "24",
+        "sampleRate" : "48000.0",
+        "timecode" : [
+          1,
+          0,
+          0,
+          0
+        ],
+        "trailSilenceSamples" : 0
+      },
+      "label" : "framesPerSecond/programme-bleed/24@48000/01:00:00:00/x6",
+      "op" : "framesPerSecond"
+    },
+    {
+      "expect" : {
+        "bitCount" : 475,
+        "firstBits" : "000000000000000000000000000000000000000000000001000000000000000001111111111110110000000000000000",
+        "lastBits" : "000111111111111011010000000000000000000000000000000000000000000001000000000000000001111111111110",
+        "sampleCount" : 12000
+      },
+      "input" : {
+        "amplitude" : "0.800000011920929",
+        "frameCount" : 6,
+        "glitches" : [
+          {
+            "sampleCount" : 2,
+            "startSample" : 4005
+          },
+          {
+            "sampleCount" : 2,
+            "startSample" : 4505
+          },
+          {
+            "sampleCount" : 2,
+            "startSample" : 5005
+          }
+        ],
+        "leadSilenceSamples" : 0,
+        "rate" : "24",
+        "sampleRate" : "48000.0",
+        "timecode" : [
+          1,
+          0,
+          0,
+          0
+        ],
+        "trailSilenceSamples" : 0
+      },
+      "label" : "bits/programme-bleed/24@48000/01:00:00:00/x6",
+      "op" : "bits"
+    },
+    {
+      "expect" : {
+        "frames" : [
+          {
+            "startSample" : 2000,
+            "timecode" : "01:00:00:01"
+          },
+          {
+            "startSample" : 6000,
+            "timecode" : "01:00:00:03"
+          },
+          {
+            "startSample" : 8000,
+            "timecode" : "01:00:00:04"
+          }
+        ],
+        "sampleCount" : 12000
+      },
+      "input" : {
+        "amplitude" : "0.800000011920929",
+        "frameCount" : 6,
+        "glitches" : [
+          {
+            "sampleCount" : 2,
+            "startSample" : 4005
+          },
+          {
+            "sampleCount" : 2,
+            "startSample" : 4505
+          },
+          {
+            "sampleCount" : 2,
+            "startSample" : 5005
+          }
+        ],
+        "leadSilenceSamples" : 0,
+        "rate" : "24",
+        "sampleRate" : "48000.0",
+        "timecode" : [
+          1,
+          0,
+          0,
+          0
+        ],
+        "trailSilenceSamples" : 0
+      },
+      "label" : "decode/programme-bleed/24@48000/01:00:00:00/x6",
+      "op" : "decode"
+    },
+    {
+      "expect" : {
+        "firstTransitions" : [
+          25,
+          50,
+          75,
+          100,
+          125,
+          150,
+          175,
+          200
+        ],
+        "lastTransitions" : [
+          11888,
+          11900,
+          11913,
+          11925,
+          11938,
+          11950,
+          11975,
+          11988
+        ],
+        "sampleCount" : 12000,
         "transitionCount" : 573
       },
       "input" : {

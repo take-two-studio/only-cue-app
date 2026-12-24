@@ -40,6 +40,7 @@ public sealed record LtcDecodeInput(
     [property: JsonPropertyName("trailSilenceSamples")] int TrailSilenceSamples,
     [property: JsonPropertyName("truncateToSamples")] int? TruncateToSamples,
     [property: JsonPropertyName("flips")] IReadOnlyList<LtcDecodeFlip>? Flips,
+    [property: JsonPropertyName("glitches")] IReadOnlyList<LtcDecodeGlitch>? Glitches,
     [property: JsonPropertyName("offsetBy")] string? OffsetBy);
 
 /// <summary>
@@ -50,6 +51,15 @@ public sealed record LtcDecodeInput(
 public sealed record LtcDecodeFlip(
     [property: JsonPropertyName("frame")] int Frame,
     [property: JsonPropertyName("indices")] IReadOnlyList<int> Indices);
+
+/// <summary>
+/// <c>SampleCount</c> samples from <c>StartSample</c> with their polarity inverted
+/// — the deterministic stand-in for programme audio bleeding into the LTC channel
+/// (#864).
+/// </summary>
+public sealed record LtcDecodeGlitch(
+    [property: JsonPropertyName("startSample")] int StartSample,
+    [property: JsonPropertyName("sampleCount")] int SampleCount);
 
 public sealed record LtcDecodeFrame(
     [property: JsonPropertyName("timecode")] string Timecode,
@@ -93,6 +103,7 @@ internal static class LtcDecodeRecipe
     /// <item>Prepend <c>leadSilenceSamples</c> zeros, append
     /// <c>trailSilenceSamples</c> zeros.</item>
     /// <item>Truncate to <c>truncateToSamples</c> (a prefix).</item>
+    /// <item>Invert the polarity of every sample a <c>glitches</c> entry covers.</item>
     /// <item>Add <c>offsetBy</c> to every sample.</item>
     /// </list>
     /// Silence is digital zero, not <c>±0</c> of some small amplitude, so the RMS
@@ -108,6 +119,14 @@ internal static class LtcDecodeRecipe
         if (input.TruncateToSamples is { } limit)
         {
             samples = samples.Take(Math.Max(0, limit)).ToArray();
+        }
+
+        foreach (var glitch in input.Glitches ?? [])
+        {
+            for (var index = glitch.StartSample; index < glitch.StartSample + glitch.SampleCount; index++)
+            {
+                samples[index] = -samples[index];
+            }
         }
 
         if (input.OffsetBy is { } text)

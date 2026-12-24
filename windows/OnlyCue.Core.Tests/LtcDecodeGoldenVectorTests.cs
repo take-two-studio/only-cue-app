@@ -238,11 +238,10 @@ public class LtcDecodeGoldenVectorTests
     /// inter-transition intervals that can occur are <b>13 then 12</b> (the two
     /// halves of a <c>1</c>) and <b>25</b> (a whole <c>0</c>).
     /// <para>
-    /// The estimate takes the minimum (12), keeps everything <i>strictly</i> below
-    /// <c>1.5 × 12 = 18</c>, and averages. So the cluster is exactly the 12s and
-    /// the 13s, the 25s are excluded, and the mean lands on 12.5 up to the single
-    /// unpaired 13 at the end of the buffer. <c>&lt;=</c> instead of <c>&lt;</c>,
-    /// or a median, or an integer mean, moves it.
+    /// The estimate averages the dominant half-bit cluster, one sample either side
+    /// of its centre. So the cluster is exactly the 12s and the 13s, the 25s are
+    /// excluded, and the mean lands on 12.5 up to the single unpaired 13 at the
+    /// end of the buffer. A median, or an integer mean, moves it.
     /// </para>
     /// </summary>
     [Fact]
@@ -451,6 +450,7 @@ public class LtcDecodeGoldenVectorTests
                             && input.TrailSilenceSamples == 0
                             && input.TruncateToSamples is null
                             && input.Flips is null
+                            && input.Glitches is null
                             && input.OffsetBy is null)
             .ToList();
 

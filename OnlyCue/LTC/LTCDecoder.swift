@@ -116,22 +116,74 @@ enum LTCDecoder {
 
     // MARK: - Bit-period estimate
 
-    /// Estimates the half-bit period from the shortest transition intervals.
+    /// The longest interval considered a possible bit period, in samples. A whole
+    /// bit at 24 fps is 25 samples at 48 kHz and 100 at 192 kHz.
+    private static let longestBitInterval = 240
+
+    /// Estimates the half-bit period from the dominant transition intervals.
     /// Biphase-mark encoding emits one transition per `0` bit and two per `1`,
-    /// so the shortest intervals are the half-bit period; the estimate is the
-    /// mean of every interval within 1.5x of the minimum. This is only sound
-    /// because `transitionIndices` gates out noise first — an ungated minimum
-    /// collapses to 1 sample (#793).
+    /// so intervals cluster at the half-bit period and at twice it. The estimate
+    /// is the mean of the half-bit cluster.
+    ///
+    /// Anchored on how often an interval occurs, never on how short it is.
+    /// Programme audio bleeding into the LTC channel adds a few spurious short
+    /// intervals, and an estimate built on the minimum collapses onto them:
+    /// 8 in 30 000 were enough to lose every frame (#864).
     static func estimateHalfBitSamples(transitions: [Int]) -> Double? {
-        var intervals: [Int] = []
-        intervals.reserveCapacity(transitions.count - 1)
-        for index in 1..<transitions.count {
-            intervals.append(transitions[index] - transitions[index - 1])
+        var counts: [Int: Int] = [:]
+        for (previous, next) in zip(transitions, transitions.dropFirst()) where next > previous {
+            counts[next - previous, default: 0] += 1
         }
-        guard let smallest = intervals.min(), smallest > 0 else { return nil }
-        let lowerCluster = intervals.filter { Double($0) < 1.5 * Double(smallest) }
-        guard !lowerCluster.isEmpty else { return nil }
-        return Double(lowerCluster.reduce(0, +)) / Double(lowerCluster.count)
+
+        /// The intervals within about a fifth of `center`: wide enough for the
+        /// jitter and rise/fall asymmetry of a real recording, and symmetric, so
+        /// neither biases the mean. The quarter sample keeps the bounds between
+        /// whole intervals; on one, a rounding error would drop a side.
+        func cluster(around center: Double) -> (count: Int, total: Int) {
+            let reach = (center / 5).rounded(.down) + 0.25
+            var count = 0
+            var total = 0
+            for interval in Int((center - reach).rounded(.up))...Int((center + reach).rounded(.up)) {
+                guard Double(interval) <= center + reach, let occurrences = counts[interval] else { continue }
+                count += occurrences
+                total += occurrences * interval
+            }
+            return (count, total)
+        }
+
+        /// Moves `start` to the mean of its own cluster until it settles.
+        func refined(_ start: Double) -> Double {
+            var center = start
+            for _ in 0..<4 {
+                let (count, total) = cluster(around: center)
+                guard count > 0 else { break }
+                center = Double(total) / Double(count)
+            }
+            return center
+        }
+
+        // Every whole number is a candidate, not only the intervals that occur:
+        // asymmetric edges split a 10-sample period into 9s and 11s. Ties go to
+        // the shorter one.
+        var candidate = 0
+        var candidateCount = 0
+        for center in 1...longestBitInterval {
+            let count = cluster(around: Double(center)).count
+            if count > candidateCount {
+                candidate = center
+                candidateCount = count
+            }
+        }
+        guard candidateCount > 0 else { return nil }
+
+        // Timecode is mostly `0` bits, so the dominant cluster is often the
+        // whole bit. The sync word alone gives every frame 26 half-bit intervals
+        // against at most 67 whole ones, so a real half-bit cluster holds well
+        // over a quarter of the whole-bit count; stray intervals do not.
+        let dominant = refined(Double(candidate))
+        let half = dominant / 2
+        let isWholeBit = cluster(around: half).count * 4 >= cluster(around: dominant).count
+        return isWholeBit ? refined(half) : dominant
     }
 
     // MARK: - Biphase-mark demodulation
