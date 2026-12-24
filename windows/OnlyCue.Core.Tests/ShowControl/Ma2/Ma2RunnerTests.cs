@@ -398,6 +398,20 @@ public sealed class Ma2ConsoleScannerTests
             Ma2ConsoleScanner.Subnets(["192.168.1.20", "10.0.0.4", "192.168.1.30", "not-an-ip"]));
 
     [Fact]
+    public void ScanResult_FillsAnEmptyHostWithTheFirstConsole()
+    {
+        var found = new[] { new Ma2Console("10.0.0.5", null), new Ma2Console("10.0.0.9", null) };
+        Assert.Equal(("10.0.0.5", (string?)null), Ma2ConsoleScanner.ApplyScanResult(found, ["10.0.0"], currentHost: ""));
+        Assert.Equal(("192.168.1.2", (string?)null), Ma2ConsoleScanner.ApplyScanResult(found, ["10.0.0"], currentHost: "192.168.1.2"));
+    }
+
+    [Fact]
+    public void ScanResult_KeepsTheHostAndExplains_WhenNothingIsFound() =>
+        Assert.Equal(
+            ("10.0.0.2", (string?)"No consoles found on 10.0.0.0/24."),
+            Ma2ConsoleScanner.ApplyScanResult([], ["10.0.0"], currentHost: "10.0.0.2"));
+
+    [Fact]
     public void ScanNote_ExplainsAnEmptyResult()
     {
         Assert.Equal("No active network interfaces to scan.", Ma2ConsoleScanner.EmptyScanNote([]));

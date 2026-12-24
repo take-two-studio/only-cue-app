@@ -168,6 +168,22 @@ public sealed class Ma2BatchPushModelTests
     }
 
     [Fact]
+    public void ForProject_BuildsOneRowPerSong_FromTheDocument()
+    {
+        var a = Item("A.wav", [Cue(1)], alternateName: "Alpha");
+        var b = Item("B.wav", [Cue(1)]);
+        b.Ma2PushTarget = Target(7, 1, 1, 2);
+        var project = new ProjectModel { Items = [a, b], ActiveItemId = a.Id };
+
+        var model = Ma2BatchPushModel.ForProject(project, preselect: b.Id);
+
+        Assert.Equal(["Alpha", "B.wav"], model.Rows.Select(row => row.Name));
+        Assert.Equal(["1", "7"], model.Rows.Select(row => row.SlotText));
+        Assert.Equal("1.2", model.Rows[1].ExecutorText);
+        Assert.Equal([false, true], model.Rows.Select(row => row.IsSelected));
+    }
+
+    [Fact]
     public void Selections_PairEachSelectedSongWithItsTarget()
     {
         var a = Item("A.wav", [Cue(1)]);
