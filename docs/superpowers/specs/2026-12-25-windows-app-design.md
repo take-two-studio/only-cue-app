@@ -182,3 +182,36 @@ Everything in the README feature list, mapped to the Swift subsystem it comes fr
   checked against loopback, not a console.
 - **Win2D on Windows App SDK 2.x** is a newer pairing; fall back to XAML
   geometry if it misbehaves.
+
+## Parity with macOS 0.32.0
+
+Windows ships as **0.32.0** once it matches the macOS 0.32.0 release (build 50).
+The checklist below was built from every GitHub release note (v0.1.0 – v0.32.0)
+against the first Windows build (0.1.0). Each row names the release that
+introduced it; the Core logic for all of them is already ported and tested —
+the gaps are in the view-model and WinUI layers.
+
+| # | Feature | Since |
+|---|---|---|
+| P1 | Fade band per cue on the waveform, in the type colour | 0.32 |
+| P2 | LTC output status pill beside the playhead clock | 0.32 |
+| P3 | Per-clip LTC channel (Auto / channel N / None), measured valid extent on the waveform, readout blank outside it | 0.32 |
+| P4 | Edit Media LTC section: Detected / Remembered / Not found, Re-detect, Clear; detected LTC remembered in the document | 0.26 |
+| P5 | `LTC` tag on media rows; LTC start-timecode badge on the preview | 0.20, 0.26 |
+| P6 | Music-only waveform (LTC channel excluded) and Split Channels without the LTC lane | 0.20, 0.22 |
+| P7 | Source audio (Music only / Original) in the clip's context menu | 0.20 |
+| P8 | LTC strip: per-clip timecode ruler that follows zoom, moving playhead, mute button | 0.10, 0.12, 0.13 |
+| P9 | Resizable / collapsible sidebar and inspector, remembered per editor mode | 0.21 |
+| P10 | View ▸ Workspace: Save Current Layout As…, Overwrite, Manage Workspaces…, Reset to Default | 0.21 |
+| P11 | Mini Player progress bar with click/drag seek and cue markers | 0.26, 0.28 |
+| P12 | Song navigation `\|◀ ◀◀ ▶ ▶▶ ▶\|` in the transport and the Mini Player | 0.25 |
+| P13 | Playback keys work while the Mini Player is active; closing the main window collapses into the Mini Player; View ▸ Show Main Window | 0.25 |
+| P14 | Timeline Breakdown: re-show a single hidden lane | 0.11 |
+| P15 | Lyric lane: click to drop the cursor line, drag a chip to retime | 0.4 |
+| P16 | Selecting a cue scrolls the waveform to reveal it | 0.6 |
+| P17 | Show in Explorer for a clip (macOS Show in Finder) | 0.8 |
+| P18 | Edit Media preview strip: waveform for audio, poster frame for video | 0.16+ |
+| P19 | Next-cue countdown in beats when the active cue carries a tempo | 0.3 |
+| P20 | First-launch welcome sheet; waveform zoom hint | 0.7 |
+| P21 | Notes overlay honours its appearance preferences (position, scale, colour, cue-number prefix) | 0.4 |
+| P22 | Version 0.32.0 in the app, the About box and the update check | — |
