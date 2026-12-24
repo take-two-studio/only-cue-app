@@ -1,0 +1,183 @@
+using OnlyCue.App.ViewModels.Document;
+using OnlyCue.Core;
+using OnlyCue.Core.Document;
+using OnlyCue.Core.Ltc;
+using OnlyCue.Core.Midi;
+using OnlyCue.Core.Settings;
+
+namespace OnlyCue.App.ViewModels.Tests;
+
+/// <summary>
+/// LTC striped on imported audio (v0.19–v0.32): detection on load, remembering
+/// the track in the document (#754), music-only waveform (#v0.20/0.22), the
+/// FILE readout with its valid extent (#793), channel selection, Re-detect /
+/// Clear, the preview badge and the media-row tag.
+/// </summary>
+public sealed class TimecodeViewModelTests
+{
+    private readonly FakePlaybackEngine _engine = new();
+    private readonly FakeWaveformProvider _waveforms = new();
+    private readonly FakeStripedTimecodeResolver _resolver = new();
+
+    private static StripedTimecodeTrack Track(int channel = 1, double? validFrom = 2, double? validUntil = 50) => new()
+    {
+        AnchorTimecode = Timecode.FromFrameCount(30 * 3600, SmpteFramerate.Fps30), // 01:00:00:00
+        AnchorPlaybackSeconds = 0,
+        LtcChannel = channel,
+        ValidFrom = validFrom,
+        ValidUntil = validUntil
+    };
+
+    private DocumentViewModel MakeVm(Action<MediaItem>? configure = null)
+    {
+        var document = CueListDocument.CreateNew();
+        var item = new MediaItem { Id = Guid.NewGuid(), Media = new MediaReference { DisplayName = "striped.wav", Duration = 60 } };
+        configure?.Invoke(item);
+        document.Model.Items.Add(item);
+        document.Model.ActiveItemId = item.Id;
+        return new DocumentViewModel(document, null, new DocumentServices(
+            new FakeDialogService(), new InlineDispatcher(), new ManualTimerFactory(), _engine,
+            new FakeMediaPathResolver(Path.GetTempPath()), _waveforms, new InMemorySettingsStore(),
+            _resolver, new StripedTimecodeCache()));
+    }
+
+    [Fact]
+    public async Task Load_DetectsAndRemembersTheTrack()
+    {
+        _resolver.Track = Track();
+        using var vm = MakeVm();
+
+        await vm.ReloadActiveAsync();
+
+        Assert.NotNull(vm.Timecode.Track);
+        Assert.Equal(1, vm.Model.ActiveItem!.RememberedLtc!.LtcChannel);
+        Assert.True(vm.Timecode.HasFileTimecode);
+        Assert.False(vm.IsDirty); // remembering is not an edit
+    }
+
+    [Fact]
+    public async Task MusicOnly_ExcludesTheLtcChannelFromTheWaveform()
+    {
+        _resolver.Track = Track(channel: 1);
+        using var vm = MakeVm();
+
+        await vm.ReloadActiveAsync();
+
+        Assert.Equal(1, vm.Timecode.ExcludedChannel);
+        Assert.Equal(1, _waveforms.LastExcludedChannel);
+    }
+
+    [Fact]
+    public async Task PlayingOriginalAudio_KeepsTheLtcChannel()
+    {
+        _resolver.Track = Track(channel: 1);
+        using var vm = MakeVm(item => item.PlaysOriginalSourceAudio = true);
+
+        await vm.ReloadActiveAsync();
+
+        Assert.Null(vm.Timecode.ExcludedChannel);
+        Assert.Null(_waveforms.LastExcludedChannel);
+    }
+
+    [Fact]
+    public async Task Badge_NamesTheChannelAndStartTimecode()
+    {
+        _resolver.Track = Track(channel: 1);
+        using var vm = MakeVm();
+
+        await vm.ReloadActiveAsync();
+
+        Assert.Equal(LtcBadgeLabel.Text(1, "01:00:00:00", isFiltered: true), vm.Timecode.BadgeText);
+    }
+
+    [Fact]
+    public async Task FileReadout_FollowsThePlayheadAndBlanksOutsideTheValidExtent()
+    {
+        _resolver.Track = Track(validFrom: 2, validUntil: 50);
+        using var vm = MakeVm();
+        await vm.ReloadActiveAsync();
+
+        vm.Timecode.Tick(10);
+        Assert.True(vm.Timecode.IsReadoutVisible);
+        Assert.Equal("FILE", vm.Timecode.ReadoutPrefix);
+        Assert.Equal("01:00:10:00", vm.Timecode.ReadoutText);
+
+        vm.Timecode.Tick(55);
+        Assert.Equal(TimecodeReadout.OutOfRange, vm.Timecode.ReadoutText);
+        Assert.Equal(2, vm.Waveform.ValidFrom);
+        Assert.Equal(50, vm.Waveform.ValidUntil);
+    }
+
+    [Fact]
+    public async Task NoFileTimecode_ShowsSmpteOnlyWhileLtcOutputIsOn()
+    {
+        using var vm = MakeVm();
+        await vm.ReloadActiveAsync();
+
+        vm.Timecode.Tick(1);
+        Assert.False(vm.Timecode.IsReadoutVisible);
+
+        vm.LtcOutputEnabled = true;
+        vm.Timecode.Tick(1);
+        Assert.True(vm.Timecode.IsReadoutVisible);
+        Assert.Equal("SMPTE", vm.Timecode.ReadoutPrefix);
+        Assert.True(vm.Timecode.ShowsLtcStrip);
+    }
+
+    [Fact]
+    public async Task ChoosingNoLtc_IsUndoableAndClearsTheTrack()
+    {
+        _resolver.Track = Track();
+        using var vm = MakeVm();
+        await vm.ReloadActiveAsync();
+
+        await vm.Timecode.SelectChannelAsync(vm.Model.ActiveItem!.Id, LtcChannelSelection.Denied);
+
+        Assert.True(vm.Model.ActiveItem!.LtcChannelSelection.DeniesLtc);
+        Assert.Null(vm.Timecode.Track);
+        Assert.Equal("No LTC", vm.Timecode.StatusFor(vm.Model.ActiveItem));
+        vm.UndoCommand.Execute(null);
+        Assert.True(vm.Model.ActiveItem!.LtcChannelSelection.IsAuto);
+    }
+
+    [Fact]
+    public async Task Clear_ForgetsTheRememberedTrack_Redetect_ScansAgain()
+    {
+        _resolver.Track = Track();
+        using var vm = MakeVm();
+        await vm.ReloadActiveAsync();
+        var scans = _resolver.DetectCalls;
+
+        await vm.Timecode.ClearAsync(vm.Model.ActiveItem!.Id);
+        Assert.Equal(1, vm.Model.ActiveItem!.RememberedLtc?.LtcChannel); // re-scan re-remembers it
+
+        _resolver.Track = null;
+        await vm.Timecode.RedetectAsync(vm.Model.ActiveItem!.Id);
+        Assert.Null(vm.Model.ActiveItem!.RememberedLtc);
+        Assert.True(_resolver.DetectCalls > scans);
+        Assert.Equal("Not found", vm.Timecode.StatusFor(vm.Model.ActiveItem));
+    }
+
+    [Fact]
+    public async Task MediaRows_CarryAnLtcTagWhenTimecodeIsRemembered()
+    {
+        _resolver.Track = Track();
+        using var vm = MakeVm();
+
+        await vm.ReloadActiveAsync();
+
+        Assert.True(vm.MediaLibrary.Rows[0].HasLtc);
+    }
+
+    [Fact]
+    public async Task WithoutADecoder_NothingIsDetected()
+    {
+        using var vm = new DocumentViewModel(CueListDocument.CreateNew(), null, new DocumentServices(
+            new FakeDialogService(), new InlineDispatcher(), new ManualTimerFactory(), _engine,
+            new FakeMediaPathResolver(Path.GetTempPath()), _waveforms, new InMemorySettingsStore()));
+
+        await vm.ReloadActiveAsync();
+
+        Assert.Null(vm.Timecode.Track);
+    }
+}

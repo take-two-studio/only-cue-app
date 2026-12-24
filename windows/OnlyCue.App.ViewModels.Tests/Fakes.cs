@@ -193,10 +193,38 @@ internal sealed class FakeWaveformProvider : IWaveformProvider
 {
     public int Calls { get; private set; }
 
-    public Task<WaveformData?> LoadAsync(string path, IProgress<WaveformData>? progress, CancellationToken cancellationToken)
+    public int? LastExcludedChannel { get; private set; }
+
+    public Task<WaveformData?> LoadAsync(string path, int? excludingChannel, IProgress<WaveformData>? progress, CancellationToken cancellationToken)
     {
         Calls++;
+        LastExcludedChannel = excludingChannel;
         var data = new WaveformData(120, 10, [new float[1200]], [new float[1200]]);
         return Task.FromResult<WaveformData?>(data);
     }
+}
+
+/// <summary>A decoder stand-in: answers with a configured track and channel count.</summary>
+internal sealed class FakeStripedTimecodeResolver : OnlyCue.Core.Ltc.IStripedTimecodeResolver
+{
+    public StripedTimecodeTrack? Track { get; set; }
+
+    public StripedTimecodeTrack? FullFileTrack { get; set; }
+
+    public int ChannelCount { get; set; } = 2;
+
+    public int DetectCalls { get; private set; }
+
+    public Task<StripedTimecodeTrack?> StripedTimecodeAsync(MediaItem? item, CancellationToken cancellationToken = default)
+    {
+        DetectCalls++;
+        var denied = item?.LtcChannelSelection.DeniesLtc == true;
+        return Task.FromResult(denied ? null : Track);
+    }
+
+    public Task<StripedTimecodeTrack?> FullFileStripedTimecodeAsync(MediaItem? item, int channel, CancellationToken cancellationToken = default) =>
+        Task.FromResult(FullFileTrack);
+
+    public Task<int> AudioChannelCountAsync(MediaItem? item, CancellationToken cancellationToken = default) =>
+        Task.FromResult(ChannelCount);
 }
