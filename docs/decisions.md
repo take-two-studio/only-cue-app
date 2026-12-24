@@ -15,14 +15,43 @@ ADR template:
 
 ---
 
-## ADR-033 — The document window is a layout of modules, drawn flat
+## ADR-037 — The document window is a layout of modules, drawn flat
 
 **Date**: 2026-12-25
 **Status**: Accepted (replaces the `NavigationSplitView` + inspector layout of #714)
+**Note**: Numbered ADR-033 when it was merged in #884, and renumbered because the Windows decisions use that number.
 **Decision**: Every region of the document window is one of eight modules. Where they sit is a value, `ModuleArrangement`, one per editor mode: a tree of splits and tab groups plus the set of hidden modules. `WorkspaceView` turns it into rectangles and draws every module as a sibling. Nothing window-wide (shortcuts, menu commands, drops, alerts) lives in a module.
 **Why**: Designers need different things on screen for placing cues, timing lyrics and running a show, and fixed columns cannot give a full-width waveform. Drawing flat means moving a module only changes its frame, so SwiftUI keeps the view: the waveform is not decoded again and the video does not reload. Nested split views would rebuild both. It also removes `NSSplitView` from the window, which had inflated its minimum width past 1280 pt (#617).
 **Consequences**: No arrangement may need more than 1280 x 700 pt, so any saved workspace opens on any Mac. A module can be off screen at any time, so code that must always run belongs to `DocumentView`. The system sidebar's look and behavior are gone.
 **Reversal cost**: Medium. Module views don't know how they are placed, but saved workspaces would need converting back.
+
+## ADR-036 — Windows media references ride in `bookmarkData`; no schema field
+**Date**: 2026-12-25
+**Status**: Accepted
+**Decision**: A file imported on Windows stores `OCWP` ‖ `0x01` ‖ UTF-8 absolute path in the existing opaque `MediaReference.bookmarkData`; Windows reads a macOS bookmark's cached path only to recover the file name, and never rewrites it unless the user relinks.
+**Why**: The schema has no path field, and adding one is a schema bump the Swift side must lead (CLAUDE.md hard rule). `bookmarkData` is already "whatever this platform needs to find the file"; macOS fails to resolve a Windows blob and drops into the relink flow it already has for cross-machine documents (#587). Windows resolves in the order bundlePath → Windows blob → file name next to the document, then in its `Media/` folder → relink.
+**Reversal cost**: Low. A future portable-path schema field can be read alongside the blob; existing blobs stay readable.
+
+## ADR-035 — Windows reads the macOS String Catalog directly
+**Date**: 2026-12-25
+**Status**: Accepted
+**Decision**: `OnlyCue.App.ViewModels` embeds `OnlyCue/Resources/Localizable.xcstrings` and resolves English source keys through it at runtime, instead of maintaining `.resw` translations.
+**Why**: One translation set for both platforms means a zh-Hant fix lands everywhere in one edit and the keep-English list in `CONTEXT.md` is applied once. The catalog format (string units, plural variations, printf placeholders) is small enough to read in ~200 lines, unit-tested on both platforms.
+**Reversal cost**: Low — the reader is one class; generating `.resw` from the catalog would be a build step.
+
+## ADR-034 — Windows UI = WinUI 3, unpackaged and self-contained; Inter as the brand font
+**Date**: 2026-12-25
+**Status**: Accepted
+**Decision**: The Windows app is WinUI 3 (Windows App SDK 2.x) built with the .NET SDK alone, shipped as a self-contained unpackaged folder; the WinUI theme is re-pointed at `DS` tokens (dark only, parallel to ADR-029), Inter is embedded for text and Cascadia Mono for timecode.
+**Why**: WinUI is the most first-class Windows stack (parent spec decision 2) and builds without Visual Studio, so CI and contributors need only `dotnet`. Unpackaged + self-contained runs from a zip with no runtime install; MSIX needs a signing certificate the project does not have. Re-pointing theme keys rather than restyling each control keeps stock controls on-brand for free.
+**Reversal cost**: Medium — MSIX is additive; leaving WinUI would mean rewriting the XAML layer only (logic lives in Core/ViewModels).
+
+## ADR-033 — The Windows core is a C# re-implementation locked by golden vectors and ported Swift tests
+**Date**: 2026-12-25
+**Status**: Accepted
+**Decision**: Windows shares OnlyCue's contract, not its compiled code: `.cuelist` JSON, golden vectors in `golden/`, and the Swift unit tests ported to xUnit; pure logic lives in `OnlyCue.Core`, which stays `net10.0` so the Mac's `make verify` runs it.
+**Why**: Swift's Apple frameworks don't exist on Windows and Swift-for-Windows is too immature to carry a production core across FFI (parent spec, 2026-08-08). Golden vectors pin byte outputs; ported tests pin behaviour the vectors cannot (mutations, undo). The two-solution split (`OnlyCue.sln` net10.0-only, `OnlyCue.Windows.slnx` with WinUI/NAudio) keeps macOS verification working.
+**Reversal cost**: High — the duplication tax is the accepted trade; reversing means a shared core behind a C ABI.
 
 ## ADR-032 — OnlyCue generates MIDI Timecode itself; `fps30drop` rides the 29.97-DF rate slot
 

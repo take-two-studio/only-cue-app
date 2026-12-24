@@ -98,10 +98,12 @@ macOS action identifiers so presets are portable.
 
 ### W6 — Localization
 
-English and Traditional Chinese, as on macOS. Strings live in `.resw`
-(`en-US`, `zh-Hant`) keyed by the English source text, following the
-keep-English list in `CONTEXT.md`. Settings → General → Language switches and
-relaunches, as on macOS.
+English and Traditional Chinese, as on macOS. Windows embeds the macOS String
+Catalog (`OnlyCue/Resources/Localizable.xcstrings`) and resolves the English
+source keys through it at runtime (ADR-035), so both platforms share one
+translation set and the keep-English list in `CONTEXT.md`. Strings Windows adds
+that macOS lacks fall back to English until they are added to the catalog.
+Settings → General → Language switches and relaunches, as on macOS.
 
 ### W7 — Updates and packaging
 
