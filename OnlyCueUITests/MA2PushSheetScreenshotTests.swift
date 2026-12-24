@@ -16,8 +16,10 @@ final class MA2PushSheetScreenshotTests: XCTestCase {
     /// And a dark-mode screenshot of the sheet is captured.
     func test_ma2BatchSheet_darkMode_visualBaseline() throws {
         let app = XCUIApplication()
+        // English menus whatever the Mac's language: they are found by title.
         app.launchArguments += [
             "-ApplePersistenceIgnoreState", "YES",
+            "-AppleLanguages", "(en)",
             "--ui-test-appearance=dark",
             "--ui-test-seed=set-list-act-i"
         ]

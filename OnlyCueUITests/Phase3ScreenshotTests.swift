@@ -142,8 +142,10 @@ final class Phase3ScreenshotTests: XCTestCase {
     /// window (the sheet is layered on it).
     private func runMenuSheetCapture(menu: String, item: String, screenshotName: String) throws {
         let app = XCUIApplication()
+        // English menus whatever the Mac's language: they are found by title.
         app.launchArguments += [
             "-ApplePersistenceIgnoreState", "YES",
+            "-AppleLanguages", "(en)",
             "--ui-test-appearance=dark"
         ]
         app.launch()
