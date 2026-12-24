@@ -50,7 +50,6 @@ public sealed class AppShell
     private readonly MidiLearnSession _midiLearn = new();
     private readonly MidiInput _midiInput;
     private readonly MidiInputRouter _midiRouter;
-    private readonly StripedTimecodeResolver _stripedResolver;
     private StartWindow? _start;
     private SettingsWindow? _settingsWindow;
     private MiniPlayerWindow? _mini;
@@ -86,10 +85,6 @@ public sealed class AppShell
         MtcSettings = new MtcOutputStore(Settings);
         MidiMap = new MidiMapStore(Settings);
         Osc = new OscControlHost(new OscUdpServer(), OscSettings, _dispatcher, () => _active?.ViewModel);
-        _stripedResolver = new StripedTimecodeResolver(
-            new LtcAudioReader(new AudioSampleReader(_decoder)),
-            StripedTimecodeCache.Shared,
-            item => MediaRelocator.Resolve(item.Media, _active?.ViewModel.DocumentDirectory));
 
         _midiInput = new MidiInput(_midiCatalog);
         _midiRouter = new MidiInputRouter(MidiMap, _midiLearn, MidiSnapshot, effect => _dispatcher.Post(() => ApplyMidi(effect)));
@@ -245,8 +240,14 @@ public sealed class AppShell
     {
         var dialogs = new DialogProxy();
         var engine = new PlayerEngineAdapter();
-        var services = new DocumentServices(dialogs, _dispatcher, _timers, engine, new RelocatorPathResolver(), new WaveformProvider(_decoder), Settings);
-        var viewModel = new DocumentViewModel(document, path, services);
+        DocumentViewModel? owner = null;
+        var striped = new StripedTimecodeResolver(
+            new LtcAudioReader(new AudioSampleReader(_decoder)),
+            StripedTimecodeCache.Shared,
+            item => MediaRelocator.Resolve(item.Media, owner?.DocumentDirectory));
+        var services = new DocumentServices(dialogs, _dispatcher, _timers, engine, new RelocatorPathResolver(),
+            new WaveformProvider(_decoder), Settings, striped, StripedTimecodeCache.Shared);
+        var viewModel = owner = new DocumentViewModel(document, path, services);
         var window = new DocumentWindow(viewModel, this);
         dialogs.Target = window.Dialogs;
         var outputs = new DocumentOutputs(this, viewModel, engine);
@@ -574,26 +575,69 @@ public sealed class AppShell
     public UIElement BuildMidiSettings() => new MidiSettingsPage(this, _midiCatalog, _midiLearn, _midiInput);
 
     /// <summary>The LTC and MTC output hosts for one document window
-    /// (<c>.ltcOutput</c> / <c>.mtcOutput</c> modifiers on macOS).</summary>
+    /// (<c>.ltcOutput</c> / <c>.mtcOutput</c> modifiers on macOS). The striped
+    /// track comes from the document's own detection, so a file is decoded once.</summary>
     private sealed class DocumentOutputs : IDisposable
     {
+        private readonly AppShell _shell;
         private readonly DocumentViewModel _document;
+        private readonly LtcAudioOutput _ltcOutput;
+        private readonly MtcOutput _mtcOutput;
         private readonly LtcOutputHost _ltc;
         private readonly MtcOutputHost _mtc;
         private Guid? _activeId;
         private Core.SmpteFramerate _framerate;
+        private (bool Muted, bool Original, string Selection)? _itemFlags;
+        private int _tick;
 
         public DocumentOutputs(AppShell shell, DocumentViewModel document, PlayerEngineAdapter engine)
         {
+            _shell = shell;
             _document = document;
             var hostDocument = new OutputHostDocument(document.Document);
-            _ltc = new LtcOutputHost(engine.Inner, new LtcAudioOutput(new WasapiRenderStreamFactory()), shell.LtcRouting, hostDocument,
-                (item, token) => shell._stripedResolver.ResolvedStripedTimecodeAsync(item, token));
-            _mtc = new MtcOutputHost(engine.Inner, new MtcOutput(shell._midiCatalog), shell.MtcSettings, hostDocument);
+            _ltcOutput = new LtcAudioOutput(new WasapiRenderStreamFactory());
+            _mtcOutput = new MtcOutput(shell._midiCatalog);
+            _ltc = new LtcOutputHost(engine.Inner, _ltcOutput, shell.LtcRouting, hostDocument);
+            _mtc = new MtcOutputHost(engine.Inner, _mtcOutput, shell.MtcSettings, hostDocument);
             _activeId = document.Model.ActiveItemId;
             _framerate = document.Model.TimecodeSettings.Framerate;
+            _itemFlags = Flags();
             document.Document.Changed += OnChanged;
+            document.Timecode.TrackChanged += OnTrackChanged;
+            document.TimeTick += OnTimeTick;
+            shell.LtcRouting.SettingsChanged += OnRoutingChanged;
+            document.LtcOutputEnabled = shell.LtcRouting.Settings.IsEnabled;
+            Report();
         }
+
+        private (bool, bool, string)? Flags() => _document.ActiveItem is { } item
+            ? (item.LtcMuted, item.PlaysOriginalSourceAudio, item.LtcChannelSelection.RawValue)
+            : null;
+
+        private void OnTrackChanged(object? sender, EventArgs e)
+        {
+            _ltc.SetStripedTrack(_document.Timecode.Track);
+            _ltc.OnExcludedChannelInputsChanged();
+        }
+
+        private void OnRoutingChanged(object? sender, LtcRoutingSettings settings) =>
+            _shell._dispatcher.Post(() =>
+            {
+                _document.LtcOutputEnabled = settings.IsEnabled;
+                Report();
+            });
+
+        private void OnTimeTick(object? sender, double time)
+        {
+            if (++_tick % 6 == 0)
+            {
+                Report();
+            }
+        }
+
+        private void Report() => _document.UpdateOutputStatus(new OutputStatusInput(
+            _shell.LtcRouting.Settings.IsEnabled, _shell.LtcRouting.Settings.IsComplete, _ltcOutput.IsRunning, _ltcOutput.LastError,
+            _shell.MtcSettings.Settings.IsEnabled, _shell.MtcSettings.Settings.IsComplete, _mtcOutput.IsRunning, _mtcOutput.LastError));
 
         private void OnChanged(object? sender, EventArgs e)
         {
@@ -610,13 +654,25 @@ public sealed class AppShell
                 _ltc.OnTimecodeSettingsChanged();
                 _mtc.OnTimecodeSettingsChanged();
             }
+
+            var flags = Flags();
+            if (flags != _itemFlags)
+            {
+                _itemFlags = flags;
+                _ltc.OnActiveItemLtcMutedChanged();
+                _ltc.OnExcludedChannelInputsChanged();
+            }
         }
 
         public void Dispose()
         {
             _document.Document.Changed -= OnChanged;
+            _document.Timecode.TrackChanged -= OnTrackChanged;
+            _document.TimeTick -= OnTimeTick;
+            _shell.LtcRouting.SettingsChanged -= OnRoutingChanged;
             _ltc.Dispose();
             _mtc.Dispose();
+            _mtcOutput.Dispose();
         }
     }
 

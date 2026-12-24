@@ -104,11 +104,11 @@ public sealed class WaveformProvider : IWaveformProvider
 
     private const double BucketsPerSecond = 1000.0 / WaveformGenerator.DefaultBucketMillis;
 
-    public async Task<WaveformData?> LoadAsync(string path, IProgress<WaveformData>? progress, CancellationToken cancellationToken)
+    public async Task<WaveformData?> LoadAsync(string path, int? excludingChannel, IProgress<WaveformData>? progress, CancellationToken cancellationToken)
     {
         var result = await _loader.LoadAsync(
             path,
-            excludingChannel: null,
+            excludingChannel: excludingChannel,
             splitChannels: true,
             onProgress: progress is null ? null : buckets => progress.Report(ToData([buckets], buckets.Length / BucketsPerSecond)),
             cancellationToken: cancellationToken).ConfigureAwait(false);
