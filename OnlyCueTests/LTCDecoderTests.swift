@@ -162,4 +162,84 @@ final class LTCDecoderTests: XCTestCase {
         }
         XCTAssertTrue(LTCDecoder.decode(samples: samples, sampleRate: sampleRate).isEmpty)
     }
+
+    // MARK: - Programme bleed (#864)
+
+    /// Two-sample polarity flips: what music bleeding into the LTC channel does
+    /// to the transition stream, reduced to something deterministic.
+    private func addingBleed(to samples: [Float], every stride: Int) -> [Float] {
+        var output = samples
+        for start in Swift.stride(from: stride, to: samples.count - 2, by: stride) {
+            output[start] = -output[start]
+            output[start + 1] = -output[start + 1]
+        }
+        return output
+    }
+
+    func test_decode_sparseShortTransitions_doNotDefeatDetection() {
+        let sampleRate = 48_000.0
+        for rate in [SMPTEFramerate.fps24, .fps25, .fps30] {
+            let start = tc(1, 0, 0, 0, rate)
+            let clean = LTCFrameStream(startTimecode: start, sampleRate: sampleRate).samples(frameCount: 60)
+            // Five hits in two seconds: only the frames they land on may be lost.
+            let frames = LTCDecoder.decode(
+                samples: addingBleed(to: clean, every: clean.count / 6 + 5), sampleRate: sampleRate
+            )
+
+            XCTAssertGreaterThanOrEqual(frames.count, 48, "\(rate): got \(frames.count) of 60")
+            XCTAssertEqual(frames.first?.timecode.rate, rate)
+            XCTAssertTrue(LTCAudioReader.isCorroborated(frames))
+        }
+    }
+
+    /// Frames of mostly `0` bits emit mostly whole-bit intervals, so the most
+    /// common interval is the full bit, not the half.
+    func test_estimateHalfBit_whenWholeBitsDominate_returnsTheHalf() throws {
+        let intervals = [Int](repeating: 20, count: 60) + [Int](repeating: 10, count: 26) + [2, 3]
+        var position = 0
+        let transitions = [0] + intervals.map { interval -> Int in
+            position += interval
+            return position
+        }
+
+        XCTAssertEqual(try XCTUnwrap(LTCDecoder.estimateHalfBitSamples(transitions: transitions)), 10)
+    }
+
+    /// The half bit at 24 fps and 48 kHz is 12.5 samples, and blurred edges spread
+    /// it evenly to 11...14. Leaving out one side would read as 25 fps.
+    func test_estimateHalfBit_whenEdgesBlur24fps_doesNotReadAs25() throws {
+        let halves = [11, 12, 12, 12, 13, 13, 13, 14]
+        let wholes = [23, 24, 24, 25, 25, 25, 25, 26, 26, 27]
+        var position = 0
+        let transitions = [0] + (0..<20).flatMap { _ in halves + wholes }.map { interval -> Int in
+            position += interval
+            return position
+        }
+
+        let halfBit = try XCTUnwrap(LTCDecoder.estimateHalfBitSamples(transitions: transitions))
+
+        XCTAssertEqual(halfBit, 12.5, accuracy: 0.05)
+        XCTAssertEqual(LTCDecoder.framesPerSecond(sampleRate: 48_000, halfBitSamples: halfBit), 24)
+    }
+
+    /// Rising and falling edges crossing the threshold a sample apart split every
+    /// period in two, so the true period itself never occurs.
+    func test_decode_unevenEdges_doNotDefeatDetection() {
+        let sampleRate = 48_000.0
+        for rate in [SMPTEFramerate.fps24, .fps25, .fps30, .fps30drop] {
+            let start = tc(1, 0, 0, 0, rate)
+            let clean = LTCFrameStream(startTimecode: start, sampleRate: sampleRate).samples(frameCount: 60)
+            for polarity: Float in [1, -1] {
+                // Every upward edge one sample late.
+                var uneven = clean.map { $0 * polarity }
+                for index in 1..<clean.count where clean[index] * polarity > 0 && clean[index - 1] * polarity < 0 {
+                    uneven[index] = -uneven[index]
+                }
+                let frames = LTCDecoder.decode(samples: uneven, sampleRate: sampleRate)
+
+                XCTAssertGreaterThanOrEqual(frames.count, 58, "\(rate) \(polarity): got \(frames.count) of 60")
+                XCTAssertEqual(frames.first?.timecode.rate, rate)
+            }
+        }
+    }
 }

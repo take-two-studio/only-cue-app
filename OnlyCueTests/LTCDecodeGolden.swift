@@ -34,6 +34,7 @@ enum LTCDecodeGolden {
         var trailSilenceSamples = 0
         var truncateToSamples: Int?
         var flips: [LTCDecodeGoldenVector.FrameFlip]?
+        var glitches: [LTCDecodeGoldenVector.Glitch]?
         var offsetBy: Float?
     }
 
@@ -249,7 +250,18 @@ enum LTCDecodeGolden {
             // frames still decode — at a `startSample` offset by the lead. A port
             // that windows the RMS gives the silent blocks a threshold of their
             // own and re-introduces #793.
-            reference("silence-lead-in") { $0.leadSilenceSamples = 24000 }
+            reference("silence-lead-in") { $0.leadSilenceSamples = 24000 },
+            // Three two-sample glitches, all inside frame 2. The shortest interval
+            // becomes 2 samples, so an estimate anchored on the minimum collapses
+            // and decodes nothing; the dominant cluster does not move, and only
+            // the damaged frame is lost (#864).
+            reference("programme-bleed") {
+                $0.glitches = [5, 505, 1005].map { offset in
+                    LTCDecodeGoldenVector.Glitch(
+                        startSample: referenceSamplesPerFrame * flipInFrame + offset, sampleCount: 2
+                    )
+                }
+            }
         ] + dcOffsetLadder + silenceFloorLadder
     }
 
@@ -318,7 +330,8 @@ enum LTCDecodeGolden {
     ///    real encoder would have.
     /// 2. Prepend `leadSilenceSamples` zeros, append `trailSilenceSamples` zeros.
     /// 3. Truncate to `truncateToSamples` (a prefix).
-    /// 4. Add `offsetBy` to every sample.
+    /// 4. Invert the polarity of every sample a `glitches` entry covers.
+    /// 5. Add `offsetBy` to every sample.
     ///
     /// Silence is digital zero, not `±0` of some small amplitude, so the RMS
     /// arithmetic is unambiguous.
@@ -328,6 +341,11 @@ enum LTCDecodeGolden {
         output += [Float](repeating: 0, count: signal.trailSilenceSamples)
         if let limit = signal.truncateToSamples {
             output = Array(output.prefix(max(0, limit)))
+        }
+        for glitch in signal.glitches ?? [] {
+            for index in glitch.startSample..<(glitch.startSample + glitch.sampleCount) {
+                output[index] = -output[index]
+            }
         }
         if let offset = signal.offsetBy {
             output = output.map { $0 + offset }
@@ -361,35 +379,5 @@ enum LTCDecodeGolden {
         var bits = frame.bits
         for index in indices { bits[index].toggle() }
         return LTCFrame(bits: bits)
-    }
-
-    // MARK: - Pipeline taps
-
-    /// The decoder's stages, run in `decode`'s own order and with `decode`'s own
-    /// guards, so a `null` in the vector means "the pipeline stopped here"
-    /// rather than "the generator chose not to ask".
-    struct Pipeline {
-        let transitions: [Int]
-        let halfBitSamples: Double?
-        let framesPerSecond: Int?
-        let bits: [Bool]?
-    }
-
-    static func pipeline(of samples: [Float], sampleRate: Double) -> Pipeline {
-        let transitions = LTCDecoder.transitionIndices(in: samples)
-        guard transitions.count >= 3,
-              let halfBit = LTCDecoder.estimateHalfBitSamples(transitions: transitions) else {
-            return Pipeline(transitions: transitions, halfBitSamples: nil, framesPerSecond: nil, bits: nil)
-        }
-        return Pipeline(
-            transitions: transitions,
-            halfBitSamples: halfBit,
-            framesPerSecond: LTCDecoder.framesPerSecond(sampleRate: sampleRate, halfBitSamples: halfBit),
-            bits: LTCDecoder.demodulate(transitions: transitions, halfBitSamples: halfBit).bits
-        )
-    }
-
-    static func bitString(_ bits: [Bool]) -> String {
-        String(bits.map { $0 ? "1" : "0" })
     }
 }

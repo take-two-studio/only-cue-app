@@ -155,44 +155,99 @@ public static class LtcDecoder
     }
 
     /// <summary>
-    /// Estimates the half-bit period from the shortest transition intervals.
+    /// The longest interval considered a possible bit period, in samples. A whole
+    /// bit at 24 fps is 25 samples at 48 kHz and 100 at 192 kHz.
+    /// </summary>
+    private const int LongestBitInterval = 240;
+
+    /// <summary>
+    /// Estimates the half-bit period from the dominant transition intervals.
     /// Biphase-mark encoding emits one transition per <c>0</c> bit and two per
-    /// <c>1</c>, so the shortest intervals are the half-bit period; the estimate
-    /// is the mean of every interval <i>strictly</i> within 1.5× of the minimum.
-    /// This is only sound because <see cref="TransitionIndices"/> gates out noise
-    /// first — an ungated minimum collapses to 1 sample (#793).
+    /// <c>1</c>, so intervals cluster at the half-bit period and at twice it. The
+    /// estimate is the mean of the half-bit cluster.
+    /// <para>
+    /// Anchored on how often an interval occurs, never on how short it is:
+    /// programme audio bleeding into the LTC channel adds a few spurious short
+    /// intervals, and an estimate built on the minimum collapses onto them (#864).
+    /// </para>
     /// </summary>
     internal static double? EstimateHalfBitSamples(IReadOnlyList<int> transitions)
     {
-        var intervals = new List<int>(Math.Max(0, transitions.Count - 1));
+        var counts = new Dictionary<int, int>();
         for (var index = 1; index < transitions.Count; index++)
         {
-            intervals.Add(transitions[index] - transitions[index - 1]);
-        }
-
-        if (intervals.Count == 0)
-        {
-            return null;
-        }
-
-        var smallest = intervals.Min();
-        if (smallest <= 0)
-        {
-            return null;
-        }
-
-        var total = 0L;
-        var count = 0;
-        foreach (var interval in intervals)
-        {
-            if (interval < 1.5 * smallest)
+            var interval = transitions[index] - transitions[index - 1];
+            if (interval > 0)
             {
-                total += interval;
-                count++;
+                counts[interval] = counts.GetValueOrDefault(interval) + 1;
             }
         }
 
-        return count == 0 ? null : (double)total / count;
+        // The intervals within about a fifth of `center`: wide enough for the
+        // jitter and rise/fall asymmetry of a real recording, and symmetric, so
+        // neither biases the mean. The quarter sample keeps the bounds between
+        // whole intervals; on one, a rounding error would drop a side.
+        (int Count, long Total) Cluster(double center)
+        {
+            var reach = Math.Floor(center / 5) + 0.25;
+            var count = 0;
+            var total = 0L;
+            for (var interval = (int)Math.Ceiling(center - reach); interval <= center + reach; interval++)
+            {
+                var occurrences = counts.GetValueOrDefault(interval);
+                count += occurrences;
+                total += (long)occurrences * interval;
+            }
+
+            return (count, total);
+        }
+
+        // Moves `start` to the mean of its own cluster until it settles.
+        double Refined(double start)
+        {
+            var center = start;
+            for (var pass = 0; pass < 4; pass++)
+            {
+                var (count, total) = Cluster(center);
+                if (count == 0)
+                {
+                    break;
+                }
+
+                center = (double)total / count;
+            }
+
+            return center;
+        }
+
+        // Every whole number is a candidate, not only the intervals that occur:
+        // asymmetric edges split a 10-sample period into 9s and 11s. Ties go to
+        // the shorter one.
+        var candidate = 0;
+        var candidateCount = 0;
+        for (var center = 1; center <= LongestBitInterval; center++)
+        {
+            var count = Cluster(center).Count;
+            if (count > candidateCount)
+            {
+                candidate = center;
+                candidateCount = count;
+            }
+        }
+
+        if (candidateCount == 0)
+        {
+            return null;
+        }
+
+        // Timecode is mostly 0 bits, so the dominant cluster is often the whole
+        // bit. The sync word alone gives every frame 26 half-bit intervals against
+        // at most 67 whole ones, so a real half-bit cluster holds well over a
+        // quarter of the whole-bit count; stray intervals do not.
+        var dominant = Refined(candidate);
+        var half = dominant / 2;
+        var isWholeBit = Cluster(half).Count * 4 >= Cluster(dominant).Count;
+        return isWholeBit ? Refined(half) : dominant;
     }
 
     /// <summary>The recovered bit sequence plus, for each bit, the sample index of

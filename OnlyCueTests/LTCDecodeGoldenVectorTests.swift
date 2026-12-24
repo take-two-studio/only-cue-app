@@ -19,6 +19,7 @@ extension LTCDecodeGolden {
             trailSilenceSamples: signal.trailSilenceSamples,
             truncateToSamples: signal.truncateToSamples,
             flips: signal.flips,
+            glitches: signal.glitches,
             offsetBy: GoldenDouble(signal.offsetBy.map { Double($0) })
         )
     }
@@ -164,11 +165,11 @@ final class LTCDecodeGoldenVectorTests: XCTestCase {
     /// - **13 then 12** — the two halves of a `1`, and
     /// - **25** — a whole `0` bit.
     ///
-    /// `estimateHalfBitSamples` takes the minimum (12), keeps everything strictly
-    /// below `1.5 × 12 = 18`, and averages. So the cluster is exactly the 12s and
-    /// the 13s, the 25s are excluded, and the mean lands on 12.5 up to the single
-    /// unpaired 13 at the end of the buffer. That is the whole of hazard 5:
-    /// `<=` instead of `<`, or a median, or an integer mean, moves it.
+    /// `estimateHalfBitSamples` averages the dominant half-bit cluster, one sample
+    /// either side of its centre. So the cluster is exactly the 12s and the 13s,
+    /// the 25s are excluded, and the mean lands on 12.5 up to the single unpaired
+    /// 13 at the end of the buffer. That is the whole of hazard 5: a median, or an
+    /// integer mean, moves it.
     func test_halfBitCluster_isExactlyTheTwelveAndThirteenSampleIntervals() throws {
         let signal = try clean(.fps24, 48000)
         let samples = try LTCDecodeGolden.samples(for: signal)
