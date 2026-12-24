@@ -112,7 +112,7 @@ public sealed class StripedTimecodeResolverTests
     public async Task FullFile_MeasuresBothBounds()
     {
         var ltc = Ltc();
-        var item = Clip([new float[SampleRate], [.. new float[SampleRate], .. ltc][..SampleRate]], LtcChannelSelection.Auto);
+        var item = Clip([new float[SampleRate]], LtcChannelSelection.Auto);
         var withTail = Clip([[.. new float[SampleRate], .. ltc, .. new float[SampleRate]]], LtcChannelSelection.Auto);
 
         Assert.Null(await Resolver().FullFileStripedTimecodeAsync(item, 0));

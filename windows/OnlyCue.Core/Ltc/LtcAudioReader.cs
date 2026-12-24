@@ -26,6 +26,9 @@ public sealed class LtcAudioReader
         _reader = reader;
     }
 
+    /// <summary>The underlying sample reader.</summary>
+    public AudioSampleReader SampleReader => _reader;
+
     /// <summary>Scan windows, in seconds, tried in order: 10 s is cheap for a file
     /// that starts on timecode, 60 s covers a pre-roll or leading silence.</summary>
     public static IReadOnlyList<double> ScanWindows { get; } = [10, 60];
