@@ -95,6 +95,13 @@ public sealed class StringCatalog
             }
         }
 
+        if (!IsSourceLanguage(language)
+            && language.StartsWith("zh", StringComparison.OrdinalIgnoreCase)
+            && PlatformChromeStrings.TraditionalChinese.TryGetValue(key, out var chrome))
+        {
+            return chrome;
+        }
+
         if (count is { } c && _strings.TryGetValue(key, out var source)
             && source.TryGetValue("en", out var english) && english.Plural is { } englishPlural
             && englishPlural.TryGetValue(c == 1 ? "one" : "other", out var englishForm))
