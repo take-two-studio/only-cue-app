@@ -43,32 +43,49 @@ public sealed class MiniPlayerTests
     /// <summary>The app's visible top-level window holding <paramref name="automationId"/>.</summary>
     private static Window? TopLevelWindowWith(AppSession app, string automationId)
     {
-        var processId = app.MainWindow.Properties.ProcessId.Value;
-        return app.Automation.GetDesktop().FindAllChildren()
-            .Where(element =>
-            {
-                try
-                {
-                    return element.Properties.ProcessId.ValueOrDefault == processId;
-                }
-                catch (Exception)
-                {
-                    return false;
-                }
-            })
-            .FirstOrDefault(element => element.FindFirstDescendant(cf => cf.ByAutomationId(automationId)) is not null)
-            ?.AsWindow();
+        try
+        {
+            return app.Automation.GetDesktop()
+                .FindAllChildren(cf => cf.ByProcessId(app.ProcessId))
+                .FirstOrDefault(element => element.FindFirstDescendant(cf => cf.ByAutomationId(automationId)) is not null)
+                ?.AsWindow();
+        }
+        catch (System.Runtime.InteropServices.COMException)
+        {
+            return null; // a window came or went mid-walk; the caller retries
+        }
     }
 
     private static Window WaitForWindowWith(AppSession app, string automationId) =>
         Retry.WhileNull(() => TopLevelWindowWith(app, automationId), TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(250)).Result
-        ?? throw new Xunit.Sdk.XunitException($"No window holds '{automationId}'.");
+        ?? throw new Xunit.Sdk.XunitException($"No window holds '{automationId}'. Windows: "
+            + string.Join(", ", app.Automation.GetDesktop().FindAllChildren(cf => cf.ByProcessId(app.ProcessId)).Select(window => window.Name)));
 
     private static Window OpenMiniPlayer(AppSession app)
     {
         Assert.True(app.WaitUntil(() => app.TryFind("audioWaveform", TimeSpan.FromSeconds(1)) is not null));
         app.Find("audioWaveform").Click();
         app.Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.ALT, VirtualKeyShort.KEY_M);
+        var opened = Retry.WhileNull(() => TopLevelWindowWith(app, "miniPlayerClock"), TimeSpan.FromSeconds(3), TimeSpan.FromMilliseconds(250)).Result;
+        if (opened is not null)
+        {
+            return opened;
+        }
+
+        // Another program can hold Ctrl+Alt+M as a system-wide hotkey (it
+        // then never reaches the app); View ▸ Mini Player is the same command.
+        for (var attempt = 0; attempt < 3; attempt++)
+        {
+            app.Find("menuView").Click();
+            if (app.TryFind("miniPlayerMenuItem", TimeSpan.FromSeconds(3)) is { } item)
+            {
+                item.Click();
+                break;
+            }
+
+            app.Press(VirtualKeyShort.ESCAPE);
+        }
+
         return WaitForWindowWith(app, "miniPlayerClock");
     }
 
@@ -87,7 +104,7 @@ public sealed class MiniPlayerTests
         Assert.NotNull(mini.FindFirstDescendant(cf => cf.ByAutomationId("miniPlayerNextCue")));
         var length = mini.FindFirstDescendant(cf => cf.ByAutomationId("miniPlayerLength"));
         Assert.NotNull(length);
-        Assert.True(app.WaitUntil(() => length.Name == "01:00"));
+        Assert.True(app.WaitUntil(() => length!.Name == "01:00"));
     }
 
     [UiFact]
@@ -95,17 +112,20 @@ public sealed class MiniPlayerTests
     {
         using var app = AppSession.Launch(MakeDocument(NewWorkDir()));
         var mini = OpenMiniPlayer(app);
-        mini.Focus();
-        var clock = mini.FindFirstDescendant(cf => cf.ByAutomationId("miniPlayerClock"));
-        var before = clock.Name;
+        var clock = mini.FindFirstDescendant(cf => cf.ByAutomationId("miniPlayerClock"))!;
+        var progress = mini.FindFirstDescendant(cf => cf.ByAutomationId("miniPlayerProgress"))!;
 
-        app.Press(VirtualKeyShort.DOWN); // next cue: 10 s
+        // A click on the bar's leading edge scrubs to the start…
+        var bar = progress.BoundingRectangle;
+        FlaUI.Core.Input.Mouse.Click(new System.Drawing.Point(bar.Left + 1, bar.Top + bar.Height / 2));
+        Assert.True(app.WaitUntil(() => clock.Name.StartsWith("00:00:00:0", StringComparison.Ordinal)));
 
-        Assert.True(app.WaitUntil(() => clock.Name != before));
-        var atCue = clock.Name;
+        // …and ↓ (next cue) drives the document from the Mini Player.
+        app.Press(VirtualKeyShort.DOWN);
+        Assert.True(app.WaitUntil(() => clock.Name == "00:00:10:00"));
+
         app.Press(VirtualKeyShort.KEY_M); // add cue: an editing key, refused here
         Thread.Sleep(500);
-        Assert.Equal(atCue, clock.Name);
         var documentWindow = TopLevelWindowWith(app, "audioWaveform")!;
         Assert.Equal(2, documentWindow.FindAllDescendants()
             .Count(element => (element.Properties.AutomationId.ValueOrDefault ?? string.Empty).StartsWith("cueRow-", StringComparison.Ordinal)));

@@ -34,6 +34,9 @@ public sealed class AppSession : IDisposable
 
     public string WorkDir => _workDir;
 
+    /// <summary>For finding the app's other top-level windows (Mini Player).</summary>
+    public int ProcessId => _app.ProcessId;
+
     public static AppSession Launch(params string[] extraArgs)
     {
         var exe = LocateExe();
