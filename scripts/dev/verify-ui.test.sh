@@ -22,6 +22,7 @@ says() { case "$out" in *"$1"*) return 0 ;; esac; return 1; }
 lacks() { ! says "$1"; }
 called() { grep -q -- "$1" "$tmp/calls"; }
 not_called() { ! called "$1"; }
+cleaned_first() { [ "$(grep -E '^(clean|xcodebuild test)' "$tmp/calls" | head -1)" = "clean " ]; }
 recorded() { (cd "$repo" && scripts/dev/verify-record.sh has verify-ui HEAD); }
 not_recorded() { ! recorded; }
 
@@ -32,6 +33,9 @@ cp "$repo_root"/scripts/dev/verify-ui.sh "$repo_root"/scripts/dev/verify-record.
    "$repo_root"/scripts/dev/ui-baseline-suites.txt \
    "$repo_root"/scripts/dev/covering-windows.swift "$repo/scripts/dev/"
 cp "$repo_root/scripts/ci/run-with-watchdog.sh" "$repo/scripts/ci/"
+# The real one would clean this Mac. It has its own tests.
+printf '#!/bin/bash\necho "clean $*" >>"%s"\n' "$tmp/calls" >"$repo/scripts/dev/clean-test-artifacts.sh"
+chmod +x "$repo/scripts/dev/clean-test-artifacts.sh"
 echo app >"$repo/OnlyCue/App.swift"
 echo "logs/" >"$repo/.gitignore"
 git -C "$repo" init -q -b dev
@@ -102,11 +106,15 @@ check "exits non-zero" exits 65
 check "leaves no record" not_recorded
 check "restores preferences" prefs_are mine
 check "removes the backup" [ ! -e "$backup" ]
+check "cleans up before testing" cleaned_first
+check "keeps the build, which holds the failure" not_called "^clean --build"
+check "cleans up afterwards" [ "$(grep -c '^clean' "$tmp/calls")" -eq 2 ]
 
 echo "screenshot suites do not count as verification"
 run no no 0 --baseline
 check "exits 0" exits 0
 check "selects the suite" called "-only-testing:OnlyCueUITests/ShowModeUITests"
+check "keeps the build, which holds the screenshots" not_called "^clean --build"
 check "leaves no record" not_recorded
 
 echo "a passing suite"
@@ -114,6 +122,7 @@ run no no 0
 check "exits 0" exits 0
 check "skips screenshot suites" called "-skip-testing:OnlyCueUITests/ShowModeUITests"
 check "records the pass" recorded
+check "removes the build" called "^clean --build"
 check "restores preferences" prefs_are mine
 
 echo "preferences survive an earlier run that was killed"
