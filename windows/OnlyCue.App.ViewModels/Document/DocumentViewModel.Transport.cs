@@ -179,38 +179,33 @@ public sealed partial class DocumentViewModel
 
     // MARK: - Rate (rehearsal aid; never persisted)
 
-    public static readonly double[] RateSteps = [0.5, 0.75, 1.0, 1.25, 1.5, 2.0];
+    /// <summary>Swift <c>PlayerEngine.playbackRateRange</c>.</summary>
+    public const double MinimumRate = 0.1;
+
+    public const double MaximumRate = 3.0;
 
     [RelayCommand]
-    private void RateUp() => StepRate(+1);
+    private void RateUp() => ChangeRate(Core.Presentation.PlaybackRateChange.Up);
 
     [RelayCommand]
-    private void RateDown() => StepRate(-1);
+    private void RateDown() => ChangeRate(Core.Presentation.PlaybackRateChange.Down);
 
     [RelayCommand]
-    private void RateReset() => SetRate(1.0);
+    private void RateReset() => ChangeRate(Core.Presentation.PlaybackRateChange.Reset);
 
-    private void StepRate(int direction)
+    /// <summary>±0.1× steps, refused while timecode output runs (spec §3.5 —
+    /// <c>PlaybackRateController</c>).</summary>
+    private void ChangeRate(Core.Presentation.PlaybackRateChange change)
     {
-        var index = Array.FindIndex(RateSteps, step => Math.Abs(step - Engine.Rate) < 0.001);
-        if (index < 0)
-        {
-            index = Array.IndexOf(RateSteps, 1.0);
-        }
-
-        var next = Math.Clamp(index + direction, 0, RateSteps.Length - 1);
-        SetRate(RateSteps[next]);
-    }
-
-    private void SetRate(double rate)
-    {
-        if (TimecodeOutputEngaged)
+        var decision = Core.Presentation.PlaybackRateController.Decide(change, Engine.Rate, TimecodeOutputEngaged);
+        if (decision.IsBlocked)
         {
             InterlockEngaged?.Invoke(this, EventArgs.Empty);
             return;
         }
 
-        Engine.Rate = rate;
+        // Snap to tenths so repeated steps never accumulate float error.
+        Engine.Rate = Math.Round(Math.Clamp(decision.ProposedRate, MinimumRate, MaximumRate), 1, MidpointRounding.AwayFromZero);
         Transport.Refresh();
     }
 

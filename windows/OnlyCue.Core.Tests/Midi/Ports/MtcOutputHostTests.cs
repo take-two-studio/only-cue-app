@@ -1,3 +1,4 @@
+using OnlyCue.Core.Midi;
 using OnlyCue.Core.Document;
 using OnlyCue.Core.Media;
 using OnlyCue.Core.Midi.Ports;

@@ -117,11 +117,11 @@ public sealed class DocumentActionTests
         vm.InterlockEngaged += (_, _) => refused++;
 
         await vm.PerformAsync(KeymapAction.PlaybackRateUp);
-        Assert.Equal(1.25, _engine.Rate);
+        Assert.Equal(1.1, _engine.Rate);
 
         vm.TimecodeOutputEngaged = true;
         await vm.PerformAsync(KeymapAction.PlaybackRateUp);
-        Assert.Equal(1.25, _engine.Rate);
+        Assert.Equal(1.1, _engine.Rate);
         Assert.Equal(1, refused);
     }
 }

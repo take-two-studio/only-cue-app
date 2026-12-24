@@ -1,3 +1,4 @@
+using OnlyCue.Core.Presentation;
 using OnlyCue.Core.Document;
 using OnlyCue.Core.Media;
 
@@ -473,24 +474,24 @@ public sealed class PlayerEnginePlaybackRateTests
     {
         var engine = Engine();
         var blocked = 0;
-        PlaybackRateController.InterlockBlocked += OnBlocked;
+        EnginePlaybackRate.InterlockBlocked += OnBlocked;
         try
         {
-            PlaybackRateController.Apply(PlaybackRateChange.Reset, engine, timecodeOutputEnabled: true);
+            EnginePlaybackRate.Apply(PlaybackRateChange.Reset, engine, timecodeOutputEnabled: true);
             Assert.Equal(1.0f, engine.PlaybackRate, 0.0001f);
             Assert.Equal(0, blocked);
 
-            PlaybackRateController.Apply(PlaybackRateChange.Up, engine, timecodeOutputEnabled: true);
+            EnginePlaybackRate.Apply(PlaybackRateChange.Up, engine, timecodeOutputEnabled: true);
             Assert.Equal(1.0f, engine.PlaybackRate, 0.0001f);
             Assert.Equal(1, blocked);
 
-            PlaybackRateController.Apply(PlaybackRateChange.Down, engine, timecodeOutputEnabled: true);
+            EnginePlaybackRate.Apply(PlaybackRateChange.Down, engine, timecodeOutputEnabled: true);
             Assert.Equal(1.0f, engine.PlaybackRate, 0.0001f);
             Assert.Equal(2, blocked);
         }
         finally
         {
-            PlaybackRateController.InterlockBlocked -= OnBlocked;
+            EnginePlaybackRate.InterlockBlocked -= OnBlocked;
         }
 
         void OnBlocked(object? sender, EventArgs e)
@@ -507,14 +508,14 @@ public sealed class PlayerEnginePlaybackRateTests
     {
         var engine = Engine();
 
-        PlaybackRateController.Apply(PlaybackRateChange.Up, engine, timecodeOutputEnabled: false);
+        EnginePlaybackRate.Apply(PlaybackRateChange.Up, engine, timecodeOutputEnabled: false);
         Assert.Equal(1.1f, engine.PlaybackRate, 0.0001f);
 
-        PlaybackRateController.Apply(PlaybackRateChange.Down, engine, timecodeOutputEnabled: false);
-        PlaybackRateController.Apply(PlaybackRateChange.Down, engine, timecodeOutputEnabled: false);
+        EnginePlaybackRate.Apply(PlaybackRateChange.Down, engine, timecodeOutputEnabled: false);
+        EnginePlaybackRate.Apply(PlaybackRateChange.Down, engine, timecodeOutputEnabled: false);
         Assert.Equal(0.9f, engine.PlaybackRate, 0.0001f);
 
-        PlaybackRateController.Apply(PlaybackRateChange.Reset, engine, timecodeOutputEnabled: false);
+        EnginePlaybackRate.Apply(PlaybackRateChange.Reset, engine, timecodeOutputEnabled: false);
         Assert.Equal(1.0f, engine.PlaybackRate, 0.0001f);
     }
 

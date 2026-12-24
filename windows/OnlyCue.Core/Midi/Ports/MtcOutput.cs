@@ -610,7 +610,7 @@ public sealed class MtcOutputHost : IDisposable
         _clock = clock ?? TimeProvider.System;
         _engine.PlayingChanged += OnPlayingChanged;
         _engine.CurrentTimeChanged += OnCurrentTimeChanged;
-        _store.SettingsChanged += OnSettingsChanged;
+        _store.Changed += OnSettingsChanged;
     }
 
     public void OnTimecodeSettingsChanged() => Refresh(_engine.IsPlaying);
@@ -621,13 +621,13 @@ public sealed class MtcOutputHost : IDisposable
     {
         _engine.PlayingChanged -= OnPlayingChanged;
         _engine.CurrentTimeChanged -= OnCurrentTimeChanged;
-        _store.SettingsChanged -= OnSettingsChanged;
+        _store.Changed -= OnSettingsChanged;
         _output.Stop();
     }
 
     private void OnPlayingChanged(object? sender, EventArgs e) => Refresh(_engine.IsPlaying);
 
-    private void OnSettingsChanged(object? sender, MtcOutputSettings e) => Refresh(_engine.IsPlaying);
+    private void OnSettingsChanged(object? sender, EventArgs e) => Refresh(_engine.IsPlaying);
 
     /// <summary>The single decision point for whether the generator runs.</summary>
     private void Refresh(bool playing)

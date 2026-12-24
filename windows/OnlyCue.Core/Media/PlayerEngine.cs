@@ -1,3 +1,4 @@
+using OnlyCue.Core.Presentation;
 using OnlyCue.Core.Document;
 using OnlyCue.Core.Ltc;
 
@@ -447,21 +448,13 @@ public sealed class PlayerEngine : IPlayerEngine, IDisposable
     }
 }
 
-/// <summary>A playback-rate shortcut. Mirrors Swift <c>PlaybackRateShortcuts.Change</c>.</summary>
-public enum PlaybackRateChange
-{
-    Up,
-    Down,
-    Reset,
-}
-
 /// <summary>
 /// Applies a rate shortcut, refusing any non-1.0× target while timecode output is
 /// engaged (a varispeed show clock is never what the console expects). Mirrors
 /// Swift <c>PlaybackRateController</c> (<c>OnlyCue/UI/PlaybackRateShortcuts.swift</c>);
 /// the beep + notification become <see cref="InterlockBlocked"/>.
 /// </summary>
-public static class PlaybackRateController
+public static class EnginePlaybackRate
 {
     /// <summary>Raised (sender = the engine) when a change is refused.</summary>
     public static event EventHandler? InterlockBlocked;
