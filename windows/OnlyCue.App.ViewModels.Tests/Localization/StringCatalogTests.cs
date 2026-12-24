@@ -118,6 +118,9 @@ public sealed class PlatformChromeStringsTests
     [InlineData("View", "顯示方式")]
     [InlineData("Help", "說明")]
     [InlineData("Save As…", "另存新檔…")]
+    [InlineData("Show Main Window", "顯示主視窗")]
+    [InlineData("No active cue", "沒有作用中的 Cue")]
+    [InlineData("Playback progress", "播放進度")]
     public void ChromeWords_AreTranslated(string key, string expected) =>
         Assert.Equal(expected, StringCatalog.Embedded.Get(key, "zh-Hant"));
 
