@@ -256,6 +256,13 @@ public sealed partial class DocumentWindow : Window
         }
 
         args.Cancel = true;
+        // With the Mini Player up, closing collapses into it: hidden, still
+        // playing, restored from the Mini Player (#743).
+        if (_shell.TryCollapseToMini(this))
+        {
+            return;
+        }
+
         if (_closePromptOpen)
         {
             return; // a second Alt+F4 while the save prompt is up

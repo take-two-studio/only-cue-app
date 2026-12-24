@@ -22,6 +22,7 @@ using OnlyCue.Core.Media;
 using OnlyCue.Core.Midi;
 using OnlyCue.Core.Midi.Ports;
 using OnlyCue.Core.Osc;
+using OnlyCue.Core.Presentation;
 using OnlyCue.Core.Settings;
 using OnlyCue.Core.Tempo;
 using OnlyCue.Platform.Windows.Ltc;
@@ -54,6 +55,7 @@ public sealed class AppShell
     private StartWindow? _start;
     private SettingsWindow? _settingsWindow;
     private MiniPlayerWindow? _mini;
+    private readonly HashSet<DocumentWindow> _collapsed = [];
     private DocumentWindow? _active;
 
     public AppShell(bool isUiTest)
@@ -307,6 +309,7 @@ public sealed class AppShell
     public void NoteClosed(DocumentWindow window)
     {
         _documents.Remove(window);
+        _collapsed.Remove(window);
         if (ReferenceEquals(_active, window))
         {
             _active = _documents.LastOrDefault();
@@ -399,10 +402,65 @@ public sealed class AppShell
             return;
         }
 
-        _mini = new MiniPlayerWindow(this);
-        _mini.Closed += (_, _) => _mini = null;
-        _mini.Attach(window.ViewModel);
-        _mini.Activate();
+        var mini = _mini = new MiniPlayerWindow(this);
+        mini.Closed += (_, _) =>
+        {
+            if (ReferenceEquals(_mini, mini))
+            {
+                _mini = null;
+            }
+
+            // A document never ends up with no visible surface (#743).
+            if (MiniPlayerCollapse.OnMiniClose(_collapsed.Count > 0) == MiniPlayerMiniCloseOutcome.RestoreMainWindow)
+            {
+                ShowMainWindow();
+            }
+        };
+        mini.Attach(window.ViewModel);
+        mini.Activate();
+    }
+
+    /// <summary>Whether the Mini Player is on screen.</summary>
+    public bool IsMiniPlayerVisible => _mini is not null;
+
+    /// <summary>
+    /// Closing a main window while the Mini Player is visible hides it instead
+    /// (#743): playback keeps running and the Mini Player follows that document.
+    /// Returns whether the window collapsed (and so must not close). Mirrors
+    /// Swift <c>DocumentView.collapseMainWindow</c>.
+    /// </summary>
+    public bool TryCollapseToMini(DocumentWindow window)
+    {
+        if (_mini is not { } mini || MiniPlayerCollapse.OnMainWindowClose(miniVisible: true) != MiniPlayerCloseOutcome.CollapseToMini)
+        {
+            return false;
+        }
+
+        _collapsed.Add(window);
+        window.AppWindow.Hide();
+        _active = window;
+        mini.Attach(window.ViewModel);
+        mini.Activate();
+        return true;
+    }
+
+    /// <summary>View ▸ Show Main Window (and the Mini Player's close): brings
+    /// back every main window collapsed into the Mini Player, or raises the
+    /// active one. Mirrors Swift <c>DocumentView.restoreMainWindow</c>.</summary>
+    public void ShowMainWindow()
+    {
+        var collapsed = _collapsed.ToList();
+        _collapsed.Clear();
+        foreach (var window in collapsed)
+        {
+            window.AppWindow.Show();
+            window.Activate();
+        }
+
+        if (collapsed.Count == 0)
+        {
+            _active?.Activate();
+        }
     }
 
     private readonly WindowsVideoPosterGenerator _posters = new();

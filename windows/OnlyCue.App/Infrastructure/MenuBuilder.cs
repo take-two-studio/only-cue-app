@@ -160,6 +160,7 @@ public static class MenuBuilder
             Toggle("Show Media Sidebar", () => document.IsSidebarVisible, value => document.IsSidebarVisible = value),
             Toggle("Show Inspector", () => document.IsInspectorVisible, value => document.IsInspectorVisible = value, "Ctrl+Alt+I"),
             Item("Mini Player", () => shell.ToggleMiniPlayer(router.Window), "Ctrl+Alt+M", "miniPlayerMenuItem"),
+            Item("Show Main Window", shell.ShowMainWindow, null, "showMainWindowMenuItem"),
             Sep(),
             WorkspaceUi.BuildMenu(router.Window, refreshers),
             Sep(),
