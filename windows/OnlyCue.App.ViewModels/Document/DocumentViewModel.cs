@@ -248,6 +248,7 @@ public sealed partial class DocumentViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(CanCreateCue));
         OnPropertyChanged(nameof(ActiveItem));
         OnPropertyChanged(nameof(ShowGoTypeId));
+        RaiseBreakdownChanged();
     }
 
     // MARK: - Save / close
