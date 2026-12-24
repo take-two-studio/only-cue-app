@@ -39,6 +39,13 @@ public sealed partial class DocumentViewModel : ObservableObject, IDisposable
         Lyrics = new LyricsViewModel(this);
         Timecode = new TimecodeViewModel(this, services.StripedTimecode, services.StripedCache);
         Timecode.TrackChanged += (_, _) => OnTimecodeTrackChanged();
+        CueList.SelectionChanged += (_, _) =>
+        {
+            if (CueList.SoleSelectedId is { } id && ActiveItem?.Cues.FirstOrDefault(cue => cue.Id == id) is { } cue)
+            {
+                Waveform.Reveal(cue.Time);
+            }
+        };
 
         Document.Changed += OnDocumentChanged;
         Undo.Changed += OnUndoChanged;
@@ -48,6 +55,7 @@ public sealed partial class DocumentViewModel : ObservableObject, IDisposable
         _ticker = Services.Timers.Create(TimeSpan.FromMilliseconds(33));
         _ticker.Tick += (_, _) => OnTick();
         _ticker.Start();
+        ReloadOverlayPreferences();
 
         RefreshAll();
     }

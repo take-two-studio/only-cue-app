@@ -5,7 +5,9 @@ using OnlyCue.Core.Tempo;
 namespace OnlyCue.App.ViewModels.Document;
 
 /// <summary>A cue marker on the waveform (<c>CueMarkersOverlay</c>).</summary>
-public sealed record CueMarker(Guid Id, double Time, string ColorHex, string Label, bool IsSelected, bool IsDimmed);
+/// <param name="FadeSeconds">Fade-in length, drawn as a translucent band forward
+/// from the cue in its type colour (v0.32, #804).</param>
+public sealed record CueMarker(Guid Id, double Time, string ColorHex, string Label, bool IsSelected, bool IsDimmed, double FadeSeconds = 0);
 
 /// <summary>A lyric line placed on the timeline (Lyric mode lane).</summary>
 public sealed record LyricMarker(Guid Id, double Time, string Text);
@@ -110,7 +112,8 @@ public sealed partial class WaveformViewModel : ObservableObject
                 model.ColorHexFor(cue) ?? "#5B5BD6",
                 cue.CueNumber is { } n ? Core.Document.FadeTimeFormatting.FormatNumber(n) : string.Empty,
                 selected.Contains(cue.Id),
-                filter is { } id && cue.TypeId != id))
+                filter is { } id && cue.TypeId != id,
+                cue.FadeTime.FadeIn))
             .ToList();
         LyricMarkers = item.Lyrics.Lines
             .Where(line => line.Time is not null)
@@ -131,6 +134,12 @@ public sealed partial class WaveformViewModel : ObservableObject
         OnPropertyChanged(nameof(Duration));
         OnPropertyChanged(nameof(MarkersEditable));
     }
+
+    /// <summary>Asks the view to scroll <paramref name="time"/> into sight (a zoomed
+    /// waveform follows the cue you select, v0.6).</summary>
+    public event EventHandler<double>? RevealRequested;
+
+    public void Reveal(double time) => RevealRequested?.Invoke(this, time);
 
     /// <summary>Click-to-seek from the waveform surface.</summary>
     public Task SeekAsync(double time) => _owner.SeekAsync(Math.Clamp(time, 0, Duration));

@@ -15,6 +15,23 @@ public sealed partial class TransportViewModel : ObservableObject
     public TransportViewModel(DocumentViewModel owner)
     {
         _owner = owner;
+        _countdownMode = Core.Presentation.TransportBar.ParseCountdownMode(
+            owner.Services.Settings.GetString(Core.Presentation.TransportBar.CountdownModeStorageKey)) ?? Core.Presentation.CountdownMode.Time;
+    }
+
+    /// <summary>Time (SMPTE) or beats (bars / pulse when the active cue has a
+    /// tempo). Clicking the Next-cue readout flips it; remembered app-wide.</summary>
+    [ObservableProperty]
+    private Core.Presentation.CountdownMode _countdownMode;
+
+    public void ToggleCountdownMode()
+    {
+        CountdownMode = CountdownMode == Core.Presentation.CountdownMode.Time
+            ? Core.Presentation.CountdownMode.Beats
+            : Core.Presentation.CountdownMode.Time;
+        _owner.Services.Settings.SetString(Core.Presentation.TransportBar.CountdownModeStorageKey,
+            Core.Presentation.TransportBar.RawValue(CountdownMode));
+        Tick(_owner.Engine.CurrentTime);
     }
 
     [ObservableProperty]
@@ -97,8 +114,10 @@ public sealed partial class TransportViewModel : ObservableObject
         TotalTimecode = settings.TimecodeAt(duration, item).DisplayString;
         Progress = duration > 0 ? Math.Clamp(time / duration, 0, 1) : 0;
 
-        var next = item.Cues.Where(cue => cue.Time > time).Select(cue => cue.Time).DefaultIfEmpty(double.NaN).Min();
-        NextCueText = double.IsNaN(next) ? "—" : Countdown(next - time, settings.Framerate);
+        var interval = Core.Presentation.TransportBar.NextCueInterval(time, item.Cues);
+        NextCueText = interval is { } seconds
+            ? Core.Presentation.TransportBar.CountdownLabel(CountdownMode, seconds, Core.Presentation.TransportBar.ActiveBpm(time, item.Cues), settings.Framerate)
+            : "—";
     }
 
     /// <summary>The countdown spelling the macOS transport uses: <c>SS:FF</c>

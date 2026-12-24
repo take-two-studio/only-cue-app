@@ -228,6 +228,7 @@ public sealed partial class DocumentViewModel
 
         Transport.Tick(now);
         Timecode.Tick(now);
+        UpdateOverlay(now);
         Waveform.PlayheadTime = now;
         CueList.UpdateCurrent(now);
         TimeTick?.Invoke(this, now);
