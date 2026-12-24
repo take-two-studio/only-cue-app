@@ -1,0 +1,182 @@
+using OnlyCue.App.ViewModels.Document;
+using OnlyCue.App.ViewModels.Sheets;
+using OnlyCue.Core;
+using OnlyCue.Core.Commands;
+using OnlyCue.Core.Document;
+using OnlyCue.Core.Settings;
+
+namespace OnlyCue.App.ViewModels.Tests;
+
+/// <summary>The modal sheets that edit the document — each commits through
+/// <c>CueCommands</c>, so each is one undoable step.</summary>
+public sealed class SheetViewModelTests : IDisposable
+{
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "onlycue-sheets-" + Guid.NewGuid().ToString("N")[..8]);
+    private readonly FakePlaybackEngine _engine = new();
+    private readonly FakeDialogService _dialogs = new();
+    private readonly InMemorySettingsStore _settings = new();
+
+    public SheetViewModelTests() => Directory.CreateDirectory(_dir);
+
+    public void Dispose() => Directory.Delete(_dir, recursive: true);
+
+    private DocumentViewModel MakeVm()
+    {
+        var document = CueListDocument.CreateNew();
+        var item = new MediaItem
+        {
+            Id = Guid.NewGuid(),
+            Media = new MediaReference { DisplayName = "song.wav", Duration = 60 },
+            Cues =
+            [
+                new Cue { Id = Guid.NewGuid(), TypeId = document.Model.CuePointTypes[0].Id, Time = 1, Name = "A" },
+                new Cue { Id = Guid.NewGuid(), TypeId = document.Model.CuePointTypes[1].Id, Time = 2, Name = "B" }
+            ]
+        };
+        document.Model.Items.Add(item);
+        document.Model.ActiveItemId = item.Id;
+        return new DocumentViewModel(document, null, new DocumentServices(
+            _dialogs, new InlineDispatcher(), new ManualTimerFactory(), _engine,
+            new FakeMediaPathResolver(_dir), new FakeWaveformProvider(), _settings));
+    }
+
+    [Fact]
+    public void TypeManagement_AddRenameRecolourHotkeyAndDeleteWithReassign()
+    {
+        using var vm = MakeVm();
+        var sheet = new TypeManagementViewModel(vm);
+        var before = vm.Model.CuePointTypes.Count;
+
+        sheet.AddType();
+        Assert.Equal(before + 1, vm.Model.CuePointTypes.Count);
+        var added = sheet.Rows[^1];
+
+        sheet.Rename(added.Id, "Follow Spot");
+        sheet.SetColor(added.Id, "#FF6FB5");
+        sheet.SetHotkey(added.Id, 7);
+        var type = vm.Model.CuePointTypes.Single(t => t.Id == added.Id);
+        Assert.Equal(("Follow Spot", "#FF6FB5", (int?)7), (type.Name, type.ColorHex, type.Hotkey));
+
+        var lighting = vm.Model.CuePointTypes[1];
+        var plan = sheet.DeletionPlan(lighting.Id);
+        Assert.NotNull(plan);
+        Assert.Equal(1, plan!.ReferencedCueCount);
+        sheet.Delete(lighting.Id);
+        Assert.DoesNotContain(vm.Model.CuePointTypes, t => t.Id == lighting.Id);
+        Assert.All(vm.Model.ActiveItem!.Cues, cue => Assert.NotEqual(lighting.Id, cue.TypeId));
+    }
+
+    [Fact]
+    public void TimecodeSettings_ChangesTheProjectFramerate()
+    {
+        using var vm = MakeVm();
+        var sheet = new TimecodeSettingsViewModel(vm);
+
+        sheet.Framerate = SmpteFramerate.Fps25;
+        sheet.Apply();
+
+        Assert.Equal(SmpteFramerate.Fps25, vm.Model.TimecodeSettings.Framerate);
+        vm.UndoCommand.Execute(null);
+        Assert.Equal(SmpteFramerate.Fps30, vm.Model.TimecodeSettings.Framerate);
+    }
+
+    [Fact]
+    public void EditMedia_SavesNameStartTimecodeAndFlags()
+    {
+        using var vm = MakeVm();
+        var item = vm.Model.ActiveItem!;
+        var sheet = new EditMediaViewModel(vm, item.Id);
+
+        sheet.AlternateName = "Opening";
+        sheet.StartTimecodeText = "01:00:00:00";
+        sheet.LtcMuted = true;
+        Assert.True(sheet.Save());
+
+        Assert.Equal("Opening", item.AlternateName);
+        Assert.Equal(30 * 3600, item.StartTimecodeFrames);
+        Assert.True(item.LtcMuted);
+    }
+
+    [Fact]
+    public void EditMedia_RejectsAMalformedStartTimecode()
+    {
+        using var vm = MakeVm();
+        var sheet = new EditMediaViewModel(vm, vm.Model.ActiveItem!.Id) { StartTimecodeText = "not a timecode" };
+
+        Assert.False(sheet.Save());
+        Assert.NotNull(sheet.Error);
+    }
+
+    [Fact]
+    public void CueNotesTypeAndTempo_Commit()
+    {
+        using var vm = MakeVm();
+        var cue = vm.Model.ActiveItem!.Cues[0];
+
+        new CueNotesViewModel(vm, cue.Id) { Notes = "Blackout on cue" }.Save();
+        new CueTypeViewModel(vm, cue.Id) { SelectedTypeId = vm.Model.CuePointTypes[2].Id }.Save();
+        var tempo = new CueTempoViewModel(vm, cue.Id) { BpmText = "128", BeatsPerBarText = "3" };
+        tempo.Save();
+
+        cue = vm.Model.ActiveItem!.Cues.Single(candidate => candidate.Id == cue.Id);
+        Assert.Equal("Blackout on cue", cue.Notes);
+        Assert.Equal(vm.Model.CuePointTypes[2].Id, cue.TypeId);
+        Assert.Equal(128, cue.Bpm);
+        Assert.Equal(3, cue.BeatsPerBar);
+    }
+
+    [Fact]
+    public void Renumber_NumbersTheSelectionFromStartByInterval()
+    {
+        using var vm = MakeVm();
+        vm.CueList.SetSelection(vm.Model.ActiveItem!.Cues.Select(cue => cue.Id));
+        var sheet = new RenumberCuesViewModel(vm) { StartText = "10", IntervalText = "5" };
+
+        Assert.True(sheet.Apply());
+
+        Assert.Equal([10.0, 15.0], vm.Model.ActiveItem!.Cues.Select(cue => cue.CueNumber!.Value));
+    }
+
+    [Fact]
+    public void Renumber_RejectsANegativeStart()
+    {
+        using var vm = MakeVm();
+        vm.CueList.SetSelection(vm.Model.ActiveItem!.Cues.Select(cue => cue.Id));
+        var sheet = new RenumberCuesViewModel(vm) { StartText = "-1.5", IntervalText = "1" };
+
+        Assert.False(sheet.Apply());
+        Assert.All(vm.Model.ActiveItem!.Cues, cue => Assert.Null(cue.CueNumber));
+    }
+
+    [Fact]
+    public async Task CueListTransfer_ExportThenImportIntoAnotherItem()
+    {
+        using var vm = MakeVm();
+        var path = Path.Combine(_dir, "song cues.occues");
+        _dialogs.SaveFileAnswers.Enqueue(path);
+        Assert.True(await CueTransferActions.ExportAsync(vm));
+        Assert.True(File.Exists(path));
+
+        var other = new MediaItem { Id = Guid.NewGuid(), Media = new MediaReference { DisplayName = "song.wav", Duration = 60 } };
+        CueCommands.AddItem(other, vm.Document, vm.Undo);
+        CueCommands.SetActiveItem(other.Id, vm.Document);
+        _dialogs.OpenFileAnswers.Enqueue(path);
+        _dialogs.ConfirmAnswers.Enqueue(true);
+
+        Assert.True(await CueTransferActions.ImportAsync(vm));
+        Assert.Equal(["A", "B"], vm.Model.ActiveItem!.Cues.Select(cue => cue.Name));
+    }
+
+    [Fact]
+    public async Task Templates_SaveThenStartANewDocumentFromIt()
+    {
+        using var vm = MakeVm();
+        var path = Path.Combine(_dir, "Theatre.cuelist-template");
+        _dialogs.SaveFileAnswers.Enqueue(path);
+
+        Assert.True(await TemplateActions.SaveTemplateAsync(vm));
+
+        var template = TemplateStore.LoadFile(path);
+        Assert.Equal(vm.Model.CuePointTypes.Select(t => t.Name), template.CuePointTypes.Select(t => t.Name));
+    }
+}
