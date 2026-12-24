@@ -66,7 +66,7 @@ public sealed class AppShell
         Settings = isUiTest ? new InMemorySettingsStore() : new JsonFileSettingsStore();
         if (isUiTest)
         {
-            Settings.SetBool("firstLaunchShown", true);
+            Settings.SetBool("didShowFirstLaunchNudge", true);
         }
 
         L.Language = LanguagePreference.Current(Settings) switch
@@ -288,6 +288,7 @@ public sealed class AppShell
         window.Activate();
         HideStart();
         _ = viewModel.ReloadActiveAsync();
+        window.DispatcherQueue.TryEnqueue(() => _ = window.Sheets.ShowFirstLaunchAsync());
         return window;
     }
 

@@ -20,7 +20,10 @@
     <Nullable>enable</Nullable>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\OnlyCue.ico</ApplicationIcon>
-    <Version>0.1.0</Version>
+    <!-- Matches the macOS release it is at parity with (OnlyCue/Resources/Info.plist);
+         VersionParityTests keeps the two in step. -->
+    <Version>0.32.0</Version>
+    <FileVersion>0.32.0.50</FileVersion>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
   </PropertyGroup>

@@ -666,6 +666,57 @@ public sealed partial class SheetPresenter(Window window, DocumentViewModel docu
         shell.NotesOverlayChanged();
     }
 
+    /// <summary>The one-time welcome (macOS <c>FirstLaunchSheet</c>), gated by
+    /// <c>didShowFirstLaunchNudge</c>.</summary>
+    public async Task ShowFirstLaunchAsync()
+    {
+        const string Key = "didShowFirstLaunchNudge";
+        if (shell.Settings.GetBool(Key) == true)
+        {
+            return;
+        }
+
+        shell.Settings.SetBool(Key, true);
+        UIElement Row(string glyph, string title, string subtitle, string? keycap)
+        {
+            var grid = new Grid { ColumnSpacing = 12 };
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(28) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            grid.Children.Add(new FontIcon { Glyph = glyph, FontSize = 18, Foreground = (Brush)Application.Current.Resources["DSCueIndigo"] });
+            var text = new StackPanel { Children = { new TextBlock { Text = L.T(title), Style = (Style)Application.Current.Resources["DSHeading"] }, Note(L.T(subtitle)) } };
+            Grid.SetColumn(text, 1);
+            grid.Children.Add(text);
+            if (keycap is not null)
+            {
+                var cap = new Border
+                {
+                    Padding = new Thickness(8, 2, 8, 2),
+                    CornerRadius = (CornerRadius)Application.Current.Resources["DSRadiusSm"],
+                    BorderBrush = (Brush)Application.Current.Resources["DSBorderStrong"],
+                    BorderThickness = new Thickness(1),
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Child = new TextBlock { Text = keycap, Style = (Style)Application.Current.Resources["DSMonoSmall"] }
+                };
+                Grid.SetColumn(cap, 2);
+                grid.Children.Add(cap);
+            }
+
+            return grid;
+        }
+
+        var docs = new HyperlinkButton { Content = L.T("Read the docs on GitHub ↗"), NavigateUri = new Uri("https://github.com/chienchuanw/only-cue#documents"), Style = (Style)Application.Current.Resources["DSLinkButton"] };
+        var content = Stack(
+            new Microsoft.UI.Xaml.Controls.Image { Source = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage(new Uri("ms-appx:///Assets/BrandHero.png")), Height = 72, HorizontalAlignment = HorizontalAlignment.Center },
+            Note(L.T("Plan and run lighting cues against your media.")),
+            Row("\uE896", "Import your media", "Drop an audio or video file to begin.", shell.Keymap.ChordFor(OnlyCue.Core.AppModel.Keyboard.KeymapAction.ImportMedia).WindowsDisplayString),
+            Row("\uE707", "Mark your cues", "Press at the playhead to drop a cue.", shell.Keymap.ChordFor(OnlyCue.Core.AppModel.Keyboard.KeymapAction.AddCue).WindowsDisplayString),
+            Row("\uE95A", "Run the show", "Stream SMPTE LTC and fire OSC in sync.", null),
+            docs);
+        var dialog = Dialog("Welcome to OnlyCue", content, "Get Started", close: "Close", id: "firstLaunchSheet");
+        await dialogs.ShowAsync(dialog);
+    }
+
     // MARK: - Monitors and help
 
     private async Task OscMonitorAsync()
