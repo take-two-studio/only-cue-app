@@ -74,6 +74,12 @@
             <Grid>
               <controls:WaveformCanvas x:Name="Waveform" ViewModel="{x:Bind ViewModel.Waveform, Mode=OneWay}" />
               <controls:TimelineBreakdown x:Name="Breakdown" Visibility="Collapsed" />
+              <!-- LTC detected badge (v0.20, #864) -->
+              <Border VerticalAlignment="Top" HorizontalAlignment="Left" Margin="8,40,0,0" Padding="8,3,8,3" CornerRadius="{StaticResource DSRadiusSm}"
+                      Background="{StaticResource DSPanel}" BorderBrush="{StaticResource DSBorder}" BorderThickness="{StaticResource DSHairline}"
+                      Visibility="{x:Bind views:Bind.VisibleIfText(ViewModel.Timecode.BadgeText), Mode=OneWay}" AutomationProperties.AutomationId="ltcDetectedBadge">
+                <TextBlock Style="{StaticResource DSMonoSmall}" Text="{x:Bind ViewModel.Timecode.BadgeText, Mode=OneWay}" />
+              </Border>
               <!-- Notes Overlay (NotesOverlayView) -->
               <Border x:Name="NotesOverlay" Visibility="Collapsed" VerticalAlignment="Bottom" HorizontalAlignment="Center" MaxWidth="600"
                       Margin="0,0,0,24" Padding="16,10,16,10" CornerRadius="{StaticResource DSRadiusLg}" Background="{StaticResource DSScrim}"
@@ -94,28 +100,26 @@
           </Border>
         </Grid>
 
-        <!-- LTC Strip -->
-        <Grid x:Name="LtcStrip" Grid.Row="2" Height="28" Visibility="Collapsed" Background="{StaticResource DSPanel}"
-              BorderBrush="{StaticResource DSBorder}" BorderThickness="{StaticResource DSHairlineTop}" AutomationProperties.AutomationId="ltcStrip">
-          <StackPanel Orientation="Horizontal" Spacing="12" Margin="16,0,16,0" VerticalAlignment="Center">
-            <TextBlock Style="{StaticResource DSMonoLabel}" Text="LTC" />
-            <TextBlock x:Name="LtcReadout" Style="{StaticResource DSMonoSmall}" AutomationProperties.AutomationId="smpteTimecode" />
-            <TextBlock x:Name="LtcStatus" Style="{StaticResource DSSmall}" />
-          </StackPanel>
-        </Grid>
-
         <!-- Transport Bar -->
         <Grid Grid.Row="3" Height="56" Background="{StaticResource DSPanel}" BorderBrush="{StaticResource DSBorder}" BorderThickness="{StaticResource DSHairlineTop}"
               AutomationProperties.AutomationId="transportBar">
           <StackPanel Orientation="Horizontal" Spacing="12" Margin="16,0,16,0" VerticalAlignment="Center">
-            <Button Style="{StaticResource DSQuietButton}" Command="{x:Bind ViewModel.StepPreviousCueCommand}" ToolTipService.ToolTip="{views:Loc Key='Go to Previous Cue'}" AutomationProperties.AutomationId="stepPrevCueButton">
+            <Button Style="{StaticResource DSQuietButton}" Command="{x:Bind ViewModel.StepPreviousSongCommand}" IsEnabled="{x:Bind ViewModel.Transport.CanStepPreviousSong, Mode=OneWay}"
+                    ToolTipService.ToolTip="{views:Loc Key='Previous Song'}" AutomationProperties.AutomationId="stepPrevSongButton">
               <FontIcon Glyph="&#xE892;" FontSize="14" />
+            </Button>
+            <Button Style="{StaticResource DSQuietButton}" Command="{x:Bind ViewModel.StepPreviousCueCommand}" ToolTipService.ToolTip="{views:Loc Key='Go to Previous Cue'}" AutomationProperties.AutomationId="stepPrevCueButton">
+              <FontIcon Glyph="&#xEB9E;" FontSize="14" />
             </Button>
             <Button Command="{x:Bind ViewModel.PlayPauseCommand}" Width="40" Height="32" CornerRadius="{StaticResource DSRadiusSm}" AutomationProperties.AutomationId="playPauseButton"
                     Background="{StaticResource DSInk}" Foreground="{StaticResource DSInkOn}">
               <FontIcon x:Name="PlayGlyph" Glyph="&#xE768;" FontSize="14" />
             </Button>
             <Button Style="{StaticResource DSQuietButton}" Command="{x:Bind ViewModel.StepNextCueCommand}" ToolTipService.ToolTip="{views:Loc Key='Go to Next Cue'}" AutomationProperties.AutomationId="stepNextCueButton">
+              <FontIcon Glyph="&#xEB9D;" FontSize="14" />
+            </Button>
+            <Button Style="{StaticResource DSQuietButton}" Command="{x:Bind ViewModel.StepNextSongCommand}" IsEnabled="{x:Bind ViewModel.Transport.CanStepNextSong, Mode=OneWay}"
+                    ToolTipService.ToolTip="{views:Loc Key='Next Song'}" AutomationProperties.AutomationId="stepNextSongButton">
               <FontIcon Glyph="&#xE893;" FontSize="14" />
             </Button>
             <Border Width="1" Height="28" Background="{StaticResource DSBorder}" />
@@ -124,8 +128,14 @@
               <TextBlock Style="{StaticResource DSMonoSmall}" VerticalAlignment="Bottom" Margin="0,0,0,3" Text="/" />
               <TextBlock Style="{StaticResource DSMonoSmall}" VerticalAlignment="Bottom" Margin="0,0,0,3" Text="{x:Bind ViewModel.Transport.TotalTimecode, Mode=OneWay}" AutomationProperties.AutomationId="totalTimeReadout" />
             </StackPanel>
+            <!-- FILE (striped LTC) or SMPTE (LTC output) readout -->
+            <StackPanel VerticalAlignment="Center" Visibility="{x:Bind views:Bind.Visible(ViewModel.Timecode.IsReadoutVisible), Mode=OneWay}">
+              <TextBlock Style="{StaticResource DSSectionHeader}" Text="{x:Bind ViewModel.Timecode.ReadoutPrefix, Mode=OneWay}" />
+              <TextBlock Style="{StaticResource DSMono}" Text="{x:Bind ViewModel.Timecode.ReadoutText, Mode=OneWay}" AutomationProperties.AutomationId="smpteTimecode" />
+            </StackPanel>
             <Border Width="1" Height="28" Background="{StaticResource DSBorder}" />
-            <StackPanel VerticalAlignment="Center">
+            <StackPanel VerticalAlignment="Center" Tapped="OnCountdownTapped" Background="{StaticResource DSTransparent}"
+                        ToolTipService.ToolTip="{views:Loc Key='Click to switch between time and beats'}" AutomationProperties.AutomationId="nextCueCountdownToggle">
               <TextBlock Style="{StaticResource DSSectionHeader}" Text="{x:Bind ViewModel.Transport.NextCueLabel}" />
               <TextBlock Style="{StaticResource DSMono}" Text="{x:Bind ViewModel.Transport.NextCueText, Mode=OneWay}" AutomationProperties.AutomationId="nextCueCountdown" />
             </StackPanel>

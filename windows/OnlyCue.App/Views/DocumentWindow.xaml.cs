@@ -49,7 +49,9 @@ public sealed partial class DocumentWindow : Window
         ViewModel.SheetRequested += (_, request) => _ = Sheets.ShowAsync(request);
         ViewModel.TimeTick += OnTimeTick;
         ViewModel.Engine.StateChanged += (_, _) => DispatcherQueue.TryEnqueue(UpdateVideoSurface);
-        ViewModel.InterlockEngaged += (_, _) => DispatcherQueue.TryEnqueue(() => LtcStatus.Text = L.T("Timecode output is running"));
+        ViewModel.InterlockEngaged += (_, _) => DispatcherQueue.TryEnqueue(() => _ = Dialogs.AlertAsync(
+            L.T("Playback rate"), L.T("Disable timecode output to change playback rate.")));
+        ViewModel.Overlay.PropertyChanged += (_, _) => ApplyOverlay();
         Root.PreviewKeyDown += OnPreviewKeyDown;
         AppWindow.Closing += OnClosing;
         Activated += (_, args) =>
@@ -151,23 +153,31 @@ public sealed partial class DocumentWindow : Window
     private void OnTimeTick(object? sender, double time)
     {
         PlayGlyph.Glyph = ViewModel.Engine.IsPlaying ? "" : "";
-        var item = ViewModel.ActiveItem;
-        string? text = null;
-        if (ViewModel.ShowNotesOverlay && item?.ActiveCue(time, ViewModel.ShowGoTypeId) is { } cue && cue.Notes.Length > 0)
-        {
-            text = cue.Notes;
-        }
-        else if (ViewModel.ShowLyricsOverlay && item is not null)
-        {
-            text = item.Lyrics.Lines
-                .Where(line => line.Time is { } t && t + item.Lyrics.OffsetSeconds <= time)
-                .MaxBy(line => line.Time)?.Text;
-        }
-
-        NotesOverlay.Visibility = string.IsNullOrEmpty(text) ? Visibility.Collapsed : Visibility.Visible;
-        NotesOverlayText.Text = text ?? string.Empty;
         Router.OnTick(time);
     }
+
+    /// <summary>The HUD: the active cue's notes or the lyric line, placed and styled
+    /// by Notes Overlay Appearance (macOS <c>NotesOverlayView</c>).</summary>
+    private void ApplyOverlay()
+    {
+        var overlay = ViewModel.Overlay;
+        NotesOverlay.Visibility = string.IsNullOrEmpty(overlay.Text) ? Visibility.Collapsed : Visibility.Visible;
+        NotesOverlayText.Text = overlay.Text ?? string.Empty;
+        NotesOverlayText.FontSize = overlay.FontSize;
+        NotesOverlayText.Foreground = Bind.Brush(overlay.TextColorHex);
+        NotesOverlay.Background = overlay.BackgroundColorHex is { } background
+            ? Bind.Brush(background)
+            : (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["DSScrim"];
+        (NotesOverlay.VerticalAlignment, NotesOverlay.Margin) = overlay.Position switch
+        {
+            Core.Document.NotesOverlayPosition.Top => (VerticalAlignment.Top, new Thickness(0, 48, 0, 0)),
+            Core.Document.NotesOverlayPosition.Center => (VerticalAlignment.Center, new Thickness(0)),
+            _ => (VerticalAlignment.Bottom, new Thickness(0, 0, 0, 40))
+        };
+    }
+
+    private void OnCountdownTapped(object sender, Microsoft.UI.Xaml.Input.TappedRoutedEventArgs e) =>
+        ViewModel.Transport.ToggleCountdownMode();
 
     private void OnPreviewKeyDown(object sender, KeyRoutedEventArgs e)
     {

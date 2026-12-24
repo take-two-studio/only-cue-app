@@ -19,6 +19,16 @@ public static class Bind
 
     public static double Opacity(bool dimmed) => dimmed ? 0.35 : 1;
 
+    /// <summary>Timecode output pill fill: off = hairline grey, ready = selection,
+    /// sending = cue indigo, failed = danger.</summary>
+    public static Brush PillBrush(OnlyCue.Core.Midi.TimecodeOutputState state) => (Brush)Application.Current.Resources[state switch
+    {
+        OnlyCue.Core.Midi.TimecodeOutputState.Sending => "DSCueIndigo",
+        OnlyCue.Core.Midi.TimecodeOutputState.Failed => "DSDanger",
+        OnlyCue.Core.Midi.TimecodeOutputState.Ready => "DSSelection",
+        _ => "DSBorder"
+    }];
+
     public static SolidColorBrush Brush(string? hex) => new(ParseColor(hex));
 
     public static Color ParseColor(string? hex, byte alpha = 255)

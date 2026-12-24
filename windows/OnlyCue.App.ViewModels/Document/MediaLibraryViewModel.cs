@@ -138,6 +138,16 @@ public sealed partial class MediaLibraryViewModel : ObservableObject
         CueCommands.ReorderItems([fromIndex], toIndex > fromIndex ? toIndex + 1 : toIndex, _owner.Document, _owner.Undo);
     }
 
+    /// <summary>Music only / Original (with timecode), from the clip menu (v0.20).</summary>
+    public void SetPlaysOriginalSourceAudio(Guid itemId, bool playsOriginal) =>
+        CueCommands.SetPlaysOriginalSourceAudio(itemId, playsOriginal, _owner.Document, _owner.Undo);
+
+    /// <summary>Where the clip's media is on this PC, for Show in Explorer.</summary>
+    public string? ResolvePath(Guid itemId) =>
+        _owner.Model.Items.FirstOrDefault(item => item.Id == itemId) is { } item
+            ? _owner.Services.PathResolver.Resolve(item, _owner.DocumentDirectory)
+            : null;
+
     public void SetColor(Guid itemId, string? colorHex) =>
         CueCommands.SetMediaColor(itemId, colorHex, _owner.Document, _owner.Undo);
 }
@@ -180,6 +190,9 @@ public sealed partial class MediaItemRowViewModel : ObservableObject
     [ObservableProperty]
     private bool _hasLtc;
 
+    [ObservableProperty]
+    private bool _playsOriginalSourceAudio;
+
     public bool HasColor => ColorHex is not null;
 
     internal void Update(MediaItem item, bool isActive)
@@ -190,6 +203,7 @@ public sealed partial class MediaItemRowViewModel : ObservableObject
         IsActive = isActive;
         ColorHex = item.ColorHex;
         CueCount = item.Cues.Count;
+        PlaysOriginalSourceAudio = item.PlaysOriginalSourceAudio;
         HasLtc = item.RememberedLtc is not null && !item.LtcChannelSelection.DeniesLtc;
         StartTimecodeText = Core.Timecode.FromFrameCount(item.StartTimecodeFrames, _owner.Model.TimecodeSettings.Framerate).DisplayString;
         OnPropertyChanged(nameof(HasColor));

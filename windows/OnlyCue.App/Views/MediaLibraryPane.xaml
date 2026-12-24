@@ -42,12 +42,19 @@
               <ColumnDefinition Width="Auto" />
               <ColumnDefinition Width="*" />
               <ColumnDefinition Width="Auto" />
+              <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <!-- Colour tag stripe (#782) -->
             <Border Grid.Column="0" Width="3" Height="20" CornerRadius="{StaticResource DSRadiusStripe}" Background="{x:Bind views:Bind.Brush(ColorHex), Mode=OneWay}" />
             <FontIcon Grid.Column="1" FontSize="13" Foreground="{StaticResource DSTextSecondary}" Glyph="{x:Bind views:MediaLibraryPane.KindGlyph(IsVideo), Mode=OneWay}" />
             <TextBlock Grid.Column="2" Style="{StaticResource DSBody}" VerticalAlignment="Center" Text="{x:Bind Name, Mode=OneWay}" />
-            <TextBlock Grid.Column="3" Style="{StaticResource DSMonoSmall}" VerticalAlignment="Center" Text="{x:Bind DurationText, Mode=OneWay}" />
+            <!-- Remembered LTC (#754) -->
+            <Border Grid.Column="3" Padding="4,0,4,0" CornerRadius="{StaticResource DSRadiusStripe}" VerticalAlignment="Center"
+                    BorderBrush="{StaticResource DSBorderStrong}" BorderThickness="{StaticResource DSHairline}"
+                    Visibility="{x:Bind views:Bind.Visible(HasLtc), Mode=OneWay}" AutomationProperties.AutomationId="itemRowLTC">
+              <TextBlock Style="{StaticResource DSMonoLabel}" Text="LTC" />
+            </Border>
+            <TextBlock Grid.Column="4" Style="{StaticResource DSMonoSmall}" VerticalAlignment="Center" Text="{x:Bind DurationText, Mode=OneWay}" />
           </Grid>
         </DataTemplate>
       </ListView.ItemTemplate>

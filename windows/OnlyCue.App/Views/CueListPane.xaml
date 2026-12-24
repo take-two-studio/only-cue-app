@@ -43,6 +43,19 @@
       <TextBlock Style="{StaticResource DSMonoClock}" HorizontalAlignment="Center" Text="{x:Bind Document.Transport.CurrentTimecode, Mode=OneWay}"
                  AutomationProperties.AutomationId="playheadClock" />
       <TextBlock Style="{StaticResource DSMonoLabel}" HorizontalAlignment="Right" VerticalAlignment="Top" Text="{x:Bind Document.Transport.FramerateText, Mode=OneWay}" />
+      <!-- LTC / MTC output pills (v0.31–v0.32) -->
+      <StackPanel Orientation="Horizontal" Spacing="4" HorizontalAlignment="Right" VerticalAlignment="Bottom">
+        <Border Padding="6,1,6,1" CornerRadius="{StaticResource DSRadiusSm}" Background="{x:Bind views:Bind.PillBrush(Document.LtcPill.State), Mode=OneWay}"
+                Visibility="{x:Bind views:Bind.Visible(Document.LtcPill.IsVisible), Mode=OneWay}" ToolTipService.ToolTip="{x:Bind Document.LtcPill.Detail, Mode=OneWay}"
+                AutomationProperties.AutomationId="ltcStatusPill" AutomationProperties.Name="{x:Bind Document.LtcPill.Detail, Mode=OneWay}">
+          <TextBlock Style="{StaticResource DSMonoLabel}" Foreground="{StaticResource DSTextPrimary}" Text="{x:Bind Document.LtcPill.Text, Mode=OneWay}" />
+        </Border>
+        <Border Padding="6,1,6,1" CornerRadius="{StaticResource DSRadiusSm}" Background="{x:Bind views:Bind.PillBrush(Document.MtcPill.State), Mode=OneWay}"
+                Visibility="{x:Bind views:Bind.Visible(Document.MtcPill.IsVisible), Mode=OneWay}" ToolTipService.ToolTip="{x:Bind Document.MtcPill.Detail, Mode=OneWay}"
+                AutomationProperties.AutomationId="mtcStatusPill" AutomationProperties.Name="{x:Bind Document.MtcPill.Detail, Mode=OneWay}">
+          <TextBlock Style="{StaticResource DSMonoLabel}" Foreground="{StaticResource DSTextPrimary}" Text="{x:Bind Document.MtcPill.Text, Mode=OneWay}" />
+        </Border>
+      </StackPanel>
     </Grid>
 
     <!-- Section header: CUES · n cues -->

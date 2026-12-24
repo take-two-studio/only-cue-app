@@ -476,15 +476,66 @@ public sealed partial class SheetPresenter(Window window, DocumentViewModel docu
     private async Task EditMediaAsync(Guid itemId)
     {
         var vm = new EditMediaViewModel(document, itemId);
+        var item = document.Model.Items.First(candidate => candidate.Id == itemId);
         var error = IssuesBlock();
         var identity = Note($"{vm.FileName} · {vm.KindText} · {vm.DurationText}");
         AutomationProperties.SetAutomationId(identity, "mediaEditIdentity");
+        var preview = new Controls.MediaPreviewStrip();
+        _ = LoadPreviewAsync(preview, item);
+
+        // LTC (v0.26 #754, v0.32 #793): channel, status, Re-detect / Clear.
+        var timecode = document.Timecode;
+        var status = Note(timecode.StatusFor(item));
+        AutomationProperties.SetAutomationId(status, "mediaEditLTCStatus");
+        var channels = Math.Max(timecode.ChannelCount ?? 2, (item.RememberedLtc?.LtcChannel ?? 0) + 1);
+        var options = new List<(string Label, LtcChannelSelection Selection)> { (timecode.AutoChannelLabel(item), LtcChannelSelection.Auto) };
+        for (var channel = 0; channel < channels; channel++)
+        {
+            options.Add((timecode.ChannelName(channel), LtcChannelSelection.Channel(channel)));
+        }
+
+        options.Add((L.T("No LTC"), LtcChannelSelection.Denied));
+        var picker = new ComboBox
+        {
+            Header = L.T("Channel"),
+            MinWidth = 240,
+            ItemsSource = options.Select(option => option.Label).ToList(),
+            SelectedIndex = Math.Max(0, options.FindIndex(option => option.Selection == item.LtcChannelSelection))
+        };
+        AutomationProperties.SetAutomationId(picker, "mediaEditLTCChannelPicker");
+
+        async Task RefreshStatusAsync(Func<Task> action)
+        {
+            await action();
+            var live = document.Model.Items.FirstOrDefault(candidate => candidate.Id == itemId) ?? item;
+            status.Text = timecode.StatusFor(live);
+        }
+
+        picker.SelectionChanged += async (_, _) =>
+        {
+            if (picker.SelectedIndex >= 0 && options[picker.SelectedIndex].Selection != document.Model.Items.First(candidate => candidate.Id == itemId).LtcChannelSelection)
+            {
+                await RefreshStatusAsync(() => timecode.SelectChannelAsync(itemId, options[picker.SelectedIndex].Selection));
+            }
+        };
+        var redetect = new Button { Content = L.T("Re-detect") };
+        redetect.Click += async (_, _) => await RefreshStatusAsync(() => timecode.RedetectAsync(itemId));
+        AutomationProperties.SetAutomationId(redetect, "mediaEditLTCRedetect");
+        var clear = new Button { Content = L.T("Clear") };
+        clear.Click += async (_, _) => await RefreshStatusAsync(() => timecode.ClearAsync(itemId));
+        AutomationProperties.SetAutomationId(clear, "mediaEditLTCClear");
+
         var content = Stack(
+            preview,
             identity,
             Field("Alternate name", vm.AlternateName, "mediaEditAlternateName", value => vm.AlternateName = value),
             Field("Start timecode", vm.StartTimecodeText, "mediaEditStartTimecode", value => vm.StartTimecodeText = value),
-            Check(L.T("Mute LTC for this clip"), vm.LtcMuted, value => vm.LtcMuted = value, "mediaEditLtcMute"),
-            Check(L.T("Play original source audio (including the LTC channel)"), vm.PlaysOriginalSourceAudio, value => vm.PlaysOriginalSourceAudio = value),
+            Header("LTC"),
+            picker,
+            status,
+            new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { redetect, clear } },
+            Check(L.T("Mute LTC for this clip"), vm.LtcMuted, value => vm.LtcMuted = value, "mediaEditMuteToggle"),
+            Check(L.T("Play original source audio (with timecode)"), vm.PlaysOriginalSourceAudio, value => vm.PlaysOriginalSourceAudio = value, "mediaEditSourceAudioToggle"),
             error);
         var dialog = Dialog("Edit Media", content, "Save", id: "mediaEditSheet");
         dialog.PrimaryButtonClick += (_, args) =>
@@ -496,6 +547,30 @@ public sealed partial class SheetPresenter(Window window, DocumentViewModel docu
             }
         };
         await dialogs.ShowAsync(dialog);
+    }
+
+    private async Task LoadPreviewAsync(Controls.MediaPreviewStrip preview, MediaItem item)
+    {
+        if (document.Services.PathResolver.Resolve(item, document.DocumentDirectory) is not { } path)
+        {
+            return;
+        }
+
+        try
+        {
+            if (item.Media.Kind == MediaKind.Video && await shell.PosterAsync(path) is { } png)
+            {
+                await preview.ShowPosterAsync(png);
+                return;
+            }
+
+            var excluded = item.Id == document.Model.ActiveItemId ? document.Timecode.ExcludedChannel : null;
+            preview.ShowWaveform(await document.Services.Waveforms.LoadAsync(path, excluded, null, CancellationToken.None));
+        }
+        catch (Exception exception) when (exception is IOException or InvalidOperationException or System.Runtime.InteropServices.COMException or UnauthorizedAccessException)
+        {
+            // The preview is decorative; the sheet stays usable without it.
+        }
     }
 
     private async Task CueNotesAsync(Guid cueId)

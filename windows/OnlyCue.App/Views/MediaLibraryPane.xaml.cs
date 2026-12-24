@@ -157,6 +157,23 @@ public sealed partial class MediaLibraryPane : UserControl
         }
 
         menu.Items.Add(color);
+        var source = new MenuFlyoutSubItem { Text = L.T("Source Audio") };
+        var musicOnly = new ToggleMenuFlyoutItem { Text = L.T("Music Only"), IsChecked = !row.PlaysOriginalSourceAudio };
+        musicOnly.Click += (_, _) => document.MediaLibrary.SetPlaysOriginalSourceAudio(row.Id, false);
+        var original = new ToggleMenuFlyoutItem { Text = L.T("Original (with timecode)"), IsChecked = row.PlaysOriginalSourceAudio };
+        original.Click += (_, _) => document.MediaLibrary.SetPlaysOriginalSourceAudio(row.Id, true);
+        source.Items.Add(musicOnly);
+        source.Items.Add(original);
+        menu.Items.Add(source);
+        var reveal = new MenuFlyoutItem { Text = L.T("Show in Explorer"), IsEnabled = document.MediaLibrary.ResolvePath(row.Id) is not null };
+        reveal.Click += (_, _) =>
+        {
+            if (document.MediaLibrary.ResolvePath(row.Id) is { } path)
+            {
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", "/select,\"" + path + "\"") { UseShellExecute = true });
+            }
+        };
+        menu.Items.Add(reveal);
         var relink = new MenuFlyoutItem { Text = L.T("Relink media…") };
         relink.Click += async (_, _) => await document.MediaLibrary.RelinkAsync(row.Id);
         menu.Items.Add(relink);

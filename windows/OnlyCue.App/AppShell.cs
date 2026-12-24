@@ -398,8 +398,28 @@ public sealed class AppShell
         _mini.Activate();
     }
 
+    private readonly WindowsVideoPosterGenerator _posters = new();
+
+    /// <summary>A video's poster frame (PNG), cached; <c>null</c> if it can't be read.</summary>
+    public async Task<byte[]?> PosterAsync(string path)
+    {
+        try
+        {
+            return await _posters.PosterAsync(path, 640);
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>After the appearance sheet: every window restyles its HUD.</summary>
     public void NotesOverlayChanged()
     {
+        foreach (var window in _documents)
+        {
+            window.ViewModel.ReloadOverlayPreferences();
+        }
     }
 
     public async Task ShowAboutAsync()
