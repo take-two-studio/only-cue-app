@@ -17,7 +17,10 @@ public sealed partial class DocumentViewModel : ObservableObject, IDisposable
     public static readonly FileTypeFilter CuelistFilter = new("OnlyCue Document", [".cuelist"]);
 
     private readonly IUiTimer _ticker;
-    private string _savedSnapshot;
+    /// <summary>NSDocument change count: +1 per step done or redone, −1 per undo.
+    /// Clean exactly at 0 (the save point). Unreachable once a new step is
+    /// taken from below the save point, as on macOS.</summary>
+    private int _changeCount;
     private CancellationTokenSource? _loadCancellation;
     private Guid? _loadedItemId;
     private double _lastTickTime;
@@ -27,7 +30,7 @@ public sealed partial class DocumentViewModel : ObservableObject, IDisposable
         Document = document;
         Services = services;
         _filePath = filePath;
-        _savedSnapshot = Snapshot();
+        Undo.StepChanged += OnUndoStep;
 
         CueList = new CueListViewModel(this);
         MediaLibrary = new MediaLibraryViewModel(this);
@@ -177,13 +180,24 @@ public sealed partial class DocumentViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(RedoMenuTitle));
     }
 
-    private string Snapshot() => ProjectModelCodec.Encode(Document.Model);
+
+    private void OnUndoStep(object? sender, UndoStepKind kind)
+    {
+        _changeCount = kind switch
+        {
+            UndoStepKind.Done => _changeCount < 0 ? int.MinValue / 2 : _changeCount + 1,
+            UndoStepKind.Redone => _changeCount + 1,
+            UndoStepKind.Undone => _changeCount - 1,
+            _ => _changeCount
+        };
+        IsDirty = _changeCount != 0;
+    }
 
     private void OnDocumentChanged(object? sender, EventArgs e)
     {
         Services.Dispatcher.Post(() =>
         {
-            IsDirty = Snapshot() != _savedSnapshot;
+
             RefreshAll();
             if (Model.ActiveItemId != _loadedItemId)
             {
@@ -251,7 +265,7 @@ public sealed partial class DocumentViewModel : ObservableObject, IDisposable
             File.WriteAllBytes(temp, bytes);
             File.Move(temp, path, overwrite: true);
             FilePath = path;
-            _savedSnapshot = Snapshot();
+            _changeCount = 0;
             IsDirty = false;
             Saved?.Invoke(this, path);
             return true;

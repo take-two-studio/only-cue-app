@@ -27,6 +27,10 @@ public sealed class UndoManager
     /// <summary>Raised whenever a step is added, undone, redone or cleared.</summary>
     public event EventHandler? Changed;
 
+    /// <summary>Which kind of step just happened — the input to an NSDocument-style
+    /// change count (+1 done or redone, −1 undone).</summary>
+    public event EventHandler<UndoStepKind>? StepChanged;
+
     /// <summary>Maximum number of undo steps kept; 0 means unlimited.</summary>
     public int LevelsOfUndo { get; set; }
 
@@ -133,6 +137,7 @@ public sealed class UndoManager
         }
 
         OnChanged();
+        StepChanged?.Invoke(this, UndoStepKind.Undone);
     }
 
     public void Redo()
@@ -160,6 +165,7 @@ public sealed class UndoManager
         }
 
         OnChanged();
+        StepChanged?.Invoke(this, UndoStepKind.Redone);
     }
 
     public void RemoveAllActions()
@@ -169,6 +175,7 @@ public sealed class UndoManager
         _openGroup = null;
         _groupingLevel = 0;
         OnChanged();
+        StepChanged?.Invoke(this, UndoStepKind.Cleared);
     }
 
     /// <summary>Runs a step's actions newest-first inside one group, so every
@@ -203,10 +210,25 @@ public sealed class UndoManager
             {
                 _undoStack.RemoveAt(0);
             }
+
+            if (!IsRedoing)
+            {
+                OnChanged();
+                StepChanged?.Invoke(this, UndoStepKind.Done);
+                return;
+            }
         }
 
         OnChanged();
     }
 
     private void OnChanged() => Changed?.Invoke(this, EventArgs.Empty);
+}
+
+public enum UndoStepKind
+{
+    Done,
+    Undone,
+    Redone,
+    Cleared
 }
