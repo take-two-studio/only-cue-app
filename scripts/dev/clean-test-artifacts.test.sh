@@ -93,7 +93,7 @@ check "says why" says "Xcode is open"
 check "still removes test files" gone "$temp/seed-$uuid.cuelist"
 
 echo "nothing to clean"
-rm -rf "$home" "$temp"/*
+rm -rf "$home" "${temp:?}"/*
 out="$(HOME="$home" PATH="$bin:$PATH" "$repo/scripts/dev/clean-test-artifacts.sh" --build 2>&1)"; status=$?
 check "exits 0" exits 0
 

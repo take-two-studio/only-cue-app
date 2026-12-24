@@ -1,4 +1,4 @@
-.PHONY: setup generate open xcode verify verify-ui ui-baseline
+.PHONY: setup generate open xcode verify verify-ui ui-baseline clean-tests
 
 # Once per clone: enables the pre-push hook.
 setup:
@@ -23,3 +23,8 @@ verify-ui:
 # Screenshot / Figma-baseline generators, run when refreshing baselines.
 ui-baseline:
 	scripts/dev/verify-ui.sh --baseline
+
+# What tests leave on this Mac, including the build. `verify` and `verify-ui`
+# do this themselves; this is for runs started from Xcode.
+clean-tests:
+	scripts/dev/clean-test-artifacts.sh --build
