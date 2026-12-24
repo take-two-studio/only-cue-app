@@ -33,6 +33,9 @@ public sealed partial class TimelineBreakdown : UserControl
         AutomationProperties.SetAutomationId(this, "timelineBreakdownArea");
     }
 
+    protected override Microsoft.UI.Xaml.Automation.Peers.AutomationPeer OnCreateAutomationPeer() =>
+        new SurfacePeer(this, ViewModels.Localization.L.T("Show Timeline Breakdown"));
+
     public DocumentViewModel? Document
     {
         get => _document;

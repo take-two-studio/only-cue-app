@@ -57,6 +57,10 @@ public sealed partial class DocumentWindow : Window
             if (args.WindowActivationState != WindowActivationState.Deactivated)
             {
                 _shell.NoteActive(this);
+                if (Content?.XamlRoot is { } root && Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(root) is null)
+                {
+                    Waveform.Focus(FocusState.Programmatic);
+                }
             }
         };
         Closed += (_, _) =>

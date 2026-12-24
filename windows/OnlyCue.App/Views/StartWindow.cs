@@ -41,7 +41,7 @@ public sealed class StartWindow : Window
 
     private UIElement Build()
     {
-        var root = new Grid { Background = Brush("DSSurface") };
+        var root = new Controls.GroupGrid { Background = Brush("DSSurface") };
         root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(340) });
         root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         AutomationProperties.SetAutomationId(root, "startView");

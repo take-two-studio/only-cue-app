@@ -24,7 +24,8 @@
 
     <ListView x:Name="Items" Grid.Row="1" ItemsSource="{x:Bind Document.MediaLibrary.Rows, Mode=OneWay}" SelectionMode="Single"
               CanReorderItems="True" AllowDrop="True" CanDragItems="True" DragItemsCompleted="OnReordered"
-              SelectionChanged="OnSelectionChanged" AutomationProperties.AutomationId="mediaList">
+              SelectionChanged="OnSelectionChanged" AutomationProperties.AutomationId="mediaList"
+              ContainerContentChanging="OnRowContainerChanging">
       <ListView.ItemContainerStyle>
         <Style TargetType="ListViewItem">
           <Setter Property="Padding" Value="8,0,8,0" />
@@ -35,7 +36,7 @@
       <ListView.ItemTemplate>
         <DataTemplate x:DataType="vm:MediaItemRowViewModel">
           <Grid ColumnSpacing="8" Height="32" RightTapped="OnRowRightTapped" DoubleTapped="OnRowDoubleTapped"
-                AutomationProperties.AutomationId="{x:Bind views:MediaLibraryPane.RowId(Id)}" AutomationProperties.Name="{x:Bind Name, Mode=OneWay}">
+                AutomationProperties.Name="{x:Bind Name, Mode=OneWay}">
             <Grid.ColumnDefinitions>
               <ColumnDefinition Width="3" />
               <ColumnDefinition Width="Auto" />

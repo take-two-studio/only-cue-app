@@ -54,6 +54,15 @@ public sealed partial class MediaLibraryPane : UserControl
         _syncing = false;
     }
 
+    private void OnRowContainerChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
+    {
+        if (args.Item is MediaItemRowViewModel row)
+        {
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(args.ItemContainer, RowId(row.Id));
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(args.ItemContainer, row.Name);
+        }
+    }
+
     public static string RowId(Guid id) => "mediaRow-" + id.ToString("D").ToUpperInvariant();
 
     /// <summary>Segoe Fluent "audio" / "video" glyphs.</summary>

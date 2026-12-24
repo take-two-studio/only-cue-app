@@ -77,6 +77,17 @@ public sealed partial class CueListPane : UserControl
         _ => (Brush)Application.Current.Resources["DSTransparent"]
     };
 
+    /// <summary>The row id goes on the ListViewItem container, which always has an
+    /// automation peer (the template Grid has none).</summary>
+    private void OnRowContainerChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
+    {
+        if (args.Item is CueRowViewModel row)
+        {
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(args.ItemContainer, RowId(row.Id));
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(args.ItemContainer, row.Name.Length > 0 ? row.Name : row.NumberText);
+        }
+    }
+
     public static string RowId(Guid id) => "cueRow-" + id.ToString("D").ToUpperInvariant();
 
     public static string StripeId(Guid id) => "cueStripe-" + id.ToString("D").ToUpperInvariant();

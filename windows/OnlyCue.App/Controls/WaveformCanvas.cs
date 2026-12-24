@@ -60,7 +60,8 @@ public sealed partial class WaveformCanvas : UserControl
         grid.Children.Add(_canvas);
         grid.Children.Add(_scroll);
         Content = grid;
-        IsTabStop = false;
+        IsTabStop = true;
+        UseSystemFocusVisuals = false;
 
         PointerPressed += OnPointerPressed;
         PointerMoved += OnPointerMoved;
@@ -70,6 +71,9 @@ public sealed partial class WaveformCanvas : UserControl
         Unloaded += (_, _) => _canvas.RemoveFromVisualTree();
         AutomationProperties.SetAutomationId(this, "audioWaveform");
     }
+
+    protected override Microsoft.UI.Xaml.Automation.Peers.AutomationPeer OnCreateAutomationPeer() =>
+        new SurfacePeer(this, ViewModels.Localization.L.T("Waveform"));
 
     public WaveformViewModel? ViewModel
     {
@@ -423,6 +427,7 @@ public sealed partial class WaveformCanvas : UserControl
             return;
         }
 
+        Focus(FocusState.Pointer);
         var point = e.GetCurrentPoint(this).Position;
         if (_scroll.Visibility == Visibility.Visible && point.Y > Height - 14)
         {
