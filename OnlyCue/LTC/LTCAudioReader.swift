@@ -73,7 +73,9 @@ enum LTCAudioReader {
                 try Task.checkCancellation()
                 let samples = AudioSampleReader.channel(channel, of: channels, in: interleaved)
                 let decoded = LTCDecoder.decode(samples: samples, sampleRate: sampleRate)
-                if isCorroborated(decoded) { return DetectionResult(channel: channel, frames: decoded) }
+                if let stripe = firstStripe(in: decoded) {
+                    return DetectionResult(channel: channel, frames: stripe)
+                }
             }
         }
         return nil
@@ -84,10 +86,11 @@ enum LTCAudioReader {
     /// which scans a window across every channel to answer "is there LTC
     /// here", this answers "how far does the LTC we already found extend".
     ///
-    /// Only the contiguous run containing the first frame is returned:
-    /// spliced files with several disjoint stripes are out of scope, and
-    /// adopting frames from a later stripe would place the anchor on a
-    /// timecode that does not follow from it.
+    /// Only the first corroborated stripe is returned: spliced files with
+    /// several disjoint stripes are out of scope, and adopting frames from a
+    /// later stripe would place the anchor on a timecode that does not follow
+    /// from it. Stretches that could not be read are bridged when the timecode
+    /// after them still agrees with the elapsed time.
     static func analyzeFullFile(from url: URL, channel: Int) async throws -> DetectionResult? {
         try Task.checkCancellation()
         let channelCount = try await AudioSampleReader.channelCount(of: url)
@@ -98,26 +101,44 @@ enum LTCAudioReader {
         )
         let samples = AudioSampleReader.channel(channel, of: channelCount, in: interleaved)
         let frames = LTCDecoder.decode(samples: samples, sampleRate: sampleRate)
-        let run = contiguousRunContainingFirst(frames)
-        guard isCorroborated(run) else { return nil }
-        return DetectionResult(channel: channel, frames: run)
+        guard let stripe = firstStripe(in: frames) else { return nil }
+        return DetectionResult(channel: channel, frames: stripe)
     }
 
-    /// The leading run of frames whose timecodes advance by one or two — the
-    /// same continuity rule `isCorroborated` uses. Two is tolerated because a
-    /// single dropped frame in the middle of a stripe is normal; anything
-    /// larger is a splice, and the run ends there.
-    private static func contiguousRunContainingFirst(
-        _ frames: [LTCDecoder.DecodedFrame]
-    ) -> [LTCDecoder.DecodedFrame] {
-        guard let first = frames.first else { return [] }
-        var run = [first]
-        for frame in frames.dropFirst() {
-            let delta = frame.timecode.frameCount - (run.last?.timecode.frameCount ?? 0)
-            guard (1...2).contains(delta) else { break }
-            run.append(frame)
+    /// The first stripe in `frames` that is trustworthy enough to anchor on, or
+    /// `nil` if there is none. Frames belong to the same stripe when their
+    /// timecode advances by as much as the audio between them, to within half a
+    /// frame. A stretch damaged by programme bleed is therefore bridged, a splice
+    /// to another timecode is not, and a misread frame is left out wherever it
+    /// falls, the first one included (#864).
+    ///
+    /// Compared with the stripe's latest frame, not its first, so that timecode
+    /// running slightly off its nominal rate only drifts while it is unreadable.
+    static func firstStripe(in frames: [LTCDecoder.DecodedFrame]) -> [LTCDecoder.DecodedFrame]? {
+        var stripes: [(offset: Double, frames: [LTCDecoder.DecodedFrame])] = []
+        // Stripe index by whole-frame offset, so a long file with thousands of
+        // misread frames is not compared against every one of them.
+        var indexByOffset: [Int: Int] = [:]
+        for frame in frames {
+            // How far the timecode runs ahead of the audio. Constant along a stripe.
+            let elapsed = Double(frame.startSample) / sampleRate * Double(frame.timecode.rate.framesPerSecond)
+            let offset = Double(frame.timecode.frameCount) - elapsed
+            let key = Int(offset.rounded())
+            let nearby = [key, key - 1, key + 1].compactMap { indexByOffset[$0] }
+            let match = nearby.first { abs(stripes[$0].offset - offset) <= 0.5 }
+            if let match {
+                stripes[match].offset = offset
+                stripes[match].frames.append(frame)
+                indexByOffset[key] = match
+            } else {
+                indexByOffset[key] = stripes.count
+                stripes.append((offset, [frame]))
+            }
         }
-        return run
+        // Two frames can agree by accident in a badly damaged stretch, so they
+        // only win when nothing better exists.
+        let corroborated = stripes.map(\.frames).filter(isCorroborated)
+        return corroborated.first { $0.count > 2 } ?? corroborated.first
     }
 
     /// Whether `frames` are trustworthy enough to relabel the transport `FILE`
