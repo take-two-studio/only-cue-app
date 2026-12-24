@@ -1,4 +1,5 @@
 using FlaUI.Core.AutomationElements;
+using FlaUI.Core.Input;
 using FlaUI.Core.Tools;
 using FlaUI.Core.WindowsAPI;
 
@@ -43,15 +44,15 @@ public sealed class WorkspaceTests
         // Scenario: Given a document window with the inspector shown,
         // when I press Ctrl+Alt+I the inspector collapses, and pressing it again restores it.
         using var app = LaunchNewDocument();
-        Assert.True(IsShown(app, "cueListPane"));
+        Assert.True(IsShown(app, "cueList"));
         Assert.True(IsShown(app, "inspectorDivider"));
 
         app.Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.ALT, VirtualKeyShort.KEY_I);
-        Assert.True(app.WaitUntil(() => !IsShown(app, "cueListPane")));
+        Assert.True(app.WaitUntil(() => !IsShown(app, "cueList")));
         Assert.False(IsShown(app, "inspectorDivider"));
 
         app.Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.ALT, VirtualKeyShort.KEY_I);
-        Assert.True(app.WaitUntil(() => IsShown(app, "cueListPane")));
+        Assert.True(app.WaitUntil(() => IsShown(app, "cueList")));
     }
 
     [UiFact]
@@ -60,13 +61,13 @@ public sealed class WorkspaceTests
         // Scenario: collapsing the inspector in Cue mode leaves Show mode's arrangement alone.
         using var app = LaunchNewDocument();
         app.Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.ALT, VirtualKeyShort.KEY_I);
-        Assert.True(app.WaitUntil(() => !IsShown(app, "cueListPane")));
+        Assert.True(app.WaitUntil(() => !IsShown(app, "cueList")));
 
         app.Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_3);
-        Assert.True(app.WaitUntil(() => IsShown(app, "cueListPane")));
+        Assert.True(app.WaitUntil(() => IsShown(app, "cueList")));
 
         app.Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_1);
-        Assert.True(app.WaitUntil(() => !IsShown(app, "cueListPane")));
+        Assert.True(app.WaitUntil(() => !IsShown(app, "cueList")));
     }
 
     [UiFact]
@@ -83,8 +84,9 @@ public sealed class WorkspaceTests
 
         var field = FindAnywhere(app, "workspaceNameField");
         Assert.NotNull(field);
-        field!.Click();
-        app.Type("Focus");
+        // Set the value through UI Automation: typed keys would go through the
+        // input method (a zh-TW Bopomofo IME turns "Focus" into syllables).
+        field!.AsTextBox().Text = "Focus";
         FindAnywhere(app, "PrimaryButton")!.Click();
         Assert.True(app.WaitUntil(() => app.TryFind("workspaceNameSheet", TimeSpan.FromMilliseconds(300)) is null));
 
@@ -92,5 +94,26 @@ public sealed class WorkspaceTests
         Assert.NotNull(FindAnywhere(app, "workspacePreset.Focus"));
         app.Press(VirtualKeyShort.ESCAPE);
         app.Press(VirtualKeyShort.ESCAPE);
+    }
+
+    [UiFact]
+    public void DraggingTheInspectorDivider_WidensTheInspector()
+    {
+        using var app = LaunchNewDocument();
+        var divider = app.Find("inspectorDivider");
+        var before = app.Find("cueList").BoundingRectangle.Width;
+        var start = divider.BoundingRectangle.Center();
+
+        Mouse.MoveTo(start);
+        Mouse.Down(MouseButton.Left);
+        for (var step = 1; step <= 6; step++)
+        {
+            Mouse.MoveTo(start.X - step * 5, start.Y);
+            Thread.Sleep(40);
+        }
+
+        Mouse.Up(MouseButton.Left);
+
+        Assert.True(app.WaitUntil(() => app.Find("cueList").BoundingRectangle.Width > before + 10));
     }
 }
