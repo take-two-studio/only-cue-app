@@ -1,0 +1,620 @@
+using System.Diagnostics;
+using Microsoft.UI.Dispatching;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using OnlyCue.App.Infrastructure;
+using OnlyCue.App.ViewModels.Document;
+using OnlyCue.App.ViewModels.Infrastructure;
+using OnlyCue.App.ViewModels.Localization;
+using OnlyCue.App.ViewModels.Settings;
+using OnlyCue.App.ViewModels.Sheets;
+using OnlyCue.App.ViewModels.ShowControl;
+using OnlyCue.App.Views;
+using OnlyCue.Core.AppModel;
+using OnlyCue.Core.AppModel.Keyboard;
+using OnlyCue.Core.AppModel.Update;
+using OnlyCue.Core.Commands;
+using OnlyCue.Core.Document;
+using OnlyCue.Core.Ltc;
+using OnlyCue.Core.Ma2;
+using OnlyCue.Core.Media;
+using OnlyCue.Core.Midi;
+using OnlyCue.Core.Midi.Ports;
+using OnlyCue.Core.Osc;
+using OnlyCue.Core.Settings;
+using OnlyCue.Core.Tempo;
+using OnlyCue.Platform.Windows.Ltc;
+using OnlyCue.Platform.Windows.Media;
+using OnlyCue.Platform.Windows.Midi;
+using OnlyCue.Services.Net;
+using OnlyCue.Services.Settings;
+using OnlyCue.Services.Update;
+
+namespace OnlyCue.App;
+
+/// <summary>
+/// The composition root and window manager — the Windows counterpart of the
+/// macOS <c>OnlyCueApp</c>/<c>DocumentGroup</c>/<c>AppDelegate</c> trio. Owns the
+/// app-wide stores and hardware catalogs, opens one <see cref="DocumentWindow"/>
+/// per document, and shows the Start page when none is open.
+/// </summary>
+public sealed class AppShell
+{
+    private readonly List<DocumentWindow> _documents = [];
+    private readonly DispatcherQueue _queue;
+    private readonly IUiDispatcher _dispatcher;
+    private readonly IUiTimerFactory _timers;
+    private readonly MediaFoundationAudioDecoder _decoder = new();
+    private readonly WasapiAudioOutputDeviceCatalog _audioDevices = new();
+    private readonly WinmmMidiPortCatalog _midiCatalog = new();
+    private readonly MidiLearnSession _midiLearn = new();
+    private readonly MidiInput _midiInput;
+    private readonly MidiInputRouter _midiRouter;
+    private readonly StripedTimecodeResolver _stripedResolver;
+    private StartWindow? _start;
+    private SettingsWindow? _settingsWindow;
+    private MiniPlayerWindow? _mini;
+    private DocumentWindow? _active;
+
+    public AppShell(bool isUiTest)
+    {
+        IsUiTest = isUiTest;
+        _queue = DispatcherQueue.GetForCurrentThread();
+        _dispatcher = new WinUiDispatcher(_queue);
+        _timers = new WinUiTimerFactory(_queue);
+
+        // UI-test launches never touch (or depend on) the developer's settings.
+        Settings = isUiTest ? new InMemorySettingsStore() : new JsonFileSettingsStore();
+        if (isUiTest)
+        {
+            Settings.SetBool("firstLaunchShown", true);
+        }
+
+        L.Language = LanguagePreference.Current(Settings) switch
+        {
+            AppLanguage.TraditionalChinese => "zh-Hant",
+            AppLanguage.English => "en",
+            _ => System.Globalization.CultureInfo.CurrentUICulture.Name.StartsWith("zh", StringComparison.OrdinalIgnoreCase) ? "zh-Hant" : "en"
+        };
+
+        Keymap = new KeymapStore(Settings);
+        Recents = new RecentProjectsStore(Settings);
+        OscSettings = new OscServerSettingsStore(Settings);
+        Ma2Connection = new Ma2ConnectionStore(Settings);
+        Ma2Services = new Ma2Services(Ma2Connection, (host, port) => new Ma2TelnetClient(new Ma2TelnetConfiguration(host, port)));
+        LtcRouting = new LtcRoutingStore(Settings);
+        MtcSettings = new MtcOutputStore(Settings);
+        MidiMap = new MidiMapStore(Settings);
+        Osc = new OscControlHost(new OscUdpServer(), OscSettings, _dispatcher, () => _active?.ViewModel);
+        _stripedResolver = new StripedTimecodeResolver(
+            new LtcAudioReader(new AudioSampleReader(_decoder)),
+            StripedTimecodeCache.Shared,
+            item => MediaRelocator.Resolve(item.Media, _active?.ViewModel.DocumentDirectory));
+
+        _midiInput = new MidiInput(_midiCatalog);
+        _midiRouter = new MidiInputRouter(MidiMap, _midiLearn, MidiSnapshot, effect => _dispatcher.Post(() => ApplyMidi(effect)));
+        _midiInput.MessageReceived += (_, message) =>
+        {
+            _midiRouter.Receive(message.Bytes);
+            MidiActivity?.Invoke();
+        };
+        _midiInput.Start(MidiMap.SelectedInputUid);
+        MidiMap.Changed += (_, _) => _midiInput.Start(MidiMap.SelectedInputUid);
+        LtcRouting.SettingsChanged += (_, _) => UpdateInterlock();
+        MtcSettings.Changed += (_, _) => UpdateInterlock();
+    }
+
+    public bool IsUiTest { get; }
+
+    public ISettingsStore Settings { get; }
+
+    public KeymapStore Keymap { get; }
+
+    public RecentProjectsStore Recents { get; }
+
+    public OscServerSettingsStore OscSettings { get; }
+
+    public OscControlHost? Osc { get; }
+
+    public Ma2ConnectionStore Ma2Connection { get; }
+
+    public Ma2Services Ma2Services { get; }
+
+    public LtcRoutingStore LtcRouting { get; }
+
+    public MtcOutputStore MtcSettings { get; }
+
+    public MidiMapStore MidiMap { get; }
+
+    public event Action? MidiActivity;
+
+    // MARK: - Launch
+
+    public async Task LaunchAsync(IReadOnlyList<string> paths)
+    {
+        var opened = false;
+        foreach (var path in paths.Where(File.Exists))
+        {
+            opened |= await OpenPathAsync(path);
+        }
+
+        if (!opened)
+        {
+            ShowStart();
+        }
+
+        if (!IsUiTest)
+        {
+            _ = CheckForUpdatesAsync(interactive: false);
+        }
+    }
+
+    public void ShowStart()
+    {
+        if (_start is null)
+        {
+            _start = new StartWindow(this, new StartViewModel(Recents));
+            _start.Closed += (_, _) => _start = null;
+        }
+
+        _start.Activate();
+    }
+
+    private void HideStart()
+    {
+        var start = _start;
+        _start = null;
+        start?.Close();
+    }
+
+    // MARK: - Documents
+
+    public void NewDocument() => OpenWindow(TemplateStore.NewDocument(), null);
+
+    public async Task NewFromTemplateAsync()
+    {
+        var dialogs = DialogsForActive();
+        var path = await dialogs.PickOpenFileAsync(L.T("New from Template…"), [TemplateActions.Filter]);
+        if (path is null)
+        {
+            return;
+        }
+
+        try
+        {
+            TemplateStore.PendingNewDocumentTemplate = TemplateStore.LoadFile(path);
+            NewDocument();
+        }
+        catch (Exception exception) when (exception is IOException or System.Text.Json.JsonException or InvalidDataException)
+        {
+            await dialogs.AlertAsync(L.T("The template could not be loaded."), exception.Message);
+        }
+    }
+
+    public async Task OpenAsync()
+    {
+        var path = await DialogsForActive().PickOpenFileAsync(L.T("Open…"), [DocumentViewModel.CuelistFilter]);
+        if (path is not null)
+        {
+            await OpenPathAsync(path);
+        }
+    }
+
+    public async Task<bool> OpenPathAsync(string path)
+    {
+        var existing = _documents.FirstOrDefault(window =>
+            string.Equals(window.ViewModel.FilePath, path, StringComparison.OrdinalIgnoreCase));
+        if (existing is not null)
+        {
+            existing.Activate();
+            return true;
+        }
+
+        try
+        {
+            var model = CueListDocument.DecodeModel(await File.ReadAllBytesAsync(path));
+            Recents.NoteOpened(path);
+            OpenWindow(new CueListDocument(model), path);
+            return true;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException
+                                              or System.Text.Json.JsonException or System.Security.Cryptography.CryptographicException
+                                              or InvalidDataException or NotSupportedException)
+        {
+            Recents.Remove(path);
+            await DialogsForActive().AlertAsync(
+                L.F("The document “%@” could not be opened.", Path.GetFileName(path)),
+                exception.Message);
+            return false;
+        }
+    }
+
+    private IDialogService DialogsForActive() =>
+        (IDialogService?)_active?.Dialogs ?? new WinUiDialogService((Window?)_start ?? _documents.FirstOrDefault() ?? (Window)EnsureStart());
+
+    private StartWindow EnsureStart()
+    {
+        ShowStart();
+        return _start!;
+    }
+
+    private DocumentWindow OpenWindow(CueListDocument document, string? path)
+    {
+        var dialogs = new DialogProxy();
+        var engine = new PlayerEngineAdapter();
+        var services = new DocumentServices(dialogs, _dispatcher, _timers, engine, new RelocatorPathResolver(), new WaveformProvider(_decoder), Settings);
+        var viewModel = new DocumentViewModel(document, path, services);
+        var window = new DocumentWindow(viewModel, this);
+        dialogs.Target = window.Dialogs;
+        var outputs = new DocumentOutputs(this, viewModel, engine);
+        window.Closed += (_, _) => outputs.Dispose();
+
+        var probe = new MediaProbeAdapter(new WindowsMediaProbe(_decoder));
+        viewModel.MediaLibrary.Importer = async paths =>
+        {
+            try
+            {
+                await MediaImporter.ImportMedia(paths, document, probe, null, viewModel.Undo);
+                return null;
+            }
+            catch (MediaImportException exception)
+            {
+                return exception.Message;
+            }
+        };
+        viewModel.MediaLibrary.Relinker = async (itemId, newPath) =>
+        {
+            try
+            {
+                await MediaImporter.RelinkMedia(newPath, itemId, document, probe, null, viewModel.Undo);
+                StripedTimecodeCache.Shared.Invalidate(itemId);
+                return true;
+            }
+            catch (MediaImportException exception)
+            {
+                await dialogs.AlertAsync(L.T("Unsupported file"), exception.Message);
+                return false;
+            }
+        };
+        viewModel.Saved += (_, savedPath) => Recents.NoteOpened(savedPath);
+
+        _documents.Add(window);
+        _active = window;
+        UpdateInterlock();
+        window.Activate();
+        HideStart();
+        _ = viewModel.ReloadActiveAsync();
+        return window;
+    }
+
+    public void NoteActive(DocumentWindow window)
+    {
+        _active = window;
+        _mini?.Attach(window.ViewModel);
+    }
+
+    public void NoteClosed(DocumentWindow window)
+    {
+        _documents.Remove(window);
+        if (ReferenceEquals(_active, window))
+        {
+            _active = _documents.LastOrDefault();
+        }
+
+        _mini?.Attach(_active?.ViewModel);
+        if (_documents.Count == 0 && !_exiting)
+        {
+            ShowStart();
+        }
+    }
+
+    private bool _exiting;
+
+    public async void Exit()
+    {
+        _exiting = true;
+        foreach (var window in _documents.ToList())
+        {
+            window.Activate();
+            if (!await window.ViewModel.ConfirmCloseAsync())
+            {
+                _exiting = false;
+                return;
+            }
+
+            window.CloseConfirmed();
+        }
+
+        _settingsWindow?.Close();
+        _mini?.Close();
+        _start?.Close();
+        Osc?.Dispose();
+        _midiInput.Dispose();
+        _midiCatalog.Dispose();
+        Application.Current.Exit();
+    }
+
+    public void Relaunch()
+    {
+        var exe = Environment.ProcessPath;
+        if (exe is not null)
+        {
+            Process.Start(new ProcessStartInfo(exe) { UseShellExecute = false });
+        }
+
+        Exit();
+    }
+
+    // MARK: - App windows
+
+    public void ShowSettings()
+    {
+        if (_settingsWindow is null)
+        {
+            _settingsWindow = new SettingsWindow(this);
+            _settingsWindow.Closed += (_, _) => _settingsWindow = null;
+        }
+
+        _settingsWindow.Activate();
+    }
+
+    public void ToggleMiniPlayer(DocumentWindow window)
+    {
+        if (_mini is not null)
+        {
+            _mini.Close();
+            return;
+        }
+
+        _mini = new MiniPlayerWindow(this);
+        _mini.Closed += (_, _) => _mini = null;
+        _mini.Attach(window.ViewModel);
+        _mini.Activate();
+    }
+
+    public void NotesOverlayChanged()
+    {
+    }
+
+    public async Task ShowAboutAsync()
+    {
+        if (_active is null)
+        {
+            return;
+        }
+
+        await _active.Dialogs.AlertAsync(
+            "OnlyCue " + AppVersion.CurrentString,
+            L.T("Plan and run lighting cues against your media.") + "\n\n© Take Two Studio · Apache-2.0\nInter typeface © The Inter Project Authors (OFL).");
+    }
+
+    // MARK: - Updates (spec W7)
+
+    public async Task CheckForUpdatesAsync(bool interactive)
+    {
+        var checker = new UpdateChecker(AppVersion.Current, new GitHubLatestReleaseSource());
+        var presenter = new UpdateCheckPresenter(checker, AppVersion.CurrentString, async alert =>
+        {
+            if (!interactive && alert.Buttons.All(button => button is not UpdateAlertButton.Download))
+            {
+                return;
+            }
+
+            var window = (Window?)_active ?? _start;
+            if (window?.Content?.XamlRoot is not { } root)
+            {
+                return;
+            }
+
+            var dialog = new ContentDialog
+            {
+                Title = L.T(alert.MessageText),
+                Content = new TextBlock { Text = alert.InformativeText, TextWrapping = TextWrapping.Wrap },
+                XamlRoot = root,
+                RequestedTheme = ElementTheme.Dark
+            };
+            var buttons = alert.Buttons.ToList();
+            if (buttons.Count > 0)
+            {
+                dialog.PrimaryButtonText = L.T(UpdateAlert.ButtonTitle(buttons[0]));
+            }
+
+            if (buttons.Count > 1)
+            {
+                dialog.SecondaryButtonText = L.T(UpdateAlert.ButtonTitle(buttons[1]));
+            }
+
+            if (buttons.Count > 2)
+            {
+                dialog.CloseButtonText = L.T(UpdateAlert.ButtonTitle(buttons[2]));
+            }
+
+            var result = await dialog.ShowAsync();
+            var chosen = result switch
+            {
+                ContentDialogResult.Primary when buttons.Count > 0 => buttons[0],
+                ContentDialogResult.Secondary when buttons.Count > 1 => buttons[1],
+                _ => (UpdateAlertButton?)null
+            };
+            if (chosen is { } button && alert.UrlFor(button) is { } url)
+            {
+                Process.Start(new ProcessStartInfo(url.ToString()) { UseShellExecute = true });
+            }
+        });
+        await presenter.RunAsync();
+    }
+
+    // MARK: - grandMA2
+
+    public async Task<IReadOnlyList<string>> ScanForConsolesAsync(CancellationToken cancellationToken) =>
+        (await Ma2ConsoleDiscovery.ScanAsync(cancellationToken)).Select(console => console.Host).ToList();
+
+    public IReadOnlyList<string> LocalAddresses() => Ma2ConsoleDiscovery.LocalInterfaceIPs();
+
+    // MARK: - OSC / MIDI
+
+    public string OscStatusText() => Osc is null
+        ? string.Empty
+        : Osc.Server.LastError ?? L.T(OscMonitorText.StatusText(Osc.Server.IsListening, Osc.Server.BoundPort ?? OscSettings.Port));
+
+    private MidiEngineSnapshot MidiSnapshot()
+    {
+        var engine = _active?.ViewModel.Engine;
+        return new MidiEngineSnapshot(engine?.CurrentTime ?? 0, engine?.Duration ?? 0,
+            (float)DocumentViewModel.MinimumRate, (float)DocumentViewModel.MaximumRate);
+    }
+
+    private void ApplyMidi(MidiEffect effect)
+    {
+        if (_active?.ViewModel is not { } document)
+        {
+            return;
+        }
+
+        switch (effect)
+        {
+            case MidiEffect.Seek seek:
+                _ = document.SeekAsync(seek.Time);
+                break;
+            case MidiEffect.SetRate rate when !document.TimecodeOutputEngaged:
+                document.Engine.Rate = rate.Rate;
+                document.Transport.Refresh();
+                break;
+            case MidiEffect.SetLtcLevel level:
+                LtcRouting.Update(LtcRouting.Settings.SettingAmplitude(level.Level));
+                break;
+            case MidiEffect.Keymap keymap:
+                // External GO (#699) is not mode-gated: the operator fired it on purpose.
+                if (keymap.Action == KeymapAction.Go)
+                {
+                    _ = document.GoAsync();
+                }
+                else
+                {
+                    _ = document.PerformAsync(keymap.Action);
+                }
+
+                break;
+        }
+    }
+
+    public IReadOnlyList<string> MidiMonitorLines() => _midiInput.RecentMessages;
+
+    public string MidiStatusText() => _midiInput.IsConnected
+        ? L.F("Listening on %@", _midiInput.ConnectedName ?? string.Empty)
+        : _midiInput.LastError ?? L.T("No MIDI input selected.");
+
+    public IReadOnlyList<(string Title, string Chord)> ShortcutRows() =>
+        KeymapActions.All.Select(action => (L.T(action.DisplayName()), Keymap.ChordFor(action).WindowsDisplayString)).ToList();
+
+    // MARK: - Timecode output
+
+    private void UpdateInterlock()
+    {
+        var engaged = LtcRouting.Settings.IsComplete || MtcSettings.Settings.IsComplete;
+        foreach (var window in _documents)
+        {
+            window.ViewModel.TimecodeOutputEngaged = engaged;
+        }
+    }
+
+    public Func<Task<double?>>? TempoDetectorFor(DocumentViewModel document, Guid cueId)
+    {
+        if (document.ActiveItem is not { } item || document.Services.PathResolver.Resolve(item, document.DocumentDirectory) is not { } path)
+        {
+            return null;
+        }
+
+        return async () =>
+        {
+            var cue = item.Cues.FirstOrDefault(candidate => candidate.Id == cueId);
+            if (cue is null)
+            {
+                return null;
+            }
+
+            var next = item.Cues.Where(candidate => candidate.Time > cue.Time).Select(candidate => candidate.Time).DefaultIfEmpty(item.Media.Duration).Min();
+            var end = Math.Min(next, cue.Time + 30);
+            var detect = new CueTempoDetect(new AudioSampleReader(_decoder), new SpectralFluxTempoAnalyzer());
+            var outcome = await detect.DetectAsync(path, new AudioTimeRange(cue.Time, Math.Max(end, cue.Time + 4)), cue.BeatsPerBar ?? 4);
+            return outcome.Estimate?.Bpm;
+        };
+    }
+
+    // MARK: - Settings pages that need hardware
+
+    public UIElement BuildAudioSettings() => new AudioSettingsPage(this, _audioDevices);
+
+    public UIElement BuildMidiSettings() => new MidiSettingsPage(this, _midiCatalog, _midiLearn, _midiInput);
+
+    /// <summary>The LTC and MTC output hosts for one document window
+    /// (<c>.ltcOutput</c> / <c>.mtcOutput</c> modifiers on macOS).</summary>
+    private sealed class DocumentOutputs : IDisposable
+    {
+        private readonly DocumentViewModel _document;
+        private readonly LtcOutputHost _ltc;
+        private readonly MtcOutputHost _mtc;
+        private Guid? _activeId;
+        private Core.SmpteFramerate _framerate;
+
+        public DocumentOutputs(AppShell shell, DocumentViewModel document, PlayerEngineAdapter engine)
+        {
+            _document = document;
+            var hostDocument = new OutputHostDocument(document.Document);
+            _ltc = new LtcOutputHost(engine.Inner, new LtcAudioOutput(new WasapiRenderStreamFactory()), shell.LtcRouting, hostDocument,
+                (item, token) => shell._stripedResolver.ResolvedStripedTimecodeAsync(item, token));
+            _mtc = new MtcOutputHost(engine.Inner, new MtcOutput(shell._midiCatalog), shell.MtcSettings, hostDocument);
+            _activeId = document.Model.ActiveItemId;
+            _framerate = document.Model.TimecodeSettings.Framerate;
+            document.Document.Changed += OnChanged;
+        }
+
+        private void OnChanged(object? sender, EventArgs e)
+        {
+            if (_document.Model.ActiveItemId != _activeId)
+            {
+                _activeId = _document.Model.ActiveItemId;
+                _ltc.OnActiveItemChanged();
+                _mtc.OnActiveItemChanged();
+            }
+
+            if (_document.Model.TimecodeSettings.Framerate != _framerate)
+            {
+                _framerate = _document.Model.TimecodeSettings.Framerate;
+                _ltc.OnTimecodeSettingsChanged();
+                _mtc.OnTimecodeSettingsChanged();
+            }
+        }
+
+        public void Dispose()
+        {
+            _document.Document.Changed -= OnChanged;
+            _ltc.Dispose();
+            _mtc.Dispose();
+        }
+    }
+
+    /// <summary>Lets the view model be built before its window exists.</summary>
+    private sealed class DialogProxy : IDialogService
+    {
+        public IDialogService? Target { get; set; }
+
+        private IDialogService T => Target ?? throw new InvalidOperationException("Dialog target not set.");
+
+        public Task<string?> PickOpenFileAsync(string title, IReadOnlyList<FileTypeFilter> filters) => T.PickOpenFileAsync(title, filters);
+
+        public Task<IReadOnlyList<string>> PickOpenFilesAsync(string title, IReadOnlyList<FileTypeFilter> filters) => T.PickOpenFilesAsync(title, filters);
+
+        public Task<string?> PickSaveFileAsync(string title, string suggestedFileName, IReadOnlyList<FileTypeFilter> filters) =>
+            T.PickSaveFileAsync(title, suggestedFileName, filters);
+
+        public Task<string?> PickFolderAsync(string title) => T.PickFolderAsync(title);
+
+        public Task AlertAsync(string title, string message) => T.AlertAsync(title, message);
+
+        public Task<bool> ConfirmAsync(string title, string message, string primaryButton, string closeButton) =>
+            T.ConfirmAsync(title, message, primaryButton, closeButton);
+
+        public Task<SaveChangesChoice> AskSaveChangesAsync(string documentName) => T.AskSaveChangesAsync(documentName);
+    }
+}

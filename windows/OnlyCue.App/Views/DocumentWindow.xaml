@@ -1,0 +1,146 @@
+<Window
+    x:Class="OnlyCue.App.Views.DocumentWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:OnlyCue.App.Controls"
+    xmlns:views="using:OnlyCue.App.Views"
+    xmlns:vm="using:OnlyCue.App.ViewModels.Document">
+
+  <Grid x:Name="Root" Background="{StaticResource DSSurface}" KeyboardAcceleratorPlacementMode="Hidden">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="*" />
+    </Grid.RowDefinitions>
+
+    <!-- Windows chrome: app mark, menu bar, document title. Parent spec §UI:
+         the platform difference is chrome-only. -->
+    <Grid x:Name="TitleBar" Grid.Row="0" Height="40" Background="{StaticResource DSSurfaceSunken}"
+          BorderBrush="{StaticResource DSBorder}" BorderThickness="{StaticResource DSHairlineBottom}">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="Auto" />
+        <ColumnDefinition Width="Auto" />
+        <ColumnDefinition Width="*" />
+        <ColumnDefinition x:Name="CaptionSpacer" Width="140" />
+      </Grid.ColumnDefinitions>
+      <Image Grid.Column="0" Source="ms-appx:///Assets/AppIcon.png" Width="18" Height="18" Margin="12,0,6,0" />
+      <MenuBar x:Name="Menu" Grid.Column="1" AutomationProperties.AutomationId="menuBar" />
+      <StackPanel x:Name="TitleDrag" Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0" Spacing="8" Background="{StaticResource DSTransparent}">
+        <TextBlock Style="{StaticResource DSHeading}" Text="{x:Bind ViewModel.WindowTitle, Mode=OneWay}" AutomationProperties.AutomationId="documentTitle" />
+        <TextBlock Style="{StaticResource DSSmall}" VerticalAlignment="Center" Text="{x:Bind ViewModel.Subtitle, Mode=OneWay}" AutomationProperties.AutomationId="editorModeSubtitle" />
+      </StackPanel>
+    </Grid>
+
+    <Grid Grid.Row="1">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition x:Name="SidebarColumn" Width="240" MinWidth="0" MaxWidth="420" />
+        <ColumnDefinition Width="*" MinWidth="360" />
+        <ColumnDefinition x:Name="InspectorColumn" Width="380" MinWidth="0" MaxWidth="640" />
+      </Grid.ColumnDefinitions>
+
+      <!-- Media Library Sidebar (ItemListPane) -->
+      <views:MediaLibraryPane x:Name="Sidebar" Grid.Column="0" Document="{x:Bind ViewModel, Mode=OneWay}" />
+
+      <!-- Main Pane -->
+      <Grid Grid.Column="1" BorderBrush="{StaticResource DSBorder}" BorderThickness="{StaticResource DSHairlineLeft}">
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto" />
+          <RowDefinition Height="*" />
+          <RowDefinition Height="Auto" />
+          <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- Editor mode switcher (EditorModeSwitcher) -->
+        <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="4" Margin="16,12,16,8" AutomationProperties.AutomationId="editorModeSwitcher">
+          <ToggleButton x:Name="CueModeButton" Click="OnModeClick" Tag="Cue" IsChecked="{x:Bind ViewModel.IsCueMode, Mode=OneWay}" AutomationProperties.AutomationId="editorModeCue">
+            <StackPanel Orientation="Horizontal" Spacing="6"><FontIcon Glyph="&#xE91F;" FontSize="12" /><TextBlock Text="{views:Loc Key=Cue}" /></StackPanel>
+          </ToggleButton>
+          <ToggleButton x:Name="LyricModeButton" Click="OnModeClick" Tag="Lyric" IsChecked="{x:Bind ViewModel.IsLyricMode, Mode=OneWay}" AutomationProperties.AutomationId="editorModeLyric">
+            <StackPanel Orientation="Horizontal" Spacing="6"><FontIcon Glyph="&#xE8D2;" FontSize="12" /><TextBlock Text="{views:Loc Key=Lyric}" /></StackPanel>
+          </ToggleButton>
+          <ToggleButton x:Name="ShowModeButton" Click="OnModeClick" Tag="Show" IsChecked="{x:Bind ViewModel.IsShowMode, Mode=OneWay}" AutomationProperties.AutomationId="editorModeShow">
+            <StackPanel Orientation="Horizontal" Spacing="6"><FontIcon Glyph="&#xE72E;" FontSize="12" /><TextBlock Text="{views:Loc Key=Show}" /></StackPanel>
+          </ToggleButton>
+        </StackPanel>
+
+        <!-- Preview Pane -->
+        <Grid x:Name="PreviewPane" Grid.Row="1" Margin="16,0,16,12" AutomationProperties.AutomationId="previewPane">
+          <Grid.RowDefinitions>
+            <RowDefinition x:Name="VideoRow" Height="0" />
+            <RowDefinition Height="*" />
+          </Grid.RowDefinitions>
+          <MediaPlayerElement x:Name="VideoSurface" Grid.Row="0" Stretch="Uniform" AreTransportControlsEnabled="False"
+                              AutomationProperties.AutomationId="videoPreview" Margin="0,0,0,8" />
+          <Border Grid.Row="1" CornerRadius="{StaticResource DSRadiusMd}" BorderBrush="{StaticResource DSBorder}" BorderThickness="{StaticResource DSHairline}">
+            <Grid>
+              <controls:WaveformCanvas x:Name="Waveform" ViewModel="{x:Bind ViewModel.Waveform, Mode=OneWay}" />
+              <controls:TimelineBreakdown x:Name="Breakdown" Visibility="Collapsed" />
+              <!-- Notes Overlay (NotesOverlayView) -->
+              <Border x:Name="NotesOverlay" Visibility="Collapsed" VerticalAlignment="Bottom" HorizontalAlignment="Center" MaxWidth="600"
+                      Margin="0,0,0,24" Padding="16,10,16,10" CornerRadius="{StaticResource DSRadiusLg}" Background="{StaticResource DSScrim}"
+                      AutomationProperties.AutomationId="notesOverlay">
+                <TextBlock x:Name="NotesOverlayText" Style="{StaticResource DSBody}" TextWrapping="Wrap" TextTrimming="None" />
+              </Border>
+              <!-- Empty Preview Placeholder (DocumentEmptyState) -->
+              <Button x:Name="EmptyPreview" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Background="{StaticResource DSSurfaceSunken}"
+                      BorderThickness="0" Click="OnImportClick" AutomationProperties.AutomationId="emptyPreview"
+                      Visibility="{x:Bind views:Bind.Collapsed(ViewModel.HasActiveItem), Mode=OneWay}">
+                <StackPanel Spacing="8" HorizontalAlignment="Center">
+                  <FontIcon Glyph="&#xE8B5;" FontSize="32" Foreground="{StaticResource DSTextTertiary}" />
+                  <TextBlock x:Name="EmptyTitle" Style="{StaticResource DSHeading}" HorizontalAlignment="Center" />
+                  <TextBlock x:Name="EmptyMessage" Style="{StaticResource DSSecondary}" HorizontalAlignment="Center" />
+                </StackPanel>
+              </Button>
+            </Grid>
+          </Border>
+        </Grid>
+
+        <!-- LTC Strip -->
+        <Grid x:Name="LtcStrip" Grid.Row="2" Height="28" Visibility="Collapsed" Background="{StaticResource DSPanel}"
+              BorderBrush="{StaticResource DSBorder}" BorderThickness="{StaticResource DSHairlineTop}" AutomationProperties.AutomationId="ltcStrip">
+          <StackPanel Orientation="Horizontal" Spacing="12" Margin="16,0,16,0" VerticalAlignment="Center">
+            <TextBlock Style="{StaticResource DSMonoLabel}" Text="LTC" />
+            <TextBlock x:Name="LtcReadout" Style="{StaticResource DSMonoSmall}" AutomationProperties.AutomationId="smpteTimecode" />
+            <TextBlock x:Name="LtcStatus" Style="{StaticResource DSSmall}" />
+          </StackPanel>
+        </Grid>
+
+        <!-- Transport Bar -->
+        <Grid Grid.Row="3" Height="56" Background="{StaticResource DSPanel}" BorderBrush="{StaticResource DSBorder}" BorderThickness="{StaticResource DSHairlineTop}"
+              AutomationProperties.AutomationId="transportBar">
+          <StackPanel Orientation="Horizontal" Spacing="12" Margin="16,0,16,0" VerticalAlignment="Center">
+            <Button Style="{StaticResource DSQuietButton}" Command="{x:Bind ViewModel.StepPreviousCueCommand}" ToolTipService.ToolTip="{views:Loc Key='Go to Previous Cue'}" AutomationProperties.AutomationId="stepPrevCueButton">
+              <FontIcon Glyph="&#xE892;" FontSize="14" />
+            </Button>
+            <Button Command="{x:Bind ViewModel.PlayPauseCommand}" Width="40" Height="32" CornerRadius="{StaticResource DSRadiusSm}" AutomationProperties.AutomationId="playPauseButton"
+                    Background="{StaticResource DSInk}" Foreground="{StaticResource DSInkOn}">
+              <FontIcon x:Name="PlayGlyph" Glyph="&#xE768;" FontSize="14" />
+            </Button>
+            <Button Style="{StaticResource DSQuietButton}" Command="{x:Bind ViewModel.StepNextCueCommand}" ToolTipService.ToolTip="{views:Loc Key='Go to Next Cue'}" AutomationProperties.AutomationId="stepNextCueButton">
+              <FontIcon Glyph="&#xE893;" FontSize="14" />
+            </Button>
+            <Border Width="1" Height="28" Background="{StaticResource DSBorder}" />
+            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+              <TextBlock Style="{StaticResource DSMonoHero}" Text="{x:Bind ViewModel.Transport.CurrentTimecode, Mode=OneWay}" AutomationProperties.AutomationId="currentTimeReadout" />
+              <TextBlock Style="{StaticResource DSMonoSmall}" VerticalAlignment="Bottom" Margin="0,0,0,3" Text="/" />
+              <TextBlock Style="{StaticResource DSMonoSmall}" VerticalAlignment="Bottom" Margin="0,0,0,3" Text="{x:Bind ViewModel.Transport.TotalTimecode, Mode=OneWay}" AutomationProperties.AutomationId="totalTimeReadout" />
+            </StackPanel>
+            <Border Width="1" Height="28" Background="{StaticResource DSBorder}" />
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock Style="{StaticResource DSSectionHeader}" Text="{x:Bind ViewModel.Transport.NextCueLabel}" />
+              <TextBlock Style="{StaticResource DSMono}" Text="{x:Bind ViewModel.Transport.NextCueText, Mode=OneWay}" AutomationProperties.AutomationId="nextCueCountdown" />
+            </StackPanel>
+            <TextBlock Style="{StaticResource DSMonoSmall}" VerticalAlignment="Center" Foreground="{StaticResource DSCueIndigo}"
+                       Text="{x:Bind ViewModel.Transport.RateText, Mode=OneWay}" AutomationProperties.AutomationId="playbackRateBadge" />
+            <TextBlock Style="{StaticResource DSSmall}" VerticalAlignment="Center" Text="{x:Bind ViewModel.Transport.PlaybackModeText, Mode=OneWay}" AutomationProperties.AutomationId="playbackModeBadge" />
+            <Button x:Name="GoButton" Style="{StaticResource DSPrimaryButton}" Content="GO" Command="{x:Bind ViewModel.GoCommand}"
+                    Visibility="{x:Bind views:Bind.Visible(ViewModel.IsShowMode), Mode=OneWay}" AutomationProperties.AutomationId="showGoButton" />
+          </StackPanel>
+        </Grid>
+      </Grid>
+
+      <!-- Cue List Pane -->
+      <views:CueListPane x:Name="Inspector" Grid.Column="2" Document="{x:Bind ViewModel, Mode=OneWay}" />
+      <views:LyricsPane x:Name="LyricsInspector" Grid.Column="2" Visibility="Collapsed" />
+    </Grid>
+  </Grid>
+</Window>

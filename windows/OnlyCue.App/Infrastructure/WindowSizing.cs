@@ -1,0 +1,30 @@
+using System.Runtime.InteropServices;
+using Microsoft.UI.Xaml;
+
+namespace OnlyCue.App.Infrastructure;
+
+/// <summary><c>AppWindow</c> sizes are physical pixels; OnlyCue's layout is in
+/// DIPs (the macOS design widths). This converts at the window's DPI so a
+/// 1280-wide design opens 1280 DIPs wide on a 150% display too.</summary>
+public static partial class WindowSizing
+{
+    [LibraryImport("user32.dll")]
+    private static partial uint GetDpiForWindow(nint hwnd);
+
+    public static double Scale(Window window)
+    {
+        var dpi = GetDpiForWindow(WinRT.Interop.WindowNative.GetWindowHandle(window));
+        return dpi == 0 ? 1 : dpi / 96.0;
+    }
+
+    public static void ResizeDips(Window window, double width, double height)
+    {
+        var scale = Scale(window);
+        var area = Microsoft.UI.Windowing.DisplayArea.GetFromWindowId(window.AppWindow.Id, Microsoft.UI.Windowing.DisplayAreaFallback.Primary).WorkArea;
+        var w = Math.Min((int)Math.Round(width * scale), area.Width);
+        var h = Math.Min((int)Math.Round(height * scale), area.Height);
+        window.AppWindow.Resize(new Windows.Graphics.SizeInt32(w, h));
+    }
+
+    public static int Physical(Window window, double dips) => (int)Math.Round(dips * Scale(window));
+}

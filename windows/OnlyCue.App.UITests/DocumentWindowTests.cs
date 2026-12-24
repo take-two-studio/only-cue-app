@@ -1,0 +1,137 @@
+using FlaUI.Core.AutomationElements;
+using FlaUI.Core.WindowsAPI;
+using OnlyCue.Core.Document;
+
+namespace OnlyCue.App.UITests;
+
+/// <summary>
+/// The user-visible scenarios of #870, run against the real OnlyCue.exe
+/// (BDD — CLAUDE.md "acceptance criteria … mirrored in UI tests").
+/// Run with <c>ONLYCUE_UI_TESTS=1 dotnet test windows/OnlyCue.App.UITests</c>.
+/// </summary>
+[Collection("ui")]
+public sealed class DocumentWindowTests
+{
+    /// <summary>Copies a fixture next to a fresh document and returns the
+    /// document path, so the media resolves by sibling file name (ADR-036).</summary>
+    private static string MakeDocument(string workDir, Action<CueListDocument>? configure = null)
+    {
+        var media = Path.Combine(workDir, "tone-stereo-60s.m4a");
+        File.Copy(AppSession.FixturePath("tone-stereo-60s.m4a"), media, overwrite: true);
+        var document = CueListDocument.CreateNew();
+        var item = new MediaItem
+        {
+            Id = Guid.NewGuid(),
+            Media = new MediaReference { DisplayName = "tone-stereo-60s.m4a", Kind = MediaKind.Audio, Duration = 60, BookmarkData = WindowsMediaPath.Encode(media) }
+        };
+        document.Model.Items.Add(item);
+        document.Model.ActiveItemId = item.Id;
+        configure?.Invoke(document);
+        var path = Path.Combine(workDir, "Show.cuelist");
+        File.WriteAllBytes(path, CueListDocument.EncodeModel(document.Model));
+        return path;
+    }
+
+    [UiFact]
+    public void Launch_WithoutADocument_ShowsTheStartPage()
+    {
+        using var app = AppSession.Launch();
+
+        Assert.NotNull(app.Find("startView"));
+        Assert.NotNull(app.Find("startNewProject"));
+    }
+
+    [UiFact]
+    public void NewProject_OpensAnEmptyDocumentWindow()
+    {
+        using var app = AppSession.Launch();
+
+        app.Find("startNewProject").AsButton().Invoke();
+
+        Assert.True(app.WaitUntil(() => app.TryFind("emptyPreview", TimeSpan.FromSeconds(1)) is not null));
+        Assert.NotNull(app.Find("cueListEmptyState"));
+    }
+
+    [UiFact]
+    public void OpenAMacDocument_ListsItsMediaAndCues()
+    {
+        // Scenario: open a macOS document on Windows
+        var workDir = Path.Combine(Path.GetTempPath(), "onlycue-ui-" + Guid.NewGuid().ToString("N")[..8]);
+        Directory.CreateDirectory(workDir);
+        var path = MakeDocument(workDir, document =>
+        {
+            var type = document.Model.CuePointTypes[0].Id;
+            document.Model.Items[0].Cues.Add(new Cue { Id = Guid.NewGuid(), TypeId = type, CueNumber = 1, Name = "Lights Up", Time = 2 });
+            document.Model.Items[0].Cues.Add(new Cue { Id = Guid.NewGuid(), TypeId = type, CueNumber = 2, Name = "Verse", Time = 5 });
+        });
+
+        using var app = AppSession.Launch(path);
+
+        Assert.True(app.WaitUntil(() => app.FindAllByIdPrefix("cueRow-").Count == 2));
+        Assert.Single(app.FindAllByIdPrefix("mediaRow-"));
+        Assert.Contains("Show.cuelist", app.Find("documentTitle").Name);
+    }
+
+    [UiFact]
+    public void AddCueKey_AddsACueAtThePlayhead_AndUndoRemovesIt()
+    {
+        // Scenario: plan cues against media
+        var workDir = Path.Combine(Path.GetTempPath(), "onlycue-ui-" + Guid.NewGuid().ToString("N")[..8]);
+        Directory.CreateDirectory(workDir);
+        using var app = AppSession.Launch(MakeDocument(workDir));
+        Assert.True(app.WaitUntil(() => app.TryFind("audioWaveform", TimeSpan.FromSeconds(1)) is not null));
+        app.Find("audioWaveform").Click();
+
+        app.Press(VirtualKeyShort.KEY_M);
+
+        Assert.True(app.WaitUntil(() => app.FindAllByIdPrefix("cueRow-").Count == 1));
+        app.Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_Z);
+        Assert.True(app.WaitUntil(() => app.FindAllByIdPrefix("cueRow-").Count == 0));
+    }
+
+    [UiFact]
+    public void ShowMode_RefusesCueCreationAndShowsGo()
+    {
+        var workDir = Path.Combine(Path.GetTempPath(), "onlycue-ui-" + Guid.NewGuid().ToString("N")[..8]);
+        Directory.CreateDirectory(workDir);
+        using var app = AppSession.Launch(MakeDocument(workDir));
+        app.Find("audioWaveform").Click();
+
+        app.Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_3);
+        Assert.True(app.WaitUntil(() => app.TryFind("showGoButton", TimeSpan.FromSeconds(1)) is not null));
+        app.Press(VirtualKeyShort.KEY_M);
+
+        Assert.Empty(app.FindAllByIdPrefix("cueRow-"));
+        Assert.Contains("Show", app.Find("editorModeSubtitle").Name);
+    }
+
+    [UiFact]
+    public void Space_TogglesPlayback()
+    {
+        var workDir = Path.Combine(Path.GetTempPath(), "onlycue-ui-" + Guid.NewGuid().ToString("N")[..8]);
+        Directory.CreateDirectory(workDir);
+        using var app = AppSession.Launch(MakeDocument(workDir));
+        app.Find("audioWaveform").Click();
+        var before = app.Find("currentTimeReadout").Name;
+
+        app.Press(VirtualKeyShort.SPACE);
+        Thread.Sleep(1500);
+        app.Press(VirtualKeyShort.SPACE);
+
+        Assert.NotEqual(before, app.Find("currentTimeReadout").Name);
+    }
+
+    [UiFact]
+    public void Settings_OpensWithItsTabs()
+    {
+        using var app = AppSession.Launch();
+        app.Find("startNewProject").AsButton().Invoke();
+        app.WaitUntil(() => app.TryFind("emptyPreview", TimeSpan.FromSeconds(1)) is not null);
+
+        app.Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.OEM_COMMA);
+
+        var settings = app.Automation.GetDesktop().FindFirstDescendant(cf => cf.ByAutomationId("settingsWindow"));
+        Assert.True(app.WaitUntil(() =>
+            (settings ??= app.Automation.GetDesktop().FindFirstDescendant(cf => cf.ByAutomationId("settingsWindow"))) is not null));
+    }
+}

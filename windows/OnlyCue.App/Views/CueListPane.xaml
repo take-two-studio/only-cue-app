@@ -1,0 +1,136 @@
+<UserControl
+    x:Class="OnlyCue.App.Views.CueListPane"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:views="using:OnlyCue.App.Views"
+    xmlns:vm="using:OnlyCue.App.ViewModels.Document"
+    AutomationProperties.AutomationId="cueListPane">
+
+  <UserControl.Resources>
+    <Style x:Key="CellBox" TargetType="TextBox">
+      <Setter Property="Background" Value="{StaticResource DSTransparent}" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="4,4,4,4" />
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="MinWidth" Value="0" />
+      <Setter Property="FontFamily" Value="{StaticResource DSFontText}" />
+      <Setter Property="FontSize" Value="{StaticResource DSTextBodySize}" />
+      <Setter Property="Foreground" Value="{StaticResource DSTextPrimary}" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style x:Key="MonoCellBox" TargetType="TextBox" BasedOn="{StaticResource CellBox}">
+      <Setter Property="FontFamily" Value="{StaticResource DSFontMono}" />
+    </Style>
+  </UserControl.Resources>
+
+  <Grid Background="{StaticResource DSPanel}" BorderBrush="{StaticResource DSBorder}" BorderThickness="{StaticResource DSHairlineLeft}">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="*" />
+      <RowDefinition Height="Auto" />
+    </Grid.RowDefinitions>
+
+    <!-- Active Media Name Header -->
+    <TextBlock Grid.Row="0" Style="{StaticResource DSSecondary}" Margin="16,12,16,0" Text="{x:Bind Document.CueList.ActiveMediaName, Mode=OneWay}"
+               AutomationProperties.AutomationId="activeMediaNameHeader" />
+
+    <!-- Playhead Clock (PlayheadClockHeader) -->
+    <Grid Grid.Row="1" Margin="16,8,16,12">
+      <TextBlock Style="{StaticResource DSMonoClock}" HorizontalAlignment="Center" Text="{x:Bind Document.Transport.CurrentTimecode, Mode=OneWay}"
+                 AutomationProperties.AutomationId="playheadClock" />
+      <TextBlock Style="{StaticResource DSMonoLabel}" HorizontalAlignment="Right" VerticalAlignment="Top" Text="{x:Bind Document.Transport.FramerateText, Mode=OneWay}" />
+    </Grid>
+
+    <!-- Section header: CUES · n cues -->
+    <Grid Grid.Row="2" Padding="16,4,16,4" BorderBrush="{StaticResource DSBorder}" BorderThickness="{StaticResource DSHairlineTop}">
+      <TextBlock Style="{StaticResource DSSectionHeader}" Text="{views:Loc Key=CUES}" />
+      <TextBlock Style="{StaticResource DSSmall}" HorizontalAlignment="Right" Text="{x:Bind Document.CueList.CountText, Mode=OneWay}" AutomationProperties.AutomationId="cueCount" />
+    </Grid>
+
+    <!-- Column header -->
+    <Grid Grid.Row="3" Padding="16,6,16,6" ColumnSpacing="8" AutomationProperties.AutomationId="cueListHeader"
+          BorderBrush="{StaticResource DSBorder}" BorderThickness="{StaticResource DSHairlineBottom}">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="10" />
+        <ColumnDefinition Width="52" />
+        <ColumnDefinition Width="*" />
+        <ColumnDefinition Width="60" />
+        <ColumnDefinition Width="96" />
+      </Grid.ColumnDefinitions>
+      <TextBlock Grid.Column="1" Style="{StaticResource DSSectionHeader}" Text="#" />
+      <TextBlock Grid.Column="2" Style="{StaticResource DSSectionHeader}" Text="{views:Loc Key=NAME}" />
+      <TextBlock Grid.Column="3" Style="{StaticResource DSSectionHeader}" Text="{views:Loc Key=FADE}" HorizontalAlignment="Right" />
+      <TextBlock Grid.Column="4" Style="{StaticResource DSSectionHeader}" Text="{views:Loc Key=INFO}" />
+    </Grid>
+
+    <!-- Cue List -->
+    <ListView x:Name="Rows" Grid.Row="4" ItemsSource="{x:Bind Document.CueList.Rows, Mode=OneWay}" SelectionMode="None"
+              IsItemClickEnabled="False" Padding="0,4,0,4" AutomationProperties.AutomationId="cueList">
+      <ListView.ItemContainerStyle>
+        <Style TargetType="ListViewItem">
+          <Setter Property="Padding" Value="0" />
+          <Setter Property="MinHeight" Value="30" />
+          <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        </Style>
+      </ListView.ItemContainerStyle>
+      <ListView.ItemTemplate>
+        <DataTemplate x:DataType="vm:CueRowViewModel">
+          <Grid x:Name="RowRoot" Padding="16,0,16,0" ColumnSpacing="8" Height="30" Opacity="{x:Bind Opacity, Mode=OneWay}"
+                Background="{x:Bind views:CueListPane.RowBackground(Fill, ColorHex), Mode=OneWay}"
+                PointerPressed="OnRowPointerPressed" RightTapped="OnRowRightTapped"
+                AutomationProperties.AutomationId="{x:Bind views:CueListPane.RowId(Id)}"
+                AutomationProperties.Name="{x:Bind Name, Mode=OneWay}">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="10" />
+              <ColumnDefinition Width="52" />
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="60" />
+              <ColumnDefinition Width="96" />
+            </Grid.ColumnDefinitions>
+            <!-- The colour stripe is the row's handle: select + seek. -->
+            <Border Grid.Column="0" Width="4" Height="18" HorizontalAlignment="Left" CornerRadius="{StaticResource DSRadiusStripe}"
+                    Background="{x:Bind views:Bind.Brush(ColorHex), Mode=OneWay}" Tapped="OnStripeTapped"
+                    AutomationProperties.AutomationId="{x:Bind views:CueListPane.StripeId(Id)}" />
+            <TextBox Grid.Column="1" Style="{StaticResource MonoCellBox}" Text="{x:Bind NumberText, Mode=OneWay}" IsReadOnly="{x:Bind IsReadOnly, Mode=OneWay}"
+                     KeyDown="OnCellKeyDown" LostFocus="OnNumberLostFocus" Tag="number"
+                     AutomationProperties.AutomationId="{x:Bind views:CueListPane.CellId('cueNumber', Id)}" />
+            <TextBox Grid.Column="2" Style="{StaticResource CellBox}" Text="{x:Bind Name, Mode=OneWay}" PlaceholderText="{x:Bind NamePlaceholder}" IsReadOnly="{x:Bind IsReadOnly, Mode=OneWay}"
+                     KeyDown="OnCellKeyDown" LostFocus="OnNameLostFocus" Tag="name"
+                     AutomationProperties.AutomationId="{x:Bind views:CueListPane.CellId('cueName', Id)}" />
+            <TextBox Grid.Column="3" Style="{StaticResource MonoCellBox}" TextAlignment="Right" Text="{x:Bind FadeText, Mode=OneWay}" IsReadOnly="{x:Bind IsReadOnly, Mode=OneWay}"
+                     KeyDown="OnCellKeyDown" LostFocus="OnFadeLostFocus" Tag="fade"
+                     AutomationProperties.AutomationId="{x:Bind views:CueListPane.CellId('cueFade', Id)}" />
+            <TextBox Grid.Column="4" Style="{StaticResource CellBox}" Foreground="{StaticResource DSTextSecondary}" Text="{x:Bind Notes, Mode=OneWay}" IsReadOnly="{x:Bind IsReadOnly, Mode=OneWay}"
+                     KeyDown="OnCellKeyDown" LostFocus="OnNotesLostFocus" Tag="info"
+                     AutomationProperties.AutomationId="{x:Bind views:CueListPane.CellId('cueInfo', Id)}" />
+            <!-- Inline number error (CueNumberErrorMessage) -->
+            <Border Grid.Column="1" Grid.ColumnSpan="3" Margin="0,26,0,0" Padding="6,2,6,2" CornerRadius="{StaticResource DSRadiusSm}" Background="{StaticResource DSDanger}"
+                    Visibility="{x:Bind views:Bind.VisibleIfText(NumberError), Mode=OneWay}" HorizontalAlignment="Left" Canvas.ZIndex="10">
+              <TextBlock Style="{StaticResource DSSmall}" Foreground="{StaticResource DSInkOn}" Text="{x:Bind NumberError, Mode=OneWay}" />
+            </Border>
+          </Grid>
+        </DataTemplate>
+      </ListView.ItemTemplate>
+    </ListView>
+
+    <!-- Cue List Empty State -->
+    <StackPanel Grid.Row="4" Spacing="8" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="16"
+                Visibility="{x:Bind views:Bind.Visible(Document.CueList.IsEmpty), Mode=OneWay}" AutomationProperties.AutomationId="cueListEmptyState">
+      <FontIcon Glyph="&#xE8FD;" FontSize="28" Foreground="{StaticResource DSTextTertiary}" />
+      <TextBlock Style="{StaticResource DSHeading}" HorizontalAlignment="Center" Text="{x:Bind Document.CueList.EmptyTitle, Mode=OneWay}" />
+      <TextBlock Style="{StaticResource DSSecondary}" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" TextTrimming="None"
+                 Text="{x:Bind Document.CueList.EmptyMessage, Mode=OneWay}" />
+    </StackPanel>
+
+    <!-- Footer: Show-mode GO-by-type picker, or Manage Types… -->
+    <Grid Grid.Row="5" Padding="16,6,16,6" BorderBrush="{StaticResource DSBorder}" BorderThickness="{StaticResource DSHairlineTop}">
+      <ComboBox x:Name="GoTypePicker" HorizontalAlignment="Left" MinWidth="160" SelectionChanged="OnGoTypeChanged"
+                Visibility="{x:Bind views:Bind.Visible(Document.IsShowMode), Mode=OneWay}" AutomationProperties.AutomationId="showGoTypePicker" />
+      <HyperlinkButton Style="{StaticResource DSLinkButton}" HorizontalAlignment="Right" Content="{views:Loc Key='Manage Types…'}" Click="OnManageTypes"
+                       Visibility="{x:Bind views:Bind.Collapsed(Document.IsShowMode), Mode=OneWay}" AutomationProperties.AutomationId="manageTypesButton" />
+    </Grid>
+  </Grid>
+</UserControl>
