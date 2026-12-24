@@ -9,6 +9,7 @@ using OnlyCue.App.Views;
 using OnlyCue.Core;
 using OnlyCue.Core.Document;
 using OnlyCue.Core.Ma2;
+using OnlyCue.Core.Settings;
 
 namespace OnlyCue.App.Infrastructure;
 
