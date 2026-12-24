@@ -125,4 +125,90 @@ final class LTCFullFileAnalysisTests: XCTestCase {
         let result = try await LTCAudioReader.analyzeFullFile(from: url, channel: 7)
         XCTAssertNil(result)
     }
+
+    // MARK: - Damaged stretches (#864)
+
+    private func seconds(of frame: LTCDecoder.DecodedFrame?) throws -> Double {
+        Double(try XCTUnwrap(frame).startSample) / sampleRate
+    }
+
+    /// `samples` with the given stretches, in seconds, made undecodable.
+    private func damaging(_ samples: [Float], _ stretches: [ClosedRange<Double>]) -> [Float] {
+        var output = samples
+        for stretch in stretches {
+            for index in Int(stretch.lowerBound * sampleRate)..<Int(stretch.upperBound * sampleRate) {
+                output[index] = 0
+            }
+        }
+        return output
+    }
+
+    /// Programme bleed can cost seconds of frames. The stripe is still the same
+    /// one when the timecode after the gap agrees with the time that passed.
+    func test_analyzeFullFile_continuesPastAStretchItCannotRead() async throws {
+        let ltc = LTCFrameStream(startTimecode: tc(8, 0, 0, 0), sampleRate: sampleRate).samples(frameCount: 180)
+        let url = try writeWav(damaging(ltc, [2.0...3.5]), sampleRate: sampleRate)
+        defer { try? FileManager.default.removeItem(at: url) }
+
+        let result = try await LTCAudioReader.analyzeFullFile(from: url, channel: 0)
+
+        XCTAssertEqual(try seconds(of: result?.frames.last), 6.0, accuracy: 0.1)
+    }
+
+    /// Damage can also read back as the next timecode at the wrong moment.
+    /// Accepting it would put every real frame after it out of step.
+    func test_analyzeFullFile_ignoresTheNextTimecodeAtTheWrongTime() async throws {
+        let ltc = LTCFrameStream(startTimecode: tc(8, 0, 0, 0), sampleRate: sampleRate).samples(frameCount: 180)
+        var damaged = damaging(ltc, [2.0...3.5])
+        let late = LTCFrameStream(startTimecode: tc(8, 0, 1, 27), sampleRate: sampleRate).samples(frameCount: 6)
+        damaged.replaceSubrange(120_000..<(120_000 + late.count), with: late)
+        let url = try writeWav(damaged, sampleRate: sampleRate)
+        defer { try? FileManager.default.removeItem(at: url) }
+
+        let result = try await LTCAudioReader.analyzeFullFile(from: url, channel: 0)
+
+        XCTAssertEqual(try seconds(of: result?.frames.last), 6.0, accuracy: 0.1)
+    }
+
+    /// A splice jumps to a timecode the elapsed time does not explain.
+    func test_analyzeFullFile_stopsAtASplice() async throws {
+        let first = LTCFrameStream(startTimecode: tc(8, 0, 0, 0), sampleRate: sampleRate).samples(frameCount: 60)
+        let second = LTCFrameStream(startTimecode: tc(10, 0, 0, 0), sampleRate: sampleRate).samples(frameCount: 60)
+        let url = try writeWav(first + second, sampleRate: sampleRate)
+        defer { try? FileManager.default.removeItem(at: url) }
+
+        let result = try await LTCAudioReader.analyzeFullFile(from: url, channel: 0)
+
+        XCTAssertEqual(try seconds(of: result?.frames.last), 2.0, accuracy: 0.1)
+    }
+
+    /// Damage at the very start can read back as a valid but wrong timecode.
+    /// Anchoring on it would put the whole clip on the wrong time.
+    func test_misreadFirstFrame_isNotTheAnchor() async throws {
+        let stray = LTCFrameStream(startTimecode: tc(12, 2, 0, 25), sampleRate: sampleRate).samples(frameCount: 2)
+        let silence = [Float](repeating: 0, count: Int(sampleRate / 2))
+        let ltc = LTCFrameStream(startTimecode: tc(8, 0, 0, 0), sampleRate: sampleRate).samples(frameCount: 90)
+        let url = try writeWav(stray + silence + ltc, sampleRate: sampleRate)
+        defer { try? FileManager.default.removeItem(at: url) }
+
+        let detected = try await LTCAudioReader.detectTimecodes(from: url)
+        let measured = try await LTCAudioReader.analyzeFullFile(from: url, channel: 0)
+
+        XCTAssertEqual(detected?.frames.first?.timecode.hours, 8)
+        XCTAssertEqual(measured?.frames.first?.timecode.hours, 8)
+        XCTAssertEqual(try seconds(of: measured?.frames.last), Double(stray.count) / sampleRate + 3.5, accuracy: 0.1)
+    }
+
+    /// 29.97 fps timecode reads as 30 and slips a frame every 33 s. Measured from
+    /// the anchor, the first gap after that would end the range.
+    func test_analyzeFullFile_toleratesSlowDriftAcrossGaps() async throws {
+        let ltc = LTCFrameStream(startTimecode: tc(8, 0, 0, 0), sampleRate: sampleRate * 1.001)
+            .samples(frameCount: 2_400)
+        let url = try writeWav(damaging(ltc, [20.0...21.0, 50.0...51.0, 70.0...71.0]), sampleRate: sampleRate)
+        defer { try? FileManager.default.removeItem(at: url) }
+
+        let result = try await LTCAudioReader.analyzeFullFile(from: url, channel: 0)
+
+        XCTAssertEqual(try seconds(of: result?.frames.last), 80.0, accuracy: 0.2)
+    }
 }
