@@ -88,6 +88,7 @@ public sealed partial class DocumentViewModel : ObservableObject, IDisposable
     partial void OnLtcOutputEnabledChanged(bool value)
     {
         Timecode.OnDocumentChanged();
+        Waveform.RefreshMarkers();
         Timecode.Tick(Engine.CurrentTime);
     }
 

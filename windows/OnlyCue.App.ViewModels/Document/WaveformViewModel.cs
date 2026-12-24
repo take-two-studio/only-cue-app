@@ -15,6 +15,10 @@ public sealed record LyricMarker(Guid Id, double Time, string Text);
 /// <summary>A tempo-grid line (<c>TempoGridOverlay</c>).</summary>
 public sealed record GridLine(double Time, bool IsDownbeat);
 
+/// <summary>The LTC strip under the waveform (v0.10–v0.13): the clip's start
+/// timecode and framerate for the ruler, and its per-clip mute.</summary>
+public sealed record LtcStripInfo(int StartTimecodeFrames, OnlyCue.Core.SmpteFramerate Framerate, bool IsMuted);
+
 /// <summary>The Waveform View state: envelope, zoom, markers, playhead.</summary>
 public sealed partial class WaveformViewModel : ObservableObject
 {
@@ -81,6 +85,25 @@ public sealed partial class WaveformViewModel : ObservableObject
 
     public bool MarkersEditable => _owner.EditorMode.CueMarkersEditable();
 
+    /// <summary>Lyric mode: the lyric lane takes clicks (drop the cursor line) and
+    /// chip drags (retime).</summary>
+    public bool LyricsEditable => _owner.EditorMode.LyricsEditable();
+
+    [ObservableProperty]
+    private LtcStripInfo? _ltcStrip;
+
+    public void PlaceLyricAt(double time) => _owner.Lyrics.StampAt(Math.Clamp(time, 0, Duration));
+
+    public void MoveLyric(Guid id, double time) => _owner.Lyrics.Retime(id, Math.Clamp(time, 0, Duration));
+
+    public void ToggleLtcMute()
+    {
+        if (_owner.ActiveItem is { } item)
+        {
+            OnlyCue.Core.Commands.CueCommands.SetLtcMuted(item.Id, !item.LtcMuted, _owner.Document, _owner.Undo);
+        }
+    }
+
     partial void OnShowTempoGridChanged(bool value) => RefreshMarkers();
 
     partial void OnDataChanged(WaveformData? value) => OnPropertyChanged(nameof(Duration));
@@ -96,6 +119,7 @@ public sealed partial class WaveformViewModel : ObservableObject
         var item = _owner.ActiveItem;
         if (item is null)
         {
+            LtcStrip = null;
             Markers = [];
             LyricMarkers = [];
             GridLines = [];
@@ -131,8 +155,12 @@ public sealed partial class WaveformViewModel : ObservableObject
             GridLines = [];
         }
 
+        LtcStrip = _owner.Timecode.ShowsLtcStrip
+            ? new LtcStripInfo(item.StartTimecodeFrames, model.TimecodeSettings.Framerate, item.LtcMuted)
+            : null;
         OnPropertyChanged(nameof(Duration));
         OnPropertyChanged(nameof(MarkersEditable));
+        OnPropertyChanged(nameof(LyricsEditable));
     }
 
     /// <summary>Asks the view to scroll <paramref name="time"/> into sight (a zoomed
