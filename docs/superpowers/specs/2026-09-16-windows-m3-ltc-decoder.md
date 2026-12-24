@@ -52,7 +52,9 @@ The comparator starts at `state == 0`; the first latch sets the state **without*
 
 `reference` is the RMS of the **entire** buffer and the floor is checked against it once. A port that windows the RMS re-introduces #793 (a block of pure noise has an RMS equal to the noise, so its threshold collapses to the noise floor). Pinned by a case with a loud LTC region and a long silent lead-in: the global reference must still clear the floor and the silence must still produce no transitions.
 
-### 5. `estimateHalfBitSamples` — strict `<`, mean not median
+### 5. `estimateHalfBitSamples` — dominant cluster, mean not median
+
+> **Superseded by #864.** The estimate is no longer anchored on the shortest interval, because programme audio bleeding into the LTC channel adds a few spurious short ones and collapses it. It now takes the whole-number period whose cluster (every interval within about a fifth of it) is the most common, ties to the shorter, and settles it on that cluster's arithmetic mean. It moves to half of that when the half's cluster holds at least a quarter as many intervals. The width matters: a ±1-sample window reads blurred 24 fps as 25 and loses LTC whose rising and falling edges are a sample apart. On every clean signal in the matrix the value is bit-identical. Pinned by the `programme-bleed` case. The original contract is kept below for history.
 
 `intervals.filter { Double($0) < 1.5 * Double(smallest) }`, then the arithmetic **mean** of that cluster. Strict `<`, so an interval at exactly `1.5 × smallest` is excluded. At 48 kHz / 24 fps the half-bit is exactly 12.5 samples, so intervals alternate 12 and 13 and the cluster boundary is 18.0 — no tie there — but at 44.1 kHz the intervals spread and the boundary is reachable. A port using `<=`, or a median, or integer division for the mean, differs.
 
@@ -90,7 +92,7 @@ A frame with a good sync word but **bad parity** is not merely dropped: it consu
 
 ### 9. Guard arithmetic at the entry
 
-`transitions.count >= 3`, `bits.count >= 80`, `smallest > 0`, `sampleRate > 0` (a `precondition` on macOS → `ArgumentOutOfRangeException` in C#, per the convention slices 1 and 2 established).
+`transitions.count >= 3`, `bits.count >= 80`, `smallest > 0` (removed by #864: non-positive intervals are not counted), `sampleRate > 0` (a `precondition` on macOS → `ArgumentOutOfRangeException` in C#, per the convention slices 1 and 2 established).
 
 ## Contract format — `golden/ltc-decode-v1.json`
 
