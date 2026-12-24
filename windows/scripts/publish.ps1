@@ -8,8 +8,8 @@
   machine needs no install. MSIX + signing waits on a certificate.
 
 .EXAMPLE
-  pwsh windows/scripts/publish.ps1
-  pwsh windows/scripts/publish.ps1 -Version 0.2.0
+  powershell -ExecutionPolicy Bypass -File windows/scripts/publish.ps1
+  powershell -ExecutionPolicy Bypass -File windows/scripts/publish.ps1 -Version 0.2.0
 #>
 param(
     [string]$Version = "",
