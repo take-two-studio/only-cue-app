@@ -399,7 +399,8 @@ public sealed class MtcOutputTests
 
         Assert.True(output.IsRunning);
         Assert.Equal("Interface Out", output.ConnectedName);
-        Assert.Equal((0UL, MtcFrame.FullFrameBytes(start)), (Port.Sent[0].Timestamp, Port.Sent[0].Bytes));
+        Assert.Equal(0UL, Port.Sent[0].Timestamp);
+        Assert.Equal(MtcFrame.FullFrameBytes(start), Port.Sent[0].Bytes);
         var quarterFrames = Port.Sent.Skip(1).ToList();
         Assert.Equal(20, quarterFrames.Count); // 0.2 s × 25 fps × 4
         for (var piece = 0; piece < quarterFrames.Count; piece++)
