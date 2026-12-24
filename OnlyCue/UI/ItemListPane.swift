@@ -76,8 +76,6 @@ struct ItemListPane: View {
                         document: document,
                         undoManager: undoManager
                     )
-                    // The cached answer was computed for the old selection.
-                    StripedTimecodeCache.shared.invalidate(editing.item.id)
                 }
             )
         }

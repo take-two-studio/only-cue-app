@@ -17,16 +17,58 @@ extension EnvironmentValues {
     }
 }
 
+private struct LTCExcludedChannelEnvironmentKey: EnvironmentKey {
+    static let defaultValue: Int? = nil
+}
+
+extension EnvironmentValues {
+    /// The channel kept out of the active clip's waveform and music-only
+    /// playback. Separate from `stripedTimecode` because a channel the user
+    /// named is excluded even when it carries no readable timecode (#864).
+    var ltcExcludedChannel: Int? {
+        get { self[LTCExcludedChannelEnvironmentKey.self] }
+        set { self[LTCExcludedChannelEnvironmentKey.self] = newValue }
+    }
+}
+
+/// What a clip's LTC answer depends on. Keying `.task` on the selection as well
+/// as the id is what makes a channel change — or its undo — reach the active
+/// clip without switching away and back (#864). The bookmark covers a relink, which
+/// swaps the audio behind an unchanged id.
+struct StripedTimecodeKey: Hashable {
+    let itemID: MediaItem.ID?
+    let selection: LTCChannelSelection?
+    let bookmark: Data?
+
+    init(_ item: MediaItem?) {
+        itemID = item?.id
+        selection = item?.ltcChannelSelection
+        bookmark = item?.media.bookmarkData
+    }
+}
+
 private struct StripedTimecodeHost: ViewModifier {
     let item: MediaItem?
     let document: CueListDocument
     @State private var track: StripedTimecodeTrack?
+    @State private var channelCount: Int?
+
+    private var excludedChannel: Int? {
+        LTCChannelFilter.excludedChannel(
+            selection: item?.ltcChannelSelection ?? .auto, track: track, channelCount: channelCount
+        )
+    }
 
     func body(content: Content) -> some View {
         content
             .environment(\.stripedTimecode, track)
-            .task(id: item?.id) {
+            .environment(\.ltcExcludedChannel, excludedChannel)
+            .task(id: StripedTimecodeKey(item)) {
                 track = nil
+                channelCount = nil
+                let count = await MediaImporter.audioChannelCount(for: item)
+                guard !Task.isCancelled else { return }
+                channelCount = count > 0 ? count : nil
                 let decoded = await MediaImporter.stripedTimecode(for: item)
                 // The scan can outlive its clip: switching from a slow file (LTC
                 // late on the last of 8 channels) to one with a cached answer
@@ -40,14 +82,10 @@ private struct StripedTimecodeHost: ViewModifier {
                 if let decoded, let item, item.rememberedLTC == nil {
                     CueCommands.rememberLTC(decoded, forItemID: item.id, document: document)
                 }
-                // `.none` is the user asserting this file carries no LTC, so it
-                // has to suppress the *remembered* track too. Clearing it
-                // instead would be wrong: the selection is authored and the
-                // remembered track is derived, and deselecting "No LTC" must
-                // bring the measured answer back (#793).
-                let deniesLTC = item?.ltcChannelSelection.deniesLTC ?? false
                 track = LTCFallback.resolve(
-                    detected: decoded, remembered: deniesLTC ? nil : item?.rememberedLTC
+                    detected: decoded,
+                    remembered: item?.rememberedLTC,
+                    selection: item?.ltcChannelSelection ?? .auto
                 )
 
                 // Phase 2 (#793): the windowed scan can bound only the start. Now that
@@ -69,7 +107,7 @@ private struct StripedTimecodeHost: ViewModifier {
                 // was decoding and this result is stale.
                 guard document.model.items.first(where: { $0.id == item.id })?
                     .rememberedLTC?.ltcChannel == refined.ltcChannel else { return }
-                StripedTimecodeCache.shared.store(refined, for: item.id)
+                StripedTimecodeCache.shared.store(refined, for: item.id, selection: item.ltcChannelSelection)
                 CueCommands.refineRememberedLTC(refined, forItemID: item.id, document: document)
                 track = refined
             }

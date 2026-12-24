@@ -291,6 +291,26 @@
         }
       }
     },
+    "Auto": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自動"
+          }
+        }
+      }
+    },
+    "Auto (detected: %@)": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自動（偵測到：%@）"
+          }
+        }
+      }
+    },
     "Auto-Scroll Waveform": {
       "localizations": {
         "zh-Hant": {
@@ -481,12 +501,32 @@
         }
       }
     },
+    "Channel": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "聲道"
+          }
+        }
+      }
+    },
     "Channel %lld": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
             "value": "聲道 %lld"
+          }
+        }
+      }
+    },
+    "Channel %lld filtered · no readable timecode": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已濾除聲道 %lld · 沒有可讀的 timecode"
           }
         }
       }
@@ -777,6 +817,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "偵測"
+          }
+        }
+      }
+    },
+    "Detected · %@ · %@": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已偵測 · %1$@ · %2$@"
+          }
+        }
+      }
+    },
+    "Detecting…": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "偵測中…"
           }
         }
       }
@@ -1091,6 +1151,16 @@
         }
       }
     },
+    "from %@": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自 %@ 起"
+          }
+        }
+      }
+    },
     "GO": {
       "localizations": {
         "zh-Hant": {
@@ -1401,6 +1471,36 @@
         }
       }
     },
+    "Left": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "左聲道"
+          }
+        }
+      }
+    },
+    "Left channel filtered · no readable timecode": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已濾除左聲道 · 沒有可讀的 timecode"
+          }
+        }
+      }
+    },
+    "LTC": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LTC"
+          }
+        }
+      }
+    },
     "LTC output level": {
       "localizations": {
         "zh-Hant": {
@@ -1691,6 +1791,16 @@
         }
       }
     },
+    "No LTC": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無 LTC"
+          }
+        }
+      }
+    },
     "No MIDI input connected — choose one in Settings → MIDI.": {
       "localizations": {
         "zh-Hant": {
@@ -1771,6 +1881,16 @@
         }
       }
     },
+    "No readable timecode": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "沒有可讀的 timecode"
+          }
+        }
+      }
+    },
     "No recent projects": {
       "localizations": {
         "zh-Hant": {
@@ -1797,6 +1917,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "無"
+          }
+        }
+      }
+    },
+    "Not found": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "找不到"
           }
         }
       }
@@ -1881,12 +2011,12 @@
         }
       }
     },
-    "Off = music only (mutes the detected timecode channel)": {
+    "Off = music only (mutes the LTC channel)": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "關閉 = 僅音樂（靜音偵測到的 timecode 聲道）"
+            "value": "關閉 = 僅音樂（靜音 LTC 聲道）"
           }
         }
       }
@@ -2161,6 +2291,16 @@
         }
       }
     },
+    "Re-detect": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新偵測"
+          }
+        }
+      }
+    },
     "Read the docs on GitHub ↗": {
       "localizations": {
         "zh-Hant": {
@@ -2257,6 +2397,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "重新連結媒體…"
+          }
+        }
+      }
+    },
+    "Remembered · %@ · %@": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已記住 · %1$@ · %2$@"
           }
         }
       }
@@ -2427,6 +2577,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "回復預設值"
+          }
+        }
+      }
+    },
+    "Right": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "右聲道"
+          }
+        }
+      }
+    },
+    "Right channel filtered · no readable timecode": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已濾除右聲道 · 沒有可讀的 timecode"
           }
         }
       }
@@ -2781,6 +2951,16 @@
         }
       }
     },
+    "Status": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "狀態"
+          }
+        }
+      }
+    },
     "Supported address patterns": {
       "localizations": {
         "zh-Hant": {
@@ -3067,6 +3247,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Timecode 插槽"
+          }
+        }
+      }
+    },
+    "to %@": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "至 %@"
           }
         }
       }

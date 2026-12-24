@@ -16,9 +16,9 @@ import SwiftUI
 /// `type_body_length` cap.
 ///
 /// It is also the single owner of the source-audio *music-only* tap on the plain
-/// `AVPlayer` path: when a clip has striped LTC and its per-clip mode is
-/// music-only (`playsOriginalSourceAudio == false`), and the program-audio tap is
-/// NOT active, it installs a `MusicOnlyTap` to silence the LTC channel in place.
+/// `AVPlayer` path: when a clip has an LTC channel — detected, or named by the
+/// user whether or not it decodes (#864) — and its per-clip mode is music-only
+/// (`playsOriginalSourceAudio == false`), and the program-audio tap is NOT active, it installs a `MusicOnlyTap` to silence the LTC channel in place.
 /// The two taps are mutually exclusive — at most one is ever on `item.audioMix`.
 ///
 /// Attached via `.ltcOutput(engine:document:)`.
@@ -39,13 +39,30 @@ private struct LTCOutputHost: ViewModifier {
     /// track is decoded via the shared cache (so it does not re-scan when
     /// `StripedTimecodeHost` already scanned the same clip).
     @State private var musicOnlyTap: MusicOnlyTap?
+    /// The tap already on an item that is about to enter the player. Separate from
+    /// `musicOnlyTap`, which is still filtering the outgoing clip.
+    @State private var preparedTap: MusicOnlyTap?
     @State private var stripedTrack: StripedTimecodeTrack?
+
+    /// The channel to filter from the player's current item. Follows the active
+    /// clip only once that clip is the one loaded: until then the outgoing clip is
+    /// still audible and must keep its own filter (#864).
+    @State private var filteredChannel: Int?
 
     /// A `currentTime` jump larger than this between observations is treated as a
     /// seek (normal playback advances ~0.1 s per tick).
     private let seekThreshold: TimeInterval = 1.0
 
     private var timecodeSettings: ProjectTimecodeSettings { document.model.timecodeSettings }
+
+    /// The channel to keep out of the active clip's playback. The channel count
+    /// is not needed: both taps leave mono and out-of-range channels alone.
+    private var excludedChannel: Int? {
+        guard let item = document.model.activeItem, !item.playsOriginalSourceAudio else { return nil }
+        return LTCChannelFilter.excludedChannel(
+            selection: item.ltcChannelSelection, track: stripedTrack, channelCount: nil
+        )
+    }
 
     func body(content: Content) -> some View {
         content
@@ -70,33 +87,43 @@ private struct LTCOutputHost: ViewModifier {
             .onChange(of: document.model.activeItem?.ltcMuted ?? false) { _, newMuted in
                 output.setLTCMuted(newMuted)
             }
-            .task(id: document.model.activeItem?.id) {
+            .task(id: StripedTimecodeKey(document.model.activeItem)) {
                 // Decode the active clip's striped LTC (shared cache), mirroring
-                // `StripedTimecodeHost`, then re-decide which tap to install.
-                stripedTrack = nil
+                // `StripedTimecodeHost`. Start from the remembered track so going
+                // back to Auto does not let the tone through while the scan runs.
+                let item = document.model.activeItem
+                stripedTrack = LTCFallback.resolve(
+                    detected: nil,
+                    remembered: item?.rememberedLTC,
+                    selection: item?.ltcChannelSelection ?? .auto
+                )
                 // Resolve via the remembered-LTC fallback (#754): a flaky scan
                 // must not drop the music-only tap and bleed the tone to the room.
-                let decoded = await MediaImporter.resolvedStripedTimecode(for: document.model.activeItem)
+                let decoded = await MediaImporter.resolvedStripedTimecode(for: item)
                 guard !Task.isCancelled else { return }
                 stripedTrack = decoded
-                refresh(playing: engine.isPlaying)
             }
-            .onChange(of: document.model.activeItem?.playsOriginalSourceAudio ?? false) { _, _ in
-                refresh(playing: engine.isPlaying)
+            // Covers a channel selection (and its undo), a finished scan, and the
+            // source-audio toggle. Only the filter depends on these, so the LTC
+            // engine keeps running: a restart is a dropout at the console.
+            .onChange(of: excludedChannel) { _, _ in
+                updateFilter()
             }
-            .onChange(of: engine.player.currentItem) { _, _ in
+            .onChange(of: engine.loadedItem, initial: true) { _, _ in
                 // Install the music-only tap when a clip loads even while paused:
                 // `attach` is async, so gating it on play would leak LTC on the
                 // first rendered frames.
                 refresh(playing: engine.isPlaying)
             }
+            .onAppear { engine.prepareItem = { await prepare($0, for: $1) } }
             .onDisappear { teardown() }
     }
 
     /// The single decision point for the LTC engine transport and for which of
     /// the two mutually-exclusive taps is on `item.audioMix`.
     private func refresh(playing: Bool) {
-        let item = engine.player.currentItem
+        adoptPreparedTap()
+        let item = engine.loadedItem
         let mediaItem = document.model.activeItem
         let routing = routingStore.settings
         let ltcOutputActive = playing && routing.isComplete && mediaItem != nil
@@ -119,31 +146,74 @@ private struct LTCOutputHost: ViewModifier {
             // Program-audio path: the LTC engine replays the program audio, so the
             // music-only source tap must yield the audioMix to `ProgramAudioTap`.
             removeMusicOnlyTap()
+            if engine.loadedClipID == mediaItem?.id { filteredChannel = excludedChannel }
             installTap(on: item)
             engine.setAudioMuted(true)
         } else {
             removeTap()
             engine.setAudioMuted(false)
+            updateFilter()
+        }
+    }
+
+    /// Filters `item` before it enters the player. Goes by the selection and the
+    /// remembered track: an Auto clip never scanned before has neither, and is
+    /// filtered once its scan finds the channel.
+    private func prepare(_ item: AVPlayerItem, for clipID: MediaItem.ID?) async {
+        preparedTap?.detach()
+        preparedTap = nil
+        guard let mediaItem = document.model.items.first(where: { $0.id == clipID }),
+              !mediaItem.playsOriginalSourceAudio,
+              let channel = LTCChannelFilter.excludedChannel(
+                selection: mediaItem.ltcChannelSelection,
+                track: LTCFallback.resolve(
+                    detected: nil, remembered: mediaItem.rememberedLTC, selection: mediaItem.ltcChannelSelection
+                ),
+                channelCount: nil
+              ) else { return }
+        let tap = MusicOnlyTap(ltcChannel: channel)
+        preparedTap = tap
+        await tap.attach(to: item)
+    }
+
+    /// Takes over the prepared tap once its item is the one in the player.
+    private func adoptPreparedTap() {
+        guard let preparedTap, let item = engine.loadedItem, preparedTap.attachedItem === item else { return }
+        removeMusicOnlyTap()
+        musicOnlyTap = preparedTap
+        filteredChannel = preparedTap.ltcChannel
+        self.preparedTap = nil
+    }
+
+    /// Brings whichever tap is in use in line with the channel to filter. Leaves
+    /// it alone while the next clip is still loading.
+    private func updateFilter() {
+        adoptPreparedTap()
+        guard engine.loadedClipID == document.model.activeItem?.id else { return }
+        let changed = filteredChannel != excludedChannel
+        filteredChannel = excludedChannel
+        guard let item = engine.loadedItem else {
+            removeMusicOnlyTap()
+            return
+        }
+        if programTap != nil {
+            if changed { installTap(on: item) }
+        } else if let filteredChannel {
             // Plain path: mute the source LTC channel when the clip is music-only.
-            if let item, let mediaItem, let track = stripedTrack,
-               !mediaItem.playsOriginalSourceAudio {
-                installMusicOnlyTap(on: item, ltcChannel: track.ltcChannel)
-            } else {
-                removeMusicOnlyTap()
-            }
+            installMusicOnlyTap(on: item, ltcChannel: filteredChannel)
+        } else {
+            removeMusicOnlyTap()
         }
     }
 
     private func installTap(on item: AVPlayerItem) {
         removeTap()
-        // Music-only mode: exclude the striped LTC channel from the program audio
-        // fed to the routed Track channels — the same decision the plain path makes.
-        let musicOnlyChannel = (document.model.activeItem?.playsOriginalSourceAudio == false)
-            ? stripedTrack?.ltcChannel : nil
+        // Music-only mode: exclude the LTC channel from the program audio fed to
+        // the routed Track channels — the same decision the plain path makes.
         let tap = ProgramAudioTap(
             ring: programRing,
             renderSampleRate: output.currentRenderSampleRate ?? 48_000,
-            ltcChannel: musicOnlyChannel
+            ltcChannel: filteredChannel
         )
         programTap = tap
         Task { @MainActor in
@@ -180,6 +250,9 @@ private struct LTCOutputHost: ViewModifier {
     }
 
     private func teardown() {
+        engine.prepareItem = nil
+        preparedTap?.detach()
+        preparedTap = nil
         output.stop()
         removeTap()
         removeMusicOnlyTap()

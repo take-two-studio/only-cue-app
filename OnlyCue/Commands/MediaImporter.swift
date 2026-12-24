@@ -92,7 +92,7 @@ enum MediaImporter {
                 let refreshed = try Bookmarks.create(for: resolution.url)
                 CueCommands.refreshBookmark(itemID: item.id, to: refreshed, in: document)
             }
-            await engine.load(asset: asset)
+            await engine.load(asset: asset, for: item.id)
         } catch {
             // The bookmark wouldn't resolve (moved file, or a project opened on
             // another install/version where the security-scoped bookmark is
@@ -132,7 +132,7 @@ enum MediaImporter {
         _ = try await asset.load(.duration)
         let refreshed = try Bookmarks.create(for: url)
         CueCommands.refreshBookmark(itemID: item.id, to: refreshed, in: document)
-        await engine.load(asset: asset)
+        await engine.load(asset: asset, for: item.id)
     }
 
     static func mediaKind(for url: URL) -> MediaKind? {
@@ -156,13 +156,18 @@ enum MediaImporter {
     /// this so a flaky scan can't silently drop them.
     @MainActor
     static func resolvedStripedTimecode(for item: MediaItem?) async -> StripedTimecodeTrack? {
-        LTCFallback.resolve(detected: await stripedTimecode(for: item), remembered: item?.rememberedLTC)
+        guard let item else { return nil }
+        return LTCFallback.resolve(
+            detected: await stripedTimecode(for: item),
+            remembered: item.rememberedLTC,
+            selection: item.ltcChannelSelection
+        )
     }
 
     @MainActor
     static func stripedTimecode(for item: MediaItem?) async -> StripedTimecodeTrack? {
         guard let item else { return nil }
-        return await StripedTimecodeCache.shared.track(for: item.id) {
+        return await StripedTimecodeCache.shared.track(for: item.id, selection: item.ltcChannelSelection) {
             switch item.ltcChannelSelection {
             case .none:
                 // The user asserted there is none. Believe them and skip the scan.

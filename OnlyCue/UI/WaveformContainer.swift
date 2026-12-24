@@ -3,7 +3,7 @@ import QuartzCore
 import SwiftUI
 
 /// Load key for `WaveformContainer`'s generation task. Captures both the asset
-/// URL and the detected LTC channel index so the task re-fires when async LTC
+/// URL and the excluded LTC channel index so the task re-fires when async LTC
 /// detection resolves after the clip loads. Without the channel in the key the
 /// waveform renders all-channel on first load and never refreshes to music-only
 /// when detection arrives (#715).
@@ -68,11 +68,11 @@ struct WaveformContainer: View {
     /// Device pixel scale — the follow offset is snapped to this grid so the
     /// waveform envelope translates without sub-pixel resampling (shimmer, #677).
     @Environment(\.displayScale) var displayScale
-    /// The LTC track detected on the active clip — nil when no LTC is present.
-    /// Used to exclude the timecode channel from the rendered waveform peaks so
-    /// the display shows music only (#715). The nil path is byte-identical to
-    /// the pre-#715 all-channel downmix (Task 3 guarantee).
-    @Environment(\.stripedTimecode) private var stripedTimecode
+    /// The active clip's LTC channel, detected or named by the user (#864) —
+    /// nil when there is none. Excluded from the rendered waveform peaks so the
+    /// display shows music only (#715). The nil path is byte-identical to the
+    /// pre-#715 all-channel downmix (Task 3 guarantee).
+    @Environment(\.ltcExcludedChannel) private var ltcExcludedChannel
 
     var body: some View {
         Group {
@@ -90,7 +90,7 @@ struct WaveformContainer: View {
         }
         .task(id: WaveformLoadKey(
             url: asset.url,
-            excludingChannel: stripedTimecode?.ltcChannel,
+            excludingChannel: ltcExcludedChannel,
             split: splitChannels
         )) {
             await load()
@@ -279,8 +279,8 @@ struct WaveformContainer: View {
         let cache = WaveformCache.shared
         let url = asset.url
         // Capture at task-start so the three call sites use a consistent value
-        // even if the environment updates mid-load. nil when no LTC is detected.
-        let excludingChannel = stripedTimecode?.ltcChannel
+        // even if the environment updates mid-load. nil when nothing is excluded.
+        let excludingChannel = ltcExcludedChannel
 
         do {
             let hash: String? = await Task.detached(priority: .userInitiated) {
