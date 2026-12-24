@@ -1,0 +1,22 @@
+<Solution>
+  <Configurations>
+    <Platform Name="Any CPU" />
+    <Platform Name="x64" />
+  </Configurations>
+  <Folder Name="/core/">
+    <Project Path="OnlyCue.Core/OnlyCue.Core.csproj" />
+    <Project Path="OnlyCue.Core.Tests/OnlyCue.Core.Tests.csproj" />
+    <Project Path="OnlyCue.Services/OnlyCue.Services.csproj" />
+    <Project Path="OnlyCue.Services.Tests/OnlyCue.Services.Tests.csproj" />
+    <Project Path="OnlyCue.App.ViewModels/OnlyCue.App.ViewModels.csproj" />
+    <Project Path="OnlyCue.App.ViewModels.Tests/OnlyCue.App.ViewModels.Tests.csproj" />
+  </Folder>
+  <Folder Name="/windows/">
+    <Project Path="OnlyCue.Platform.Windows/OnlyCue.Platform.Windows.csproj" />
+    <Project Path="OnlyCue.Platform.Windows.Tests/OnlyCue.Platform.Windows.Tests.csproj" />
+    <Project Path="OnlyCue.App/OnlyCue.App.csproj">
+      <Platform Solution="*|Any CPU" Project="x64" />
+    </Project>
+    <Project Path="OnlyCue.App.UITests/OnlyCue.App.UITests.csproj" />
+  </Folder>
+</Solution>
