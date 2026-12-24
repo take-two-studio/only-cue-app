@@ -253,14 +253,14 @@ public sealed partial class Ma2SettingsViewModel : ObservableObject
 
 /// <summary>The Start page (<c>StartView</c>): new, new from template, open,
 /// and the recent projects that still exist.</summary>
-public sealed partial class StartViewModel : ObservableObject
+public sealed partial class StartViewModel : ObservableObject, IDisposable
 {
     private readonly RecentProjectsStore _recents;
 
     public StartViewModel(RecentProjectsStore recents)
     {
         _recents = recents;
-        _recents.Changed += (_, _) => Refresh();
+        _recents.Changed += OnRecentsChanged;
         Refresh();
     }
 
@@ -280,4 +280,9 @@ public sealed partial class StartViewModel : ObservableObject
     }
 
     public void Forget(string path) => _recents.Remove(path);
+
+    private void OnRecentsChanged(object? sender, EventArgs e) => Refresh();
+
+    /// <summary>The store outlives every Start window; detach when one closes.</summary>
+    public void Dispose() => _recents.Changed -= OnRecentsChanged;
 }

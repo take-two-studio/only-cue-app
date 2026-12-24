@@ -129,6 +129,7 @@ public sealed partial class MediaLibraryViewModel : ObservableObject
     {
         if (_owner.IsShowMode || fromIndex == toIndex)
         {
+            Refresh(); // the list control already moved the row; put it back
             return;
         }
 

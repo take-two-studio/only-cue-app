@@ -282,7 +282,17 @@ public sealed partial class CueTempoViewModel : ObservableObject
         }
 
         DetectionStatus = L.T("Detecting…");
-        var bpm = await Detector();
+        double? bpm;
+        try
+        {
+            bpm = await Detector();
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            DetectionStatus = L.T("Tempo detection failed.") + " " + exception.Message;
+            return;
+        }
+
         if (bpm is { } value)
         {
             BpmText = CueTempoCommit.FormatDetectedBpm(value);
@@ -402,11 +412,23 @@ public static class CueTransferActions
             return false;
         }
 
-        var replace = item.Cues.Count == 0 || await document.Services.Dialogs.ConfirmAsync(
-            L.T("Import Cue List"),
-            L.T("Replace the existing cues, or add the imported ones to them?"),
-            L.T("Replace"), L.T("Add"));
-        CueCommands.ImportCueList(export, replace ? CueImportMode.Replace : CueImportMode.Add, document.Document, document.Undo);
+        var mode = CueImportMode.Replace;
+        if (item.Cues.Count > 0)
+        {
+            // macOS CueTransferAction: Replace / Add / Cancel — Esc must not import.
+            var choice = await document.Services.Dialogs.ChooseAsync(
+                L.T("This song already has cues"),
+                L.T("Replace the existing cues, or add the imported ones to them?"),
+                L.T("Replace"), L.T("Add"), L.T("Cancel"));
+            if (choice == DialogChoice.Cancel)
+            {
+                return false;
+            }
+
+            mode = choice == DialogChoice.Primary ? CueImportMode.Replace : CueImportMode.Add;
+        }
+
+        CueCommands.ImportCueList(export, mode, document.Document, document.Undo);
         return true;
     }
 }

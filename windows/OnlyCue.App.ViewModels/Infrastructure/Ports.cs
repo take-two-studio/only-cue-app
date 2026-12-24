@@ -28,6 +28,14 @@ public interface IUiTimerFactory
 /// <summary>A file-type filter for pickers, e.g. <c>("OnlyCue Document", [".cuelist"])</c>.</summary>
 public sealed record FileTypeFilter(string Label, IReadOnlyList<string> Extensions);
 
+/// <summary>Which button closed a three-way prompt.</summary>
+public enum DialogChoice
+{
+    Primary,
+    Secondary,
+    Cancel
+}
+
 public enum SaveChangesChoice
 {
     Save,
@@ -50,6 +58,9 @@ public interface IDialogService
     Task AlertAsync(string title, string message);
 
     Task<bool> ConfirmAsync(string title, string message, string primaryButton, string closeButton);
+
+    /// <summary>A prompt with two actions and Cancel (Esc and closing mean Cancel).</summary>
+    Task<DialogChoice> ChooseAsync(string title, string message, string primaryButton, string secondaryButton, string closeButton);
 
     Task<SaveChangesChoice> AskSaveChangesAsync(string documentName);
 }

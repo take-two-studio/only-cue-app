@@ -198,7 +198,9 @@ public sealed class Ma2PluginExportViewModel(DocumentViewModel document, MediaIt
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            await Document.Services.Dialogs.AlertAsync(L.T("Export Failed"), exception.Message);
+            // Inline, not an alert: this runs while the export sheet is still open,
+            // and WinUI shows one ContentDialog at a time (a nested one deadlocks).
+            Issues = [L.T("Export Failed") + ": " + exception.Message];
             return false;
         }
     }

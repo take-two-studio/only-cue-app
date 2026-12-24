@@ -1,4 +1,5 @@
 using OnlyCue.App.ViewModels.Document;
+using OnlyCue.App.ViewModels.Infrastructure;
 using OnlyCue.App.ViewModels.Sheets;
 using OnlyCue.Core;
 using OnlyCue.Core.Commands;
