@@ -108,6 +108,19 @@ final class WorkspaceLayoutStoreTests: XCTestCase {
         XCTAssertEqual(state.startingLayout(forWindowStoring: window)?.name, "Focus")
     }
 
+    /// With two windows open, only one of them used the selected workspace.
+    func test_aWindowFromThePreviousVersion_thatStillMatchesItsWorkspace_staysInIt() {
+        let narrow = """
+        {"cue": {"sidebarWidth": 300, "isSidebarCollapsed": true, "inspectorWidth": 400, "isInspectorCollapsed": false}}
+        """
+        let focus = #"{"name": "Focus", "layoutsByMode": \#(narrow)}"#
+        let state = storeFromPreviousVersion("""
+        {"presets": [\(focus)], "selectedName": "Default",
+         "mostRecentLayout": {"name": "Default", "layoutsByMode": {}}}
+        """).state
+        XCTAssertEqual(state.startingLayout(forWindowStoring: focus)?.name, "Focus")
+    }
+
     func test_aWindowFromThisVersion_keepsItsOwnWorkspace() throws {
         let store = makeStore()
         let focus = saveFocus(in: store)
@@ -150,6 +163,22 @@ final class WorkspaceLayoutStoreTests: XCTestCase {
         XCTAssertEqual(store.state.latest("Focus"), changed)
         XCTAssertEqual(store.state.saved("Focus"), focus, "the saved version is kept next to it")
         XCTAssertEqual(makeStore().state.latest("Focus"), changed)
+    }
+
+    /// The other window was rearranged and closed, which this one never saw.
+    func test_leavingAnUnchangedWorkspace_keepsWhatAnotherWindowChanged() {
+        let store = makeStore()
+        store.recordLiveLayout(rearranged(.default))
+        XCTAssertNotNil(store.leaving(.default, for: "Full-Width Waveform"))
+        XCTAssertEqual(store.state.latest("Default"), rearranged(.default))
+    }
+
+    /// Resetting the workspace in another window forgot this one's arrangement.
+    func test_leavingAChangedWorkspace_remembersTheChanges() {
+        let store = makeStore()
+        XCTAssertNotNil(store.leaving(rearranged(.default), for: "Full-Width Waveform"))
+        XCTAssertEqual(store.state.latest("Default"), rearranged(.default))
+        XCTAssertNil(store.leaving(.default, for: "Focus"), "there is no such workspace")
     }
 
     /// Scenario: Going back to the saved version
