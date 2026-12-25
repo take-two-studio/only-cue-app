@@ -170,4 +170,23 @@ final class TableSelectionHighlightStylerTests: XCTestCase {
             "the probe must make the enclosing table refuse first responder to kill type-select"
         )
     }
+
+    /// SwiftUI gives the media list the keyboard when a window opens. Its table
+    /// accepts that even though it was told to refuse.
+    func test_disableTypeSelect_takesTheKeyboardBack_whenTheTableGotItAnyway() {
+        final class KeenTable: NSTableView {
+            override var acceptsFirstResponder: Bool { true }
+        }
+        let table = KeenTable(frame: CGRect(x: 0, y: 0, width: 200, height: 200))
+        let probe = NSView()
+        table.addSubview(probe)
+        let window = NSWindow(contentRect: table.frame, styleMask: [.borderless], backing: .buffered, defer: true)
+        window.contentView = table
+        TableSelectionHighlightStyler.disableTypeSelect(from: probe)
+        window.makeFirstResponder(table)
+        XCTAssertIdentical(window.firstResponder, table)
+
+        TableSelectionHighlightStyler.disableTypeSelect(from: probe)
+        XCTAssertNotIdentical(window.firstResponder, table)
+    }
 }
