@@ -20,6 +20,7 @@ public sealed partial class TimecodeViewModel : ObservableObject
     private readonly DocumentViewModel _owner;
     private readonly StripedTimecodeHost? _host;
     private readonly StripedTimecodeCache _cache;
+    private readonly IStripedTimecodeResolver? _resolver;
     private CancellationTokenSource? _run;
     private StripedTimecodeKey? _lastKey;
     private Task _current = Task.CompletedTask;
@@ -28,6 +29,7 @@ public sealed partial class TimecodeViewModel : ObservableObject
     {
         _owner = owner;
         _cache = cache ?? StripedTimecodeCache.Shared;
+        _resolver = resolver;
         if (resolver is not null)
         {
             _host = new StripedTimecodeHost(
@@ -186,6 +188,32 @@ public sealed partial class TimecodeViewModel : ObservableObject
         return L.T(LtcDetectionLabel.Status(track, item.RememberedLtc is not null, item.LtcChannelSelection, filtered, ChannelCount ?? 2));
     }
 
+    /// <summary>What Edit Media shows for <paramref name="item"/>: the live result for
+    /// the active clip, otherwise a scan of that clip (macOS MediaEditSheet resolves
+    /// the item being edited, not the active one).</summary>
+    public async Task<LtcProbe> ProbeAsync(MediaItem item, CancellationToken cancellationToken)
+    {
+        if (item.Id == _owner.Model.ActiveItemId || _resolver is null)
+        {
+            return new LtcProbe(item.Id == _owner.Model.ActiveItemId ? Track : LtcFallback.Resolve(null, item.RememberedLtc, item.LtcChannelSelection),
+                ChannelCount ?? 2);
+        }
+
+        var count = await _resolver.AudioChannelCountAsync(item, cancellationToken);
+        var decoded = await _resolver.StripedTimecodeAsync(item, cancellationToken);
+        return new LtcProbe(LtcFallback.Resolve(decoded, item.RememberedLtc, item.LtcChannelSelection), count > 0 ? count : 2);
+    }
+
+    public string StatusFor(MediaItem item, LtcProbe probe)
+    {
+        var filtered = item.PlaysOriginalSourceAudio ? null : LtcChannelFilter.ExcludedChannel(item.LtcChannelSelection, probe.Track, probe.ChannelCount);
+        return L.T(LtcDetectionLabel.Status(probe.Track, item.RememberedLtc is not null, item.LtcChannelSelection, filtered, probe.ChannelCount));
+    }
+
+    public string AutoChannelLabel(LtcProbe probe) => L.T(LtcDetectionLabel.Auto(probe.Track?.LtcChannel, probe.ChannelCount));
+
+    public string ChannelName(int channel, int channelCount) => L.T(LtcDetectionLabel.ChannelName(channel, channelCount));
+
     /// <summary>"Auto (detected: Right)" — the first option of the channel picker.</summary>
     public string AutoChannelLabel(MediaItem item) =>
         L.T(LtcDetectionLabel.Auto(item.Id == _owner.Model.ActiveItemId ? Track?.LtcChannel : item.RememberedLtc?.LtcChannel, ChannelCount ?? 2));
@@ -220,3 +248,6 @@ public sealed partial class TimecodeViewModel : ObservableObject
     private Task RerunIfActiveAsync(Guid itemId) =>
         itemId == _owner.Model.ActiveItemId ? RunAsync() : Task.CompletedTask;
 }
+
+/// <summary>A clip's striped LTC as Edit Media sees it.</summary>
+public sealed record LtcProbe(StripedTimecodeTrack? Track, int ChannelCount);

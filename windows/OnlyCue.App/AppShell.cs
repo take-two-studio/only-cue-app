@@ -336,6 +336,8 @@ public sealed class AppShell
     /// false — leaving the rest open — as soon as one is cancelled.</summary>
     private async Task<bool> CloseAllDocumentsAsync()
     {
+        // Windows collapsed into the Mini Player must be visible for their save prompts.
+        ShowMainWindow();
         _exiting = true;
         foreach (var window in _documents.ToList())
         {
@@ -431,6 +433,13 @@ public sealed class AppShell
     /// </summary>
     public bool TryCollapseToMini(DocumentWindow window)
     {
+        // Never hide a window that is showing a sheet: its dialog would hold the
+        // app-wide dialog gate out of sight.
+        if (WinUiDialogService.IsDialogOpen)
+        {
+            return false;
+        }
+
         if (_mini is not { } mini || MiniPlayerCollapse.OnMainWindowClose(miniVisible: true) != MiniPlayerCloseOutcome.CollapseToMini)
         {
             return false;
@@ -701,7 +710,12 @@ public sealed class AppShell
 
         private void OnTrackChanged(object? sender, EventArgs e)
         {
-            _ltc.SetStripedTrack(_document.Timecode.Track);
+            // A run starts by publishing "no track"; hand the output the remembered
+            // fallback meanwhile, or the LTC tone leaks into music-only playback
+            // until the scan finishes (as LtcOutputHost.OnActiveItemChanged does).
+            var item = _document.ActiveItem;
+            _ltc.SetStripedTrack(_document.Timecode.Track
+                ?? LtcFallback.Resolve(null, item?.RememberedLtc, item?.LtcChannelSelection ?? Core.Document.LtcChannelSelection.Auto));
             _ltc.OnExcludedChannelInputsChanged();
         }
 

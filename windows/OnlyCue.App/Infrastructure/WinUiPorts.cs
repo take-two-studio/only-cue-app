@@ -169,6 +169,9 @@ public sealed class WinUiDialogService(Window window) : IDialogService
 
     private static readonly SemaphoreSlim DialogGate = new(1, 1);
 
+    /// <summary>Whether any ContentDialog is showing (or queued behind one).</summary>
+    public static bool IsDialogOpen => DialogGate.CurrentCount == 0;
+
     private ContentDialog MakeDialog(string title, string message) => new()
     {
         Title = title,

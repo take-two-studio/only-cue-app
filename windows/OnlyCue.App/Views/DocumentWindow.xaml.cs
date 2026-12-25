@@ -54,8 +54,7 @@ public sealed partial class DocumentWindow : Window
         ViewModel.SheetRequested += (_, request) => _ = Sheets.ShowAsync(request);
         ViewModel.TimeTick += OnTimeTick;
         ViewModel.Engine.StateChanged += (_, _) => DispatcherQueue.TryEnqueue(UpdateVideoSurface);
-        ViewModel.InterlockEngaged += (_, _) => DispatcherQueue.TryEnqueue(() => _ = Dialogs.AlertAsync(
-            L.T("Playback rate"), L.T("Disable timecode output to change playback rate.")));
+        ViewModel.InterlockEngaged += (_, _) => DispatcherQueue.TryEnqueue(ShowInterlockAlert);
         ViewModel.Overlay.PropertyChanged += (_, _) => ApplyOverlay();
         Root.PreviewKeyDown += OnPreviewKeyDown;
         AppWindow.Closing += OnClosing;
@@ -223,6 +222,29 @@ public sealed partial class DocumentWindow : Window
             Core.Document.NotesOverlayPosition.Center => (VerticalAlignment.Center, new Thickness(0)),
             _ => (VerticalAlignment.Bottom, new Thickness(0, 0, 0, 40))
         };
+    }
+
+    private bool _interlockAlertOpen;
+
+    /// <summary>One alert at a time (key repeat would queue dozens), and none on a
+    /// window collapsed into the Mini Player, where it would hold the dialog gate
+    /// out of sight.</summary>
+    private async void ShowInterlockAlert()
+    {
+        if (_interlockAlertOpen || !AppWindow.IsVisible || WinUiDialogService.IsDialogOpen)
+        {
+            return;
+        }
+
+        _interlockAlertOpen = true;
+        try
+        {
+            await Dialogs.AlertAsync(L.T("Playback rate"), L.T("Disable timecode output to change playback rate."));
+        }
+        finally
+        {
+            _interlockAlertOpen = false;
+        }
     }
 
     private void OnCountdownTapped(object sender, Microsoft.UI.Xaml.Input.TappedRoutedEventArgs e) =>
