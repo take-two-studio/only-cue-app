@@ -96,11 +96,19 @@ public sealed class UpdateCheckEvaluateTests
     }
 
     [Fact]
-    public void ReleasesLatestUrl_IsTheGitHubApiEndpoint()
+    public async Task Check_NoWindowsReleaseYet_IsUpToDate()
+    {
+        var current = new SemanticVersion(0, 32, 0);
+        var checker = new UpdateChecker(current, new FakeSource((GitHubRelease?)null));
+        Assert.Equal(new UpdateCheckResult.UpToDate(current), await checker.CheckForUpdateAsync());
+    }
+
+    [Fact]
+    public void ReleasesUrl_ListsTheRepositorysReleases()
     {
         Assert.Equal(
-            new Uri("https://api.github.com/repos/chienchuanw/only-cue/releases/latest"),
-            UpdateChecker.ReleasesLatestUrl);
+            new Uri("https://api.github.com/repos/take-two-studio/only-cue-app/releases?per_page=100"),
+            UpdateChecker.ReleasesUrl);
     }
 
     // MARK: - UpdateCheckPresenter (decision half)
@@ -165,7 +173,7 @@ public sealed class UpdateCheckEvaluateTests
     [Fact]
     public async Task Presenter_IgnoresARunWhileOneIsInFlight()
     {
-        var gate = new TaskCompletionSource<GitHubRelease>();
+        var gate = new TaskCompletionSource<GitHubRelease?>();
         var presented = new List<UpdateAlert>();
         var presenter = new UpdateCheckPresenter(
             new UpdateChecker(new SemanticVersion(1, 0, 0), new FakeSource(gate.Task)),
@@ -189,14 +197,14 @@ public sealed class UpdateCheckEvaluateTests
 
     private sealed class FakeSource : ILatestReleaseSource
     {
-        private readonly Func<Task<GitHubRelease>> _fetch;
+        private readonly Func<Task<GitHubRelease?>> _fetch;
 
-        public FakeSource(GitHubRelease release) => _fetch = () => Task.FromResult(release);
+        public FakeSource(GitHubRelease? release) => _fetch = () => Task.FromResult(release);
 
-        public FakeSource(Exception error) => _fetch = () => Task.FromException<GitHubRelease>(error);
+        public FakeSource(Exception error) => _fetch = () => Task.FromException<GitHubRelease?>(error);
 
-        public FakeSource(Task<GitHubRelease> pending) => _fetch = () => pending;
+        public FakeSource(Task<GitHubRelease?> pending) => _fetch = () => pending;
 
-        public Task<GitHubRelease> FetchLatestAsync(CancellationToken cancellationToken) => _fetch();
+        public Task<GitHubRelease?> FetchLatestAsync(CancellationToken cancellationToken) => _fetch();
     }
 }

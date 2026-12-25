@@ -9,6 +9,8 @@ namespace OnlyCue.Core.Tests.AppModel.Update;
 /// </summary>
 public sealed class GitHubReleaseDecodeTests
 {
+    private static GitHubRelease Decode(string json) => Assert.Single(GitHubRelease.DecodeList("[" + json + "]"));
+
     [Fact]
     public void Decode_ReadsTheFields_AndDownloadOpensTheReleasePage()
     {
@@ -27,7 +29,7 @@ public sealed class GitHubReleaseDecodeTests
             }
             """;
 
-        var release = GitHubRelease.Decode(json);
+        var release = Decode(json);
 
         Assert.Equal("v0.6.0", release.TagName);
         Assert.Equal("OnlyCue 0.6.0", release.Name);
@@ -51,7 +53,7 @@ public sealed class GitHubReleaseDecodeTests
             }
             """;
 
-        var release = GitHubRelease.Decode(json);
+        var release = Decode(json);
 
         Assert.Null(release.Body);
         Assert.Equal(new Uri("https://github.com/chienchuanw/only-cue/releases/tag/v0.6.0"), release.DownloadUrl);
@@ -60,7 +62,7 @@ public sealed class GitHubReleaseDecodeTests
     [Fact]
     public void Decode_MissingRequiredField_Throws()
     {
-        Assert.Throws<System.Text.Json.JsonException>(() => GitHubRelease.Decode("""{ "name": "x", "assets": [] }"""));
+        Assert.Throws<System.Text.Json.JsonException>(() => Decode("""{ "name": "x", "assets": [] }"""));
     }
 
     [Fact]
@@ -70,6 +72,6 @@ public sealed class GitHubReleaseDecodeTests
             { "tag_name": "v1.0.0", "html_url": "https://example.com/r",
               "assets": [ { "name": "a.zip", "browser_download_url": "https://example.com/a.zip" } ] }
             """;
-        Assert.Equal(GitHubRelease.Decode(json), GitHubRelease.Decode(json));
+        Assert.Equal(Decode(json), Decode(json));
     }
 }
