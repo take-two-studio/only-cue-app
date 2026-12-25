@@ -108,6 +108,7 @@ check "restores preferences" prefs_are mine
 check "removes the backup" [ ! -e "$backup" ]
 check "cleans up before testing" cleaned_first
 check "keeps the build, which holds the failure" not_called "^clean --build"
+check "protects the build from a later make verify" [ -e "$repo/logs/keep-ui-build" ]
 check "cleans up afterwards" [ "$(grep -c '^clean' "$tmp/calls")" -eq 2 ]
 
 echo "screenshot suites do not count as verification"
@@ -115,6 +116,7 @@ run no no 0 --baseline
 check "exits 0" exits 0
 check "selects the suite" called "-only-testing:OnlyCueUITests/ShowModeUITests"
 check "keeps the build, which holds the screenshots" not_called "^clean --build"
+check "protects the build from a later make verify" [ -e "$repo/logs/keep-ui-build" ]
 check "leaves no record" not_recorded
 
 echo "a passing suite"
@@ -123,6 +125,7 @@ check "exits 0" exits 0
 check "skips screenshot suites" called "-skip-testing:OnlyCueUITests/ShowModeUITests"
 check "records the pass" recorded
 check "removes the build" called "^clean --build"
+check "stops protecting it" [ ! -e "$repo/logs/keep-ui-build" ]
 check "restores preferences" prefs_are mine
 
 echo "preferences survive an earlier run that was killed"
