@@ -12,8 +12,12 @@ final class ModuleArrangementTests: XCTestCase {
         (360, .column((116, .module(.clock)), (638, .group([.cues, .lyrics], front: .cues))))
     ))
 
-    private func frame(of kind: ModuleKind, in arrangement: ModuleArrangement) throws -> CGRect {
-        try XCTUnwrap(arrangement.frames(in: window).groups.first { $0.modules.contains(kind) }).frame
+    private func frame(
+        of kind: ModuleKind,
+        in arrangement: ModuleArrangement,
+        without absent: Set<ModuleKind> = []
+    ) throws -> CGRect {
+        try XCTUnwrap(arrangement.frames(in: window, without: absent).groups.first { $0.modules.contains(kind) }).frame
     }
 
     // MARK: - Placing
@@ -22,6 +26,16 @@ final class ModuleArrangementTests: XCTestCase {
         let result = try XCTUnwrap(arrangement.placing(.notes, at: .beside(.cues, .bottom), in: window))
         XCTAssertEqual(try frame(of: .notes, in: result).height, 316, accuracy: 0.01)
         XCTAssertGreaterThan(try frame(of: .notes, in: result).minY, try frame(of: .cues, in: result).maxY)
+    }
+
+    /// An audio item has no picture, so the waveform has the video's space too.
+    func test_placingBeside_splitsWhatIsOnScreen_whileTheVideoIsAbsent() throws {
+        let standard = ModuleArrangement.standard(for: .cue)
+        let result = try XCTUnwrap(
+            standard.placing(.notes, at: .beside(.waveform, .bottom), in: window, without: [.video])
+        )
+        XCTAssertEqual(try frame(of: .notes, in: result, without: [.video]).height, 334, accuracy: 0.01)
+        XCTAssertEqual(try frame(of: .waveform, in: result, without: [.video]).height, 334, accuracy: 0.01)
     }
 
     func test_placingOnTheWindowEdge_spansTheWindow() throws {
@@ -45,6 +59,23 @@ final class ModuleArrangementTests: XCTestCase {
     func test_placesThatChangeNothing_areRefused() {
         XCTAssertNil(arrangement.placing(.media, at: .beside(.media, .left), in: window))
         XCTAssertNil(arrangement.placing(.lyrics, at: .tab(with: .cues), in: window))
+        XCTAssertNil(arrangement.placing(.cues, at: .tab(with: .lyrics), in: window))
+    }
+
+    /// The lyrics share the cue list's area but are hidden, so there is no tab to
+    /// pull out.
+    func test_aModuleAloneOnScreen_canNotBePlacedBesideItself() {
+        let standard = ModuleArrangement.standard(for: .cue)
+        for edge in ModuleLayout.Edge.allCases {
+            XCTAssertNil(standard.placing(.cues, at: .beside(.cues, edge), in: window))
+        }
+    }
+
+    func test_placingAModuleWhereItAlreadyIs_doesNotResizeAnything() {
+        let standard = ModuleArrangement.standard(for: .cue)
+        XCTAssertNil(standard.placing(.cues, at: .beside(.clock, .bottom), in: window))
+        XCTAssertNil(standard.placing(.video, at: .beside(.waveform, .top), in: window))
+        XCTAssertNil(standard.placing(.media, at: .windowEdge(.left), in: window))
     }
 
     func test_theTransportNeverSharesAnArea() {
@@ -81,6 +112,15 @@ final class ModuleArrangementTests: XCTestCase {
         let result = try XCTUnwrap(arrangement.toggling(.lyrics, in: window))
         XCTAssertTrue(result.isInFront(.lyrics))
         XCTAssertTrue(result.visible.contains(.cues))
+    }
+
+    /// With the video in front of the notes and an audio item active, the notes
+    /// are what is on screen.
+    func test_togglingWhatShowsInPlaceOfAnAbsentModule_hidesIt() throws {
+        let stacked = try XCTUnwrap(arrangement.placing(.notes, at: .tab(with: .video), in: window))
+        let videoInFront = try XCTUnwrap(stacked.showing(.video, in: window))
+        let result = try XCTUnwrap(videoInFront.toggling(.notes, in: window, without: [.video]))
+        XCTAssertFalse(result.visible.contains(.notes))
     }
 
     func test_showing_whenItsPlaceNoLongerHasRoom_joinsTheLargestArea() throws {
@@ -131,8 +171,16 @@ final class ModuleArrangementTests: XCTestCase {
         case 3:
             return arrangement.toggling(kind, in: size, without: absent)
         default:
-            let divider = arrangement.frames(in: size, without: absent).dividers.randomElement(using: &random)
-            return divider.map { arrangement.moving($0, by: .random(in: -900...900, using: &random)) }
+            let dividers = arrangement.frames(in: size, without: absent).dividers
+            guard let divider = dividers.randomElement(using: &random) else { return nil }
+            let distance = CGFloat.random(in: -900...900, using: &random)
+            let result = arrangement.moving(divider, by: distance)
+            let allowed = min(max(distance, divider.range.lowerBound), divider.range.upperBound)
+            let moved = result.frames(in: size, without: absent).dividers.first { $0.id == divider.id }
+            let start = divider.axis == .row ? divider.frame.minX : divider.frame.minY
+            let end = divider.axis == .row ? moved?.frame.minX : moved?.frame.minY
+            XCTAssertEqual(try XCTUnwrap(end), start + allowed, accuracy: 0.1, "the gap did not follow the drag")
+            return result
         }
     }
 }
