@@ -72,8 +72,10 @@ done
 # the user's own. A leftover backup means an earlier run was killed outright.
 restore_preferences
 defaults export "$bundle_id" "$backup" || exit 1
-# Stays empty after a failure, whose result bundle is in the build, and after a
-# baseline run, whose screenshots are.
+# A failure's result bundle is in the build, and so are a baseline run's
+# screenshots. Only a pass clears this, so `make verify` keeps them too.
+mkdir -p logs
+touch logs/keep-ui-build
 clean_build=""
 trap cleanup EXIT
 # An earlier run that was killed outright never got to clean up.
@@ -84,7 +86,6 @@ killall -9 testmanagerd 2>/dev/null
 # Alongside xcodebuild rather than wrapping it, which broke automation (#605).
 caffeinate -d -w $$ &
 
-mkdir -p logs
 if command -v xcbeautify >/dev/null; then format=(xcbeautify); else format=(cat); fi
 scripts/ci/run-with-watchdog.sh --log "$log" --stall-timeout 600 --hard-timeout 2400 -- \
   xcodebuild test-without-building -project OnlyCue.xcodeproj -scheme OnlyCue \
@@ -99,6 +100,7 @@ if [ "$status" -ne 0 ]; then
   [ -z "$blockers" ] || echo "Covered during the run by: $blockers. Hide it and rerun." >&2
 elif [ "$baseline" -eq 0 ]; then
   clean_build=--build
+  rm -f logs/keep-ui-build
   scripts/dev/verify-record.sh finish verify-ui "$tested"
 fi
 exit "$status"
