@@ -1,30 +1,35 @@
 import AppKit
 import SwiftUI
 
-/// The Lyric-mode inspector: a paste box, the unplaced-line queue (cursor
+/// The lyrics module: a paste box, the unplaced-line queue (cursor
 /// highlighted), the placed lines with editable text, and the offset control.
-/// All mutation routes through `CueCommands`.
+/// All mutation routes through `CueCommands`. Editable in Lyric mode only
+/// (ADR-023).
 struct LyricsInspectorPane: View {
 
     @ObservedObject var document: CueListDocument
     let engine: PlayerEngine
     @Binding var lyricsCursor: LyricsAuthoringCursor
+    var editorMode: EditorMode = .lyric
     @Environment(\.undoManager) private var undoManager
 
     private var item: MediaItem? { document.model.activeItem }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            header
             if let item {
-                offsetControl(item: item)
+                if editorMode.lyricsEditable { offsetControl(item: item) }
                 ScrollView {
                     VStack(alignment: .leading, spacing: 10) {
                         queueSection(item: item)
                         placedSection(item: item)
                     }
                 }
-                pasteButton(item: item)
+                if editorMode.lyricsEditable {
+                    pasteButton(item: item)
+                } else {
+                    ReadOnlyFooter(mode: editorMode)
+                }
             } else {
                 Text("Import a media item to add lyrics.")
                     .foregroundStyle(.secondary)
@@ -35,27 +40,7 @@ struct LyricsInspectorPane: View {
         .accessibilityIdentifier("lyricsInspectorPane")
     }
 
-    /// The uppercase `LYRICS` caption + a pluralised total-line count badge,
-    /// right-aligned — mirrors `CueListSectionHeader` (Figma `318:1469`, #413).
-    private var header: some View {
-        HStack(spacing: DS.Space.sm) {
-            Text("Lyrics")
-                .dsSectionHeader()
-                .accessibilityIdentifier("lyricsInspectorCaption")
-            Spacer(minLength: DS.Space.xs)
-            if let item {
-                Text(Self.lineCountText(for: item.lyrics.lines.count))
-                    .font(DS.Text.label)
-                    .foregroundStyle(DS.Color.textSecondary)
-                    .monospacedDigit()
-                    .accessibilityIdentifier("lyricsInspectorLineCount")
-            }
-        }
-    }
-
-    /// Pure pluralisation helper — extracted so the contract is unit-testable
-    /// without standing up a SwiftUI hosting view (mirrors
-    /// `CueListSectionHeader.countText(for:)`).
+    /// The total shown in the module header.
     static func lineCountText(for count: Int) -> String {
         count == 1 ? "1 line" : "\(count) lines"
     }
@@ -113,7 +98,7 @@ struct LyricsInspectorPane: View {
                 .fill(isCursor ? DS.Color.selection : Color.clear)
         )
         .contentShape(Rectangle())
-        .onTapGesture { lyricsCursor.select(line.id) }
+        .onTapGesture { if editorMode.lyricsEditable { lyricsCursor.select(line.id) } }
         .accessibilityIdentifier("lyricsQueueRow-\(line.id.uuidString)")
     }
 
@@ -128,6 +113,7 @@ struct LyricsInspectorPane: View {
             LyricsInspectorRow(
                 line: line,
                 isCurrent: line.id == currentID,
+                isEditable: editorMode.lyricsEditable,
                 onCommitText: { newText in commitText(line.id, newText, item: item) }
             )
         }
@@ -165,6 +151,7 @@ private struct LyricsInspectorRow: View {
     /// Drives the audit §8.1 "Now playing" emphasis: brand-tinted background,
     /// indigo cue-mark color, and a heavier body font weight.
     var isCurrent: Bool = false
+    var isEditable = true
     let onCommitText: (String) -> Void
 
     @State private var text: String = ""
@@ -188,6 +175,7 @@ private struct LyricsInspectorRow: View {
                 .focused($focused)
                 .font(isCurrent ? DS.Text.body.weight(.semibold) : DS.Text.body)
                 .foregroundStyle(isCurrent ? DS.Color.textPrimary : DS.Color.textPrimary)
+                .disabled(!isEditable)
                 .onSubmit { onCommitText(text) }
                 .onChange(of: focused) { _, isFocused in if !isFocused { onCommitText(text) } }
         }

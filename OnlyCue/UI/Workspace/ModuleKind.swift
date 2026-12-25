@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 
 /// One region of the document window that can be placed on its own (#872).
 /// The raw value is stored in saved workspaces, so never rename a case.
@@ -6,6 +7,19 @@ enum ModuleKind: String, Codable, CaseIterable, Identifiable {
     case media, video, waveform, transport, clock, cues, lyrics, notes
 
     var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .media: String(localized: "Media")
+        case .video: String(localized: "Video")
+        case .waveform: String(localized: "Waveform")
+        case .transport: String(localized: "Transport")
+        case .clock: String(localized: "Clock")
+        case .cues: String(localized: "Cue List")
+        case .lyrics: String(localized: "Lyrics")
+        case .notes: String(localized: "Notes")
+        }
+    }
 
     /// The smallest size the module is usable at, including its header.
     var minimumSize: CGSize {
@@ -20,6 +34,8 @@ enum ModuleKind: String, Codable, CaseIterable, Identifiable {
         case .notes: CGSize(width: 200, height: 110)
         }
     }
+
+    static let headerHeight: CGFloat = 28
 
     /// The transport is one row of controls, so extra height is wasted on it.
     static let transportHeight: CGFloat = 80

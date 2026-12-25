@@ -49,15 +49,8 @@ enum CueListLayout {
         3 * rowHorizontalSpacing + rowLeadingGutter + rowHorizontalPadding
             + 2 * listRowHorizontalInset
 
-    /// The cue-list header's guaranteed-compressible minimum width — the
-    /// value the outer `NSSplitView` sees as the pane's hard floor. Issue
-    /// #297: this must never exceed `CueListInspectorMetrics.minWidth`, or
-    /// the splitter cannot reach the 240 column minimum without the content
-    /// demanding more and feeding the constraint-update loop. Header and rows
-    /// share the same leading swatch gutter (`rowLeadingGutter`), so the
-    /// header is the binding floor; the three fixed columns are `#`, `Fade`, and
-    /// `Info` (Name is flexible), so the floor stays ≤ `minWidth`
-    /// (40+44+72+chrome).
+    /// The narrowest the column header can get. The cue list module's minimum
+    /// width must be at least this, or its columns would be cut off.
     static var headerMinimumWidth: CGFloat {
         CueListColumnWidths.numberRange.lowerBound
             + CueListColumnWidths.fadeRange.lowerBound

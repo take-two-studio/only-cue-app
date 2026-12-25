@@ -9,7 +9,7 @@ import SwiftUI
 /// "+N hidden" menu that re-shows a single lane (or all). Lanes scroll vertically if
 /// they overflow the timeline area; there's no horizontal zoom in v1.
 ///
-/// Shown in `PreviewPane` in place of the waveform view when `View → Show
+/// Shown in `TimelinePane` in place of the waveform view when `View → Show
 /// Timeline Breakdown` is on. Lane visibility is `CuePointType.isVisible`,
 /// which persists in `.cuelist`; toggling it goes through `CueCommands` so
 /// it's undoable.
@@ -91,7 +91,7 @@ struct TimelineBreakdownView: View {
             .controlSize(.small)
             .help("Hide the \(lane.name) lane")
             // Icon-only button — an explicit label gives VoiceOver something to
-            // read, and survives CueListPane/PreviewPane's subtree-identifier
+            // read, and survives the breakdown's subtree-identifier
             // stamping as this control's stable test handle (#659).
             .accessibilityLabel("Hide the \(lane.name) lane")
         }

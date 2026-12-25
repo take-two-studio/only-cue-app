@@ -18,7 +18,7 @@ enum CueListColumnWidths {
     // The Fade column shows the per-cue fade time ("2.0 s", or "1.0/2.0 s" when
     // split). Sits between Name and Info (#804). Floor keeps a one-decimal value
     // legible when squeezed; the floor stays within the #297 budget
-    // (headerMinimumWidth ≤ CueListInspectorMetrics.minWidth).
+    // (headerMinimumWidth ≤ the cue list module's minimum width).
     static let fadeRange: ClosedRange<CGFloat> = 44...96
 
     // The Info column previews the cue's notes. Kept narrower than Name so the

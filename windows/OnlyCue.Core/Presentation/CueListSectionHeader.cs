@@ -4,8 +4,8 @@ namespace OnlyCue.Core.Presentation;
 
 /// <summary>
 /// The cue-list section header's count label. Mirrors the pure
-/// <c>countText(for:)</c> helper on Swift <c>CueListSectionHeader</c>
-/// (<c>OnlyCue/UI/CueListSectionHeader.swift</c>) — only the text, not the view.
+/// <c>countText(for:)</c> helper on Swift <c>CueListPane</c>
+/// (<c>OnlyCue/UI/DocumentView+Modules.swift</c>) — only the text, not the view.
 /// </summary>
 public static class CueListSectionHeader
 {

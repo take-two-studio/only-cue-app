@@ -10,7 +10,7 @@ private struct LTCOutputKey: EnvironmentKey {
 extension EnvironmentValues {
     /// The document window's live LTC engine, injected by `LTCOutputHost` so the
     /// transport pill can show what the engine is doing without threading the
-    /// object down through `ModeAwareInspector` and `CueListPane` (#796).
+    /// object down through the clock module (#796).
     var ltcOutput: LTCAudioOutput? {
         get { self[LTCOutputKey.self] }
         set { self[LTCOutputKey.self] = newValue }

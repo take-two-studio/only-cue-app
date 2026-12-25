@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Modal sheet for tuning `NotesOverlayPreferences`. Edits a `Binding` so the
 /// caller (DocumentView) round-trips the change through the same `@AppStorage`
-/// key that `PreviewPane` reads. "Restore Defaults" overwrites every field
+/// key that `PreviewOverlays` reads. "Restore Defaults" overwrites every field
 /// with `NotesOverlayPreferences.default`.
 struct NotesOverlayPreferencesSheet: View {
 

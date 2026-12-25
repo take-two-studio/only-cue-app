@@ -53,6 +53,24 @@ extension AppCommands {
         .accessibilityIdentifier("workspaceMenu")
     }
 
+    /// The two modules with a shortcut of their own: media, and the list being
+    /// edited in the current mode.
+    @ViewBuilder var moduleShortcutItems: some View {
+        moduleToggle(.media)
+            .keyboardShortcut("s", modifiers: [.command, .control])
+        moduleToggle(moduleMenu?.mode == .lyric ? .lyrics : .cues)
+            .keyboardShortcut("i", modifiers: [.command, .option])
+    }
+
+    private func moduleToggle(_ kind: ModuleKind) -> some View {
+        let isInFront = moduleMenu?.inFront.contains(kind) ?? true
+        let title: LocalizedStringKey = isInFront ? "Hide \(kind.title)" : "Show \(kind.title)"
+        return Button(title) {
+            NotificationCenter.default.post(name: .toggleModuleRequested, object: kind)
+        }
+        .disabled(moduleMenu == nil)
+    }
+
     /// `Overwrite "Focus"` when a user preset is selected; a static title
     /// otherwise, since a disabled item with a dangling quote reads as a bug.
     var overwriteTitle: String {

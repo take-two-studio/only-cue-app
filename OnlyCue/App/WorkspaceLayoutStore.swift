@@ -1,6 +1,6 @@
 import Foundation
 
-/// Everything persisted under `"workspaceLayout.v1"`.
+/// Everything persisted under `WorkspaceLayoutStore.storageKey`.
 struct WorkspaceState: Codable, Equatable {
     var presets: [WorkspaceLayout]
     var selectedName: String?
@@ -26,7 +26,10 @@ struct WorkspaceState: Codable, Equatable {
 @MainActor
 final class WorkspaceLayoutStore: ObservableObject {
 
-    static let storageKey = "workspaceLayout.v1"
+    static let storageKey = "workspaceLayout.v2"
+    /// Where versions without movable modules keep theirs. Read when there is no
+    /// v2 yet, and never written, so going back to such a version still works.
+    static let legacyStorageKey = "workspaceLayout.v1"
     static let shared = WorkspaceLayoutStore()
 
     @Published private(set) var state: WorkspaceState
@@ -35,7 +38,11 @@ final class WorkspaceLayoutStore: ObservableObject {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        state = Self.decode(defaults.data(forKey: Self.storageKey))
+        state = Self.stored(in: defaults)
+    }
+
+    private static func stored(in defaults: UserDefaults) -> WorkspaceState {
+        decode(defaults.data(forKey: storageKey) ?? defaults.data(forKey: legacyStorageKey))
     }
 
     /// The preset currently selected, or nil when the live layout has diverged
@@ -122,7 +129,7 @@ final class WorkspaceLayoutStore: ObservableObject {
     }
 
     func reload() {
-        state = Self.decode(defaults.data(forKey: Self.storageKey))
+        state = Self.stored(in: defaults)
     }
 
     // MARK: - Persistence

@@ -4,17 +4,13 @@ struct CueListPane: View {
 
     static let headerAccessibilityIdentifier = "cueListHeader"
 
-    /// The pane's minimum width. Defers to the shared inspector-column
-    /// metric so it can never diverge from `.inspectorColumnWidth` and
-    /// reintroduce the issue #297 constraint loop.
-    static let minPaneWidth: CGFloat = CueListInspectorMetrics.minWidth
-
     @ObservedObject var document: CueListDocument
     let engine: PlayerEngine
     @Binding var selection: Set<Cue.ID>
-    /// When true (Show mode) the cue list is read-only: row fields, the
-    /// context menu, delete, and column resize are all disabled.
-    var isReadOnly: Bool = false
+    /// Cues are editable in Cue mode only (ADR-023). In the others, row fields,
+    /// the context menu, delete, and column resize are all disabled.
+    var editorMode: EditorMode = .cue
+    var isReadOnly: Bool { !editorMode.cueMarkersEditable }
 
     /// Per-window GO-by-type filter (#657), shared with `DocumentView` under the
     /// same key: the selected cue type's UUID string, "" = All. Drives the
@@ -187,19 +183,21 @@ struct CueListPane: View {
 
     private var cueList: some View {
         VStack(spacing: 0) {
-            CueListSectionHeader(count: cues.count)
             headerRow
             Divider()
             scrollableList
             Divider()
-            // Show mode (read-only) pins a "Read-only — Show Mode" lock footer
-            // (Figma 318:1608); editable modes keep the Manage Types… footer.
-            if isReadOnly {
+            // Read-only modes say so where Cue mode has Manage Types… (Figma
+            // 318:1608).
+            switch editorMode {
+            case .cue:
+                CueListFooter()
+            case .lyric:
+                ReadOnlyFooter(mode: editorMode)
+            case .show:
                 ShowGoTypePicker(types: document.model.cuePointTypes, selectionRaw: $showGoTypeIDRaw)
                 Divider()
-                ShowModeFooter()
-            } else {
-                CueListFooter()
+                ReadOnlyFooter(mode: editorMode)
             }
         }
     }

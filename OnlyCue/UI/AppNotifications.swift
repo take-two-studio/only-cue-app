@@ -29,7 +29,8 @@ extension Notification.Name {
 
     // MARK: - Workspace (#714)
 
-    static let toggleInspectorRequested = Notification.Name("OnlyCue.toggleInspectorRequested")
+    /// `object` is the `ModuleKind` to show or hide.
+    static let toggleModuleRequested = Notification.Name("OnlyCue.toggleModuleRequested")
     static let workspaceSelected = Notification.Name("OnlyCue.workspaceSelected")
     static let workspaceSaveAsRequested = Notification.Name("OnlyCue.workspaceSaveAsRequested")
     static let workspaceOverwriteRequested = Notification.Name("OnlyCue.workspaceOverwriteRequested")
