@@ -68,7 +68,9 @@ final class SelectedCueActionsTests: XCTestCase {
         )
         CueCommands.retime(
             cueId: try XCTUnwrap(item.cues.first { $0.time == 10 }).id,
-            to: 10.7, document: document, undoManager: nil
+            to: 10.7,
+            document: document,
+            undoManager: nil
         )
         return document
     }
