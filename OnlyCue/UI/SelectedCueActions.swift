@@ -59,16 +59,30 @@ struct SelectedCueActions {
     }
 }
 
+/// Whether a Cue menu command edits this window's cues. Menu notifications reach
+/// every open window, so the window must be the one in front (`WindowScope`), and
+/// cues are only editable in Cue mode (ADR-023).
+enum CueCommandGate {
+
+    static func shouldHandle(editorMode: EditorMode, isFrontmost: Bool, openWindowCount: Int) -> Bool {
+        editorMode == .cue && WindowScope.shouldHandle(isFrontmost: isFrontmost, openWindowCount: openWindowCount)
+    }
+}
+
 extension View {
 
-    /// Runs the Cue menu's commands on the window's selected cues. Cues are only
-    /// editable in Cue mode (ADR-023), so the other modes ignore them.
+    /// Runs the Cue menu's commands on the window's selected cues, but only in the
+    /// window in front and only in Cue mode.
     func selectedCueActions(for view: DocumentView) -> some View {
         let requests = Publishers.MergeMany(SelectedCueActions.Action.allCases.map { action in
             NotificationCenter.default.publisher(for: action.notification).map { _ in action }
         })
         return onReceive(requests) { action in
-            guard view.editorMode == .cue else { return }
+            guard CueCommandGate.shouldHandle(
+                editorMode: view.editorMode,
+                isFrontmost: view.isMainWindowKey,
+                openWindowCount: view.openDocumentWindowCount
+            ) else { return }
             SelectedCueActions(
                 document: view.document,
                 selection: view.cueSelection,
