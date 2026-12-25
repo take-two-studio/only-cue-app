@@ -188,8 +188,8 @@ Everything in the README feature list, mapped to the Swift subsystem it comes fr
 Windows ships as **0.32.0** once it matches the macOS 0.32.0 release (build 50).
 **Status (2026-12-25): all 22 rows done**, each with view-model tests and the
 user-visible ones driven by UI tests (`windows/OnlyCue.App.UITests`:
-`TimecodeParityTests`, `WorkspaceTests`, `MiniPlayerTests`). The app version is
-pinned to `OnlyCue/Resources/Info.plist` by `VersionParityTests`.
+`TimecodeParityTests`, `WorkspaceTests`, `MiniPlayerTests`). From then on Windows
+has its own version number and releases (ADR-038).
 The checklist below was built from every GitHub release note (v0.1.0 – v0.32.0)
 against the first Windows build (0.1.0). Each row names the release that
 introduced it; the Core logic for all of them is already ported and tested —

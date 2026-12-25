@@ -1,9 +1,9 @@
 # OnlyCue for Windows
 
 The Windows port of OnlyCue: a WinUI 3 app on .NET 10 that opens, edits and saves
-the same `.cuelist` documents as the macOS app. It is versioned with the macOS release it
-matches — currently **0.32.0** — and has that release's feature set (see "Parity with
-macOS 0.32.0" in the spec). Design:
+the same `.cuelist` documents as the macOS app. It has its own version and releases
+(ADR-038), currently **0.32.0**, with the feature set of macOS 0.32.0 (see "Parity with
+macOS 0.32.0" in the spec). The modular window of macOS 0.33.0 is not ported yet. Design:
 [`docs/superpowers/specs/2026-12-25-windows-app-design.md`](../docs/superpowers/specs/2026-12-25-windows-app-design.md)
 (parent: [`2026-08-08-windows-port-design.md`](../docs/superpowers/specs/2026-08-08-windows-port-design.md)),
 decisions ADR-033 to ADR-036 in [`docs/decisions.md`](../docs/decisions.md).
