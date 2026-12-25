@@ -90,9 +90,31 @@ final class WorkspaceLayoutStoreTests: XCTestCase {
     func test_aWorkspaceNamedLikeTheNewBuiltIn_isKeptUnderAnotherName() {
         let state = storeFromPreviousVersion("""
         {"presets": [{"name": "Full-Width Waveform", "layoutsByMode": {}}],
-         "mostRecentLayout": {"name": "Default", "layoutsByMode": {}}}
+         "selectedName": "Full-Width Waveform", "mostRecentLayout": {"name": "Default", "layoutsByMode": {}}}
         """).state
         XCTAssertEqual(state.presets.map(\.name), ["Default", "Full-Width Waveform", "Full-Width Waveform 2"])
+        XCTAssertEqual(state.mostRecentLayout.name, "Full-Width Waveform 2", "the window was using the user's own")
+        XCTAssertTrue(state.changed.isEmpty)
+    }
+
+    /// The previous version did not update the name kept in the window when the
+    /// user saved or renamed a workspace, so that name can't be trusted.
+    func test_aWindowFromThePreviousVersion_joinsTheWorkspaceThatWasSelected() throws {
+        let state = storeFromPreviousVersion("""
+        {"presets": [{"name": "Focus", "layoutsByMode": {}}], "selectedName": "Focus",
+         "mostRecentLayout": {"name": "Default", "layoutsByMode": {}}}
+        """).state
+        let window = #"{"name": "Default", "layoutsByMode": {}}"#
+        XCTAssertEqual(state.startingLayout(forWindowStoring: window)?.name, "Focus")
+    }
+
+    func test_aWindowFromThisVersion_keepsItsOwnWorkspace() throws {
+        let store = makeStore()
+        let focus = saveFocus(in: store)
+        store.recordLiveLayout(.default)
+        let window = try XCTUnwrap(String(bytes: JSONEncoder().encode(focus), encoding: .utf8))
+        XCTAssertNil(store.state.startingLayout(forWindowStoring: window), "nothing to correct")
+        XCTAssertEqual(store.state.startingLayout(forWindowStoring: ""), .default, "a new window follows the last one")
     }
 
     // MARK: - Save
@@ -212,6 +234,18 @@ final class WorkspaceLayoutStoreTests: XCTestCase {
         store.delete("Focus")
         XCTAssertEqual(store.state.presets, WorkspaceLayout.builtIns)
         XCTAssertTrue(store.state.changed.isEmpty)
+    }
+
+    func test_afterDeletingTheWorkspaceInUse_newWindowsOpenOnDefault() {
+        let store = makeStore()
+        let focus = saveFocus(in: store)
+        store.recordLiveLayout(rearranged(.default))
+        store.recordLiveLayout(focus)
+        store.delete("Focus")
+        XCTAssertEqual(store.state.mostRecentLayout, rearranged(.default), "as Default was last left")
+
+        store.recordLiveLayout(focus)
+        XCTAssertEqual(store.state.mostRecentLayout.name, "Default", "a window still showing Focus doesn't bring it back")
     }
 
     // MARK: - New windows
