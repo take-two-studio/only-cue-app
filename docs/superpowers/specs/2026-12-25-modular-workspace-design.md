@@ -68,9 +68,13 @@ A tree. A node is either a split (row or column, with a share for each child) or
 a tab group (modules, plus which one is in front). Each module appears at most
 once, so a tab group can be addressed by any module in it.
 
-- Sizes come from the shares. A child that would fall under its minimum gets the
-  minimum and the rest is shared again. The transport takes its fixed height in
-  a column that has something flexible beside it.
+- Video and waveform take up the slack when the window changes size, and in a
+  column so do the media, cue and lyrics lists. Everything else keeps the size it
+  was given, as the sidebar and inspector always have. A child that would fall
+  under its minimum gets the minimum and the rest is divided again. The transport
+  takes its fixed height in a column that has something else in it.
+- A hidden module keeps its place in the tree, so showing it again puts it back
+  where it was.
 - Empty groups disappear, a split with one child becomes that child, and a split
   inside a split of the same direction is merged into it.
 - An operation that would need more than 1280 x 700 pt is refused and changes
@@ -89,7 +93,7 @@ older version still works.
 ## Window
 
 - Modules are separated by a 6 pt gap. Dragging the gap resizes the two sides
-  and stops at their minimums. Gaps can be focused, and the arrow keys move them.
+  and stops at their minimums. VoiceOver can adjust them as well.
 - Each module has a 28 pt header with its name, or one tab per module.
 - The mode switcher moves to the title bar, since the video can be hidden.
 - The window cannot be made smaller than its arrangement needs. When a new
@@ -110,8 +114,9 @@ Dragging a header by more than 5 pt picks the module up.
 | Any of these without enough room | "Not enough room", and releasing changes nothing |
 
 View > Workspace > Modules lists all eight with checkmarks. Hiding is also
-available from the module header. A module shown again joins the largest suitable
-area as a tab. The last visible module cannot be hidden.
+available from the module header. A module shown again goes back to where it was,
+or joins the largest suitable area as a tab if there is no longer room. The last
+visible module cannot be hidden.
 
 ## Workspaces
 
