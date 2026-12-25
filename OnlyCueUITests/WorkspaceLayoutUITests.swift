@@ -38,6 +38,28 @@ final class WorkspaceLayoutUITests: OnlyCueUITestCase {
         )
     }
 
+    /// Scenario: Cue shortcuts do not depend on the cue list being visible (#874)
+    ///   Given a selected cue
+    ///   And the cue list is hidden
+    ///   When the designer chooses Duplicate at Playhead
+    ///   Then the cue is duplicated
+    func test_cueCommands_workWithTheCueListHidden() throws {
+        let app = launchApp(seed: .threeCuesAt2And12And24)
+        let markers = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier BEGINSWITH 'cueMarker-'"))
+        XCTAssertTrue(markers.firstMatch.waitForExistence(timeout: 15))
+        XCTAssertEqual(markers.count, 3)
+
+        app.typeKey("i", modifierFlags: [.command, .option])
+        XCTAssertTrue(waitForDisappearance(of: element(app, "cueListPane"), timeout: 5))
+        markers.element(boundBy: 1).click()
+        app.menuBars.menuBarItems["Cue"].click()
+        app.menuItems["Duplicate at Playhead"].click()
+
+        let grew = expectation(for: NSPredicate(format: "count == 4"), evaluatedWith: markers)
+        XCTAssertEqual(XCTWaiter().wait(for: [grew], timeout: 5), .completed)
+    }
+
     /// The divider is present and exposes its width to accessibility, so a
     /// VoiceOver user can tell how wide the inspector is.
     func test_inspectorDivider_isExposedToAccessibility() throws {
