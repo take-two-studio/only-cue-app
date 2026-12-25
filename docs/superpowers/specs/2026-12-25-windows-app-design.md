@@ -107,8 +107,11 @@ Settings → General → Language switches and relaunches, as on macOS.
 
 ### W7 — Updates and packaging
 
-- Update check = the macOS `UpdateChecker` (GitHub latest release, semantic
-  version compare); "Download" opens the release page. No silent install.
+- Update check = the macOS `UpdateChecker` (semantic version compare), but against
+  the highest published `windows-v*` release instead of GitHub's Latest, which is
+  always the Mac's (ADR-038). Drafts and prereleases are skipped, and no Windows
+  release yet counts as up to date. "Download" opens the release page. No silent
+  install.
 - Packaging = `dotnet publish` self-contained `win-x64`, zipped, by
   `windows/scripts/publish.ps1`. The app is unpackaged
   (`WindowsPackageType=None`, `WindowsAppSDKSelfContained=true`), so it runs from
