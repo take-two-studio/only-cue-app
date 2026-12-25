@@ -41,6 +41,26 @@ expect_lacks() { # label haystack needle
   esac
 }
 
+# The hook prints one command per line; "make verify" is a prefix of
+# "make verify-windows", so match whole lines.
+wants() { printf '%s\n' "$out" | grep -qxF "    $1"; }
+
+expect_wants() { # label command
+  if wants "$2"; then
+    printf '  ok    %s\n' "$1"; passed=$((passed + 1))
+  else
+    printf '  FAIL  %s\n        expected the line "%s" in: %s\n' "$1" "$2" "$out"; failed=$((failed + 1))
+  fi
+}
+
+expect_spares() { # label command
+  if wants "$2"; then
+    printf '  FAIL  %s\n        did not expect the line "%s" in: %s\n' "$1" "$2" "$out"; failed=$((failed + 1))
+  else
+    printf '  ok    %s\n' "$1"; passed=$((passed + 1))
+  fi
+}
+
 repo="$tmp/repo"
 zero=0000000000000000000000000000000000000000
 
@@ -108,6 +128,47 @@ expect_eq "refused" 1 "$status"
 expect_lacks "does not want verify-ui" "$out" "make verify-ui"
 pass verify; push refs/heads/issues/1
 expect_eq "allowed once verified" 0 "$status"
+
+echo "a WinUI change needs only make verify-windows"
+fresh; commit windows/OnlyCue.App/A.xaml two; push refs/heads/issues/1
+expect_eq "refused" 1 "$status"
+expect_wants "names make verify-windows" "make verify-windows"
+expect_spares "does not want make verify" "make verify"
+expect_spares "does not want make verify-ui" "make verify-ui"
+pass windows; push refs/heads/issues/1
+expect_eq "allowed once verified on Windows" 0 "$status"
+
+echo "a shared C# change is satisfied by either platform"
+fresh; commit windows/OnlyCue.Core/C.cs two; push refs/heads/issues/1
+expect_eq "refused" 1 "$status"
+expect_wants "offers both commands" "make verify (on a Mac) or make verify-windows (on Windows)"
+pass core; push refs/heads/issues/1
+expect_eq "allowed with core" 0 "$status"
+
+echo "view models are shared, not WinUI"
+fresh; commit windows/OnlyCue.App.ViewModels/V.cs two; pass core; push refs/heads/issues/1
+expect_eq "core alone is enough" 0 "$status"
+
+echo "golden vectors still need the Mac"
+fresh; commit golden/g.json two; pass core; push refs/heads/issues/1
+expect_eq "refused with core only" 1 "$status"
+expect_wants "names make verify" "make verify"
+pass verify; push refs/heads/issues/1
+expect_eq "allowed" 0 "$status"
+
+echo "a Windows doc change needs nothing"
+fresh; commit windows/README.md two; push refs/heads/issues/1
+expect_eq "allowed" 0 "$status"
+
+echo "both full runs record core"
+grep -q 'verify-record.sh finish core' "$repo_root/scripts/dev/verify.sh"
+expect_eq "make verify records core" 0 "$?"
+grep -q 'verify-record.sh finish core' "$repo_root/scripts/dev/verify-windows.sh" 2>/dev/null
+expect_eq "make verify-windows records core" 0 "$?"
+grep -q 'verify-record.sh finish windows' "$repo_root/scripts/dev/verify-windows.sh" 2>/dev/null
+expect_eq "make verify-windows records windows" 0 "$?"
+grep -q '^verify-windows:' "$repo_root/Makefile"
+expect_eq "make verify-windows exists" 0 "$?"
 
 echo "records follow content, not commits"
 fresh; commit OnlyCue/App.swift two; pass verify; pass verify-ui
