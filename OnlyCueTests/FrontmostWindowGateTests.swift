@@ -15,6 +15,19 @@ final class FrontmostWindowGateTests: XCTestCase {
         XCTAssertFalse(WindowScope.shouldHandle(isFrontmost: false, openWindowCount: 2))
     }
 
+    @MainActor
+    func test_openDocumentCount_includesDocumentsThatAreNotOnScreen() {
+        // A minimized document still receives the commands. If it were left out,
+        // it would look like the only document and be edited out of sight.
+        let controller = NSDocumentController.shared
+        let before = WindowScope.openDocumentCount
+        let document = NSDocument()
+        controller.addDocument(document)
+        defer { controller.removeDocument(document) }
+
+        XCTAssertEqual(WindowScope.openDocumentCount, before + 1)
+    }
+
     func test_zeroWindows_doesNotHandle() {
         XCTAssertFalse(WindowScope.shouldHandle(isFrontmost: false, openWindowCount: 0))
     }

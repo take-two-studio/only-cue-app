@@ -17,6 +17,11 @@ enum WindowScope {
         if openWindowCount == 1 { return true }
         return isFrontmost
     }
+
+    @MainActor
+    static var openDocumentCount: Int {
+        NSApp.windows.filter { $0.isVisible && $0.canBecomeMain }.count
+    }
 }
 
 /// Publishes whether the hosting window is currently key.
