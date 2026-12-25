@@ -24,6 +24,17 @@ final class WorkspaceLayoutTests: XCTestCase {
         XCTAssertTrue(workspace[.cue].visible.contains(.media))
     }
 
+    /// Scenario: Applying to every mode
+    func test_usingOneModesArrangement_forEveryMode() throws {
+        var workspace = WorkspaceLayout(name: "Focus")
+        workspace[.cue] = try withoutMedia(.cue)
+        let applied = workspace.usingEverywhere(.cue)
+        for mode in EditorMode.allCases {
+            XCTAssertEqual(applied[mode], workspace[.cue])
+        }
+        XCTAssertEqual(applied.name, "Focus")
+    }
+
     func test_storage_roundTrips() throws {
         var workspace = WorkspaceLayout(name: "Focus")
         workspace[.show] = try withoutMedia(.show)
