@@ -47,7 +47,7 @@ clean() { # [args]
   out="$(cd / && HOME="$home" PATH="$bin:$PATH" "$repo/scripts/dev/clean-test-artifacts.sh" "$@" 2>&1)"
   status=$?
 }
-run() { # xcode-open? [args]
+run() { # program running (Xcode, OnlyCue or no) [args]
   rm -rf "$home" "$temp"
   mkdir -p "$prefs" "$temp/seed-$uuid" "$temp/swift-generated-sources"
   touch "$temp/seed-$uuid.cuelist" "$temp/seed-$uuid-silent-30s.m4a" "$temp/seed-$uuid/Set List.cuelist" \
@@ -59,7 +59,11 @@ run() { # xcode-open? [args]
   build OnlyCue-mine "$repo/OnlyCue.xcodeproj"
   build OnlyCue-otherclone "$tmp/elsewhere/OnlyCue.xcodeproj"
   build Runner-abc "$tmp/runner/Runner.xcodeproj"
-  if [ "$1" = yes ]; then fake pgrep 'exit 0'; else fake pgrep 'exit 1'; fi
+  case "$1" in
+    Xcode) fake pgrep '[ "$*" = "-x Xcode" ]' ;;
+    OnlyCue) fake pgrep "[ \"\$*\" = \"-f $derived/OnlyCue-mine/Build/Products/\" ]" ;;
+    *) fake pgrep 'exit 1' ;;
+  esac
   shift
   clean "$@"
 }
@@ -89,11 +93,27 @@ check "removes its macro sources" gone "$temp/swift-generated-sources/@__swiftma
 check "removes test files too" gone "$temp/seed-$uuid.cuelist"
 
 echo "--build with Xcode open"
-run yes --build
+run Xcode --build
 check "exits 0" exits 0
 check "keeps the build" kept "$derived/OnlyCue-mine"
 check "says why" says "Xcode is open"
 check "still removes test files" gone "$temp/seed-$uuid.cuelist"
+
+echo "--build with OnlyCue running from the build"
+run OnlyCue --build
+check "exits 0" exits 0
+check "keeps the build" kept "$derived/OnlyCue-mine"
+check "says why" says "OnlyCue is running"
+
+echo "--build while the UI tests' results are still wanted"
+mkdir -p "$repo/logs"
+touch "$repo/logs/keep-ui-build"
+run no --build
+check "exits 0" exits 0
+check "keeps the build" kept "$derived/OnlyCue-mine"
+check "says how to remove it" says "make clean-tests"
+check "still removes test files" gone "$temp/seed-$uuid.cuelist"
+rm "$repo/logs/keep-ui-build"
 
 echo "nothing to clean"
 rm -rf "$home" "${temp:?}"/*
