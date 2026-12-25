@@ -113,3 +113,40 @@ hook 與紀錄邏輯以 bash 測試覆蓋，沿用 `scripts/ci/*.test.sh` 的寫
 
 在 mac mini 上停止 runner 並從 GitHub 移除註冊。這也會消除公開 repo 的 fork PR 在該機器上
 執行程式碼的風險。
+
+## 增補（2026-12-25，#870）：依平台分流的紀錄
+
+Windows 版（`windows/`）出現後，只改 Windows 的變更仍要在 Mac 跑 `make verify`，因為
+`verify` 涵蓋 `docs/` 與 `*.md` 以外的所有檔案。WinUI app 無法在 Mac 建置，Mac 的
+`make verify` 也根本沒測到它，所以這個要求既擋住 Windows 開發者，又沒有提供保護。
+
+紀錄改為四種：
+
+| 紀錄 | 相關檔案 | 產生者 |
+| --- | --- | --- |
+| `verify` | `docs/`、`*.md`、`windows/` 以外的所有檔案（含 `golden/`） | Mac `make verify` |
+| `verify-ui` | 不變 | Mac `make verify-ui` |
+| `core` | `golden/`，以及 `windows/OnlyCue.sln` 內的共用專案（Core、Services、App.ViewModels 與其測試） | Mac `make verify` **或** Windows `make verify-windows` |
+| `windows` | `windows/` 中 `core` 以外的檔案（WinUI app、平台層、UI 測試、腳本、`.slnx`） | Windows `make verify-windows` |
+
+- `make verify` 原本就執行 `dotnet test windows/OnlyCue.sln`，所以同一次通過同時記錄
+  `verify` 與 `core`。Mac 開發者依規定把 Swift 契約同步到 C# 時，不需要 Windows 機器。
+- `make verify-windows`（`scripts/dev/verify-windows.sh`，Git Bash）執行
+  `dotnet test windows/OnlyCue.Windows.slnx`，再以 `ONLYCUE_UI_TESTS=1` 執行 FlaUI UI 測試，
+  通過後記錄 `core` 與 `windows`。它會占用螢幕約三分鐘，開始前 OnlyCue 必須關閉。
+- `golden/` 同時屬於 `verify` 與 `core`：Swift 與 C# 都讀它，Windows 上改 golden 仍需要 Mac。
+- push 到 `main`：`verify`、`verify-ui`、`core` 一律要求；`windows` 只有在要發佈的內容與
+  `origin/main` 的 `windows` 相關檔案不同時才要求，因此不含 Windows 變更的 Mac 發版不需要
+  Windows 機器。
+
+接受的取捨：Mac 上改共用 C# 專案只由 `core` 把關，不會在本機發現 WinUI app 因 API 改名而
+無法建置；這由碰到 `windows/` 的 PR 上的 GitHub Actions（建置整個 `.slnx`）攔下。
+
+驗收條件：
+
+- Given 只改 `windows/OnlyCue.App/`，When push 分支，Then 只要求 `make verify-windows`，
+  不要求 `make verify`。
+- Given 只改 `windows/OnlyCue.Core/`，When 已有 Mac `make verify` 的通過紀錄，Then 放行。
+- Given 只改 `windows/OnlyCue.Core/`，When 已有 `make verify-windows` 的通過紀錄，Then 放行。
+- Given 改了 `golden/`，When 只有 `make verify-windows` 的紀錄，Then 仍要求 `make verify`。
+- Given push 到 `main` 且 `windows` 相關檔案與 `origin/main` 相同，Then 不要求 `make verify-windows`。
