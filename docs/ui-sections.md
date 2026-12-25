@@ -6,7 +6,7 @@ These are the stable names to use in specs, issues, PRs, design docs, and verifi
 
 The top-level per-`.cuelist` window. The title bar holds the document name, the editor mode as subtitle, and the **Mode Switcher** (`EditorModeSwitcher`, ID `editorModeSwitcher`). Below it is the **Workspace** (`WorkspaceView`): modules placed by the current mode's **Arrangement** (`ModuleArrangement`), separated by draggable **Gaps** (`ModuleDivider`, IDs `moduleDivider-<path>`).
 
-A **Module** (`ModuleKind`, ID `module-<kind>`) is a **Module Header** (`ModuleHeader`) above its content. There are eight:
+A **Module** (`ModuleKind`, ID `module-<kind>`) is a **Module Header** (`ModuleHeader`, ID `moduleHeader-<kind>`) above its content. Modules can share an area, which then has one **Module Tab** for each. Dragging a header or tab moves the module, and the **Drop Preview** (`ModuleDropPreview`) shows where it would land. There are eight:
 
 - **Media** (`ItemListPane`, ID `itemListPane`) — The list of `MediaItem`s in the project, with drag-reorder, multi-file picker entry, the per-item TC editor row (`MediaTimecodeRow`), and drop targets for new media. Row view: `ItemRowView`. Right-click → "Edit Media…" opens the **Edit Media sheet** (`MediaEditSheet`): a hero preview strip (`MediaPreviewStrip`, ID `mediaEditPreviewStrip` — audio waveform or video poster frame via `VideoPosterGenerator`) above a read-only file-identity row (`mediaEditIdentity`), then the alternate-name, start-timecode, and per-clip LTC-mute fields.
 - **Video** (`VideoPane`) — the picture (`AVPlayerLayerView`, ID `videoPreview`). Takes no space while the active item is audio. With no media at all it shows the **Import Well** (`DocumentEmptyState`, ID `documentImportWell`).
