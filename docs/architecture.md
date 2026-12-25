@@ -65,7 +65,7 @@ OnlyCue/
 ├── UI/
 │   ├── DocumentView.swift        # The window: shortcuts, menu commands, drops, alerts
 │   ├── DocumentView+Modules.swift # What each module shows
-│   ├── Workspace/                # Module layout: tree, sizing, saved workspaces, drawing (ADR-033)
+│   ├── Workspace/                # Module layout: tree, sizing, saved workspaces, drawing (ADR-037)
 │   ├── ItemListPane.swift        # List of MediaItems; drag-reorder, multi-URL drop
 │   ├── ItemRowView.swift         # Single sidebar row (kind icon + name + duration)
 │   ├── VideoPane.swift           # The picture
