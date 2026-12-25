@@ -58,6 +58,25 @@ final class ModuleDropTests: XCTestCase {
     func test_overItselfOrOutsideTheWindow_nothingHappens() {
         XCTAssertNil(drop(.cues, 1100, 440))
         XCTAssertNil(drop(.cues, 1400, 440))
+        for (x, y) in [(1100, 740), (930, 440), (1100, 160), (1260, 440)] as [(CGFloat, CGFloat)] {
+            XCTAssertNil(drop(.cues, x, y), "near its own edge, with only hidden modules in the same area")
+        }
+    }
+
+    /// The media header touches the top of the window, where a slip while
+    /// clicking would otherwise move the module across the whole window.
+    func test_onItsOwnHeader_nothingHappens_evenAtTheEdgeOfTheWindow() {
+        XCTAssertNil(drop(.media, 100, 5))
+        XCTAssertEqual(drop(.media, 600, 5)?.destination, .windowEdge(.top))
+    }
+
+    func test_theLabel_staysInTheWindow() {
+        let label = CGSize(width: 120, height: 24)
+        let near = ModuleDrop.labelOrigin(at: CGPoint(x: 100, y: 100), size: label, in: window)
+        XCTAssertEqual(near, CGPoint(x: 112, y: 112))
+        let corner = ModuleDrop.labelOrigin(at: CGPoint(x: 1275, y: 755), size: label, in: window)
+        XCTAssertLessThanOrEqual(corner.x + label.width, window.width)
+        XCTAssertLessThanOrEqual(corner.y + label.height, window.height)
     }
 
     func test_inAGap_theNearestModuleIsUsed() {
