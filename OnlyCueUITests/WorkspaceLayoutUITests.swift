@@ -1,41 +1,41 @@
 import XCTest
 
-/// Phase-A workspace behaviour that is only observable through the running
-/// window: the inspector's collapse toggle and the View ▸ Workspace submenu.
-/// Divider *dragging* is exercised by hand (the spec's outstanding manual
-/// check) — a synthetic drag on a 1pt hit area is flaky enough to be worse
-/// than no coverage.
+/// Arranging the document window's modules.
 final class WorkspaceLayoutUITests: OnlyCueUITestCase {
 
     private func element(_ app: XCUIApplication, _ identifier: String) -> XCUIElement {
         app.descendants(matching: .any).matching(identifier: identifier).firstMatch
     }
 
-    /// Scenario: Hiding the inspector
-    ///   Given the inspector is visible
+    /// Scenario: Hiding the cue list
+    ///   Given the cue list is visible
     ///   When the designer presses ⌥⌘I
-    ///   Then the inspector is removed from the layout
-    ///   And pressing ⌥⌘I again restores it
-    func test_optionCommandI_togglesTheInspector() throws {
+    ///   Then the cue list is gone
+    ///   And pressing ⌥⌘I again puts it back where it was
+    func test_optionCommandI_togglesTheCueList() throws {
         let app = launchApp(seed: .threeCuesAt1And3And6)
 
-        let inspector = element(app, "cueListPane")
-        XCTAssertTrue(
-            inspector.waitForExistence(timeout: 15),
-            "the cue-list inspector should be visible on a seeded document"
-        )
+        let cues = element(app, "module-cues")
+        XCTAssertTrue(cues.waitForExistence(timeout: 15), "the cue list should be visible on a seeded document")
+        let frame = cues.frame
 
         app.typeKey("i", modifierFlags: [.command, .option])
         XCTAssertTrue(
-            waitForDisappearance(of: inspector, timeout: 5),
-            "⌥⌘I should hide the inspector"
+            waitForDisappearance(of: cues, timeout: 5),
+            "⌥⌘I should hide the cue list"
         )
+        XCTAssertTrue(viewMenuHasItem("Show Cue List", in: app), "the menu title follows the window (#719)")
+        XCTAssertTrue(viewMenuHasItem("Hide Media", in: app))
 
         app.typeKey("i", modifierFlags: [.command, .option])
-        XCTAssertTrue(
-            inspector.waitForExistence(timeout: 5),
-            "⌥⌘I should restore the inspector"
-        )
+        XCTAssertTrue(cues.waitForExistence(timeout: 5), "⌥⌘I should bring the cue list back")
+        XCTAssertEqual(cues.frame, frame)
+    }
+
+    private func viewMenuHasItem(_ title: String, in app: XCUIApplication) -> Bool {
+        app.menuBars.menuBarItems["View"].click()
+        defer { app.typeKey(.escape, modifierFlags: []) }
+        return app.menuBars.menuItems[title].waitForExistence(timeout: 5)
     }
 
     /// Scenario: Cue shortcuts do not depend on the cue list being visible (#874)
@@ -60,13 +60,68 @@ final class WorkspaceLayoutUITests: OnlyCueUITestCase {
         XCTAssertEqual(XCTWaiter().wait(for: [grew], timeout: 5), .completed)
     }
 
-    /// The divider is present and exposes its width to accessibility, so a
-    /// VoiceOver user can tell how wide the inspector is.
-    func test_inspectorDivider_isExposedToAccessibility() throws {
+    /// Scenario: Resizing the waveform
+    ///   Given a video is loaded
+    ///   When the designer drags the gap between the video and the waveform
+    ///   Then the waveform height follows the drag and the video takes the rest
+    func test_draggingTheGapAboveTheWaveform_resizesBothSides() throws {
+        let app = launchApp(seed: .videoProject)
+        let waveform = element(app, "module-waveform")
+        let video = element(app, "module-video")
+        XCTAssertTrue(waveform.waitForExistence(timeout: 15))
+        XCTAssertTrue(video.exists)
+        let before = (waveform: waveform.frame.height, video: video.frame.height)
+
+        let gap = element(app, "moduleDivider-1-0")
+        XCTAssertFalse(gap.label.isEmpty, "VoiceOver needs a name for the gap")
+        let grip = gap.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        grip.press(forDuration: 0.1, thenDragTo: grip.withOffset(CGVector(dx: 0, dy: -80)))
+
+        XCTAssertEqual(waveform.frame.height, before.waveform + 80, accuracy: 4)
+        XCTAssertEqual(video.frame.height, before.video - 80, accuracy: 4)
+    }
+
+    /// Scenario: Showing a module in a window too small for it
+    ///   Given Media is hidden and the window is made as narrow as it goes
+    ///   When the designer shows Media again
+    ///   Then the window grows enough for every module to fit
+    func test_showingAModule_growsAWindowThatIsTooSmall() throws {
         let app = launchApp(seed: .threeCuesAt1And3And6)
-        let divider = element(app, "inspectorDivider")
-        XCTAssertTrue(divider.waitForExistence(timeout: 15))
-        XCTAssertFalse(divider.label.isEmpty, "the divider needs an accessibility label")
+        let media = element(app, "module-media")
+        XCTAssertTrue(media.waitForExistence(timeout: 15))
+        app.typeKey("s", modifierFlags: [.command, .control])
+        XCTAssertTrue(waitForDisappearance(of: media, timeout: 5))
+
+        let window = app.windows.firstMatch
+        let edge = window.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5))
+        edge.press(forDuration: 0.1, thenDragTo: edge.withOffset(CGVector(dx: -600, dy: 0)))
+        let narrow = window.frame.width
+        XCTAssertLessThan(narrow, 1000)
+        XCTAssertGreaterThan(narrow, 800, "the window can't get smaller than its modules need")
+
+        app.typeKey("s", modifierFlags: [.command, .control])
+        XCTAssertTrue(media.waitForExistence(timeout: 5))
+        XCTAssertGreaterThan(window.frame.width, narrow + 150)
+        let cues = element(app, "module-cues")
+        XCTAssertLessThanOrEqual(cues.frame.maxX, window.frame.maxX + 1)
+    }
+
+    /// Scenario: The mode switcher does not depend on any module
+    ///   Given the media and cue list are hidden
+    ///   Then the mode can still be switched, and each mode keeps its own modules
+    func test_modeSwitcher_worksWithModulesHidden() throws {
+        let app = launchApp(seed: .threeCuesAt1And3And6)
+        let media = element(app, "module-media")
+        XCTAssertTrue(media.waitForExistence(timeout: 15))
+
+        app.typeKey("s", modifierFlags: [.command, .control])
+        XCTAssertTrue(waitForDisappearance(of: media, timeout: 5), "⌃⌘S should hide the media module")
+        app.typeKey("i", modifierFlags: [.command, .option])
+        XCTAssertTrue(waitForDisappearance(of: element(app, "module-cues"), timeout: 5))
+
+        app.buttons["editorModeSegment-lyric"].click()
+        XCTAssertTrue(element(app, "module-lyrics").waitForExistence(timeout: 5))
+        XCTAssertTrue(media.exists, "hiding media in Cue mode leaves Lyric mode alone")
     }
 
     private func waitForDisappearance(of element: XCUIElement, timeout: TimeInterval) -> Bool {

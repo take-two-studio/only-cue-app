@@ -69,7 +69,7 @@ final class LTCStripAlignmentUITests: OnlyCueUITestCase {
         // Click the waveform's horizontal centre to seek to the window-centre
         // time, so the playhead lands mid-viewport — visible and (being centred)
         // with its time-label unclamped, so `playheadOverlay.midX` is the line x.
-        let preview = app.descendants(matching: .any).matching(identifier: "previewPane").firstMatch
+        let preview = app.descendants(matching: .any).matching(identifier: "module-waveform").firstMatch
         XCTAssertTrue(preview.waitForExistence(timeout: 5))
         preview.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6)).click()
         Thread.sleep(forTimeInterval: 0.5)

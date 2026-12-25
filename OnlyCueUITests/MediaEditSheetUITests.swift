@@ -83,7 +83,6 @@ final class MediaEditSheetUITests: OnlyCueUITestCase {
         waitForExpectations(timeout: 15)
         app.buttons["mediaEditCancel"].click()
 
-        // By its text: `previewPane` stamps its own identifier on everything inside.
         let badge = app.staticTexts.matching(NSPredicate(format: "value == %@", "R = LTC (muted)")).firstMatch
         XCTAssertTrue(badge.waitForExistence(timeout: 5), "The filter should reach the active clip.")
 

@@ -10,9 +10,11 @@ final class TokenConformanceTests: XCTestCase {
     private let mainWindowFiles = [
         "DocumentView.swift", "DocumentView+Bindings.swift",
         "DocumentView+ManageTypes.swift", "DocumentView+PauseAtEachCue.swift",
-        "DocumentEmptyState.swift", "PreviewPane.swift", "TimelinePane.swift", "PlayheadClockPane.swift", "ItemListPane.swift",
+        "DocumentView+Modules.swift", "DocumentView+Workspace.swift", "Workspace/WorkspaceView.swift",
+        "DocumentEmptyState.swift", "VideoPane.swift", "PreviewOverlays.swift", "TimelinePane.swift",
+        "PlayheadClockPane.swift", "NotesPane.swift", "ItemListPane.swift",
         "ItemRowView.swift", "EditorModeSwitcher.swift", "LTCStrip.swift",
-        "ModeAwareInspector.swift", "CueListPane.swift", "CueListPane+Sheets.swift",
+        "ReadOnlyFooter.swift", "CueListPane.swift", "CueListPane+Sheets.swift",
         "CueRowView.swift", "CueColorSwatch.swift", "TransportControls.swift",
         "ShortcutReferencePopover.swift",
         // #794 / #796. `PlayheadClockHeader.swift`, which hosts the pills, is

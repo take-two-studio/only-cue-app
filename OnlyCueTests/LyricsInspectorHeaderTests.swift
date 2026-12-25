@@ -1,12 +1,7 @@
 import XCTest
-import SwiftUI
-import AppKit
 @testable import OnlyCue
 
-/// Pins the Lyrics inspector header (#413, Figma `318:1469`): an uppercase
-/// `LYRICS` caption + a pluralised `{N} lines` total-count badge, matching the
-/// `CueListSectionHeader` treatment. The count is the total of placed +
-/// unplaced lines.
+/// The count in the lyrics module's header (#413): placed plus unplaced lines.
 final class LyricsInspectorHeaderTests: XCTestCase {
 
     func test_lineCountText_zero_isPluralised() {
