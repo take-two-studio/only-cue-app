@@ -32,12 +32,17 @@ enum TableSelectionHighlightStyler {
     /// cue hotkeys (#750). Mouse-click row selection is unaffected; keyboard row
     /// navigation and ⌫-to-delete are intentionally given up on this list (media
     /// selection is mouse-first, and Remove stays on the row context menu).
+    ///
+    /// SwiftUI gives the first list the keyboard when a window opens, and its
+    /// table accepts that whatever `refusesFirstResponder` says, so this also
+    /// takes the keyboard back.
     /// Returns the table it changed, or nil when there is none above `view`.
     @discardableResult
     @MainActor
     static func disableTypeSelect(from view: NSView) -> NSTableView? {
         guard let table = enclosingTable(of: view) else { return nil }
         table.refusesFirstResponder = true
+        if let window = table.window, window.firstResponder === table { window.makeFirstResponder(nil) }
         return table
     }
 
