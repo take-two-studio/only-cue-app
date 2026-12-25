@@ -122,6 +122,8 @@ struct WorkspaceNameSheet: View {
         }
         .padding(DS.Space.xl)
         .frame(width: 360)
+        // `.contain` keeps the sheet's identifier off the controls in it.
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("workspaceNameSheet")
         .onAppear { name = prompt.initialName }
     }
