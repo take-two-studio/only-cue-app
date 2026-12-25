@@ -13,6 +13,14 @@ struct ModuleDrop: Equatable {
     static let windowEdgeDepth: CGFloat = 14
     /// How much of a module, from each edge, means "beside it" and not "as a tab".
     static let edgeShare: CGFloat = 0.28
+
+    /// Below and to the right of the pointer, or as far as fits in the window.
+    static func labelOrigin(at pointer: CGPoint, size: CGSize, in window: CGSize) -> CGPoint {
+        CGPoint(
+            x: max(min(pointer.x + 12, window.width - size.width), 0),
+            y: max(min(pointer.y + 12, window.height - size.height), 0)
+        )
+    }
 }
 
 extension ModuleArrangement {
@@ -26,14 +34,18 @@ extension ModuleArrangement {
     ) -> ModuleDrop? {
         let window = CGRect(origin: .zero, size: size)
         guard window.contains(point) else { return nil }
+        let group = frames(in: size, without: absent).groups.first {
+            // Half a gap each way, so the pointer is always over some module.
+            $0.frame.insetBy(dx: -ModuleLayout.gap / 2, dy: -ModuleLayout.gap / 2).contains(point)
+        }
+        // A slip while clicking a header. Checked first because the header may
+        // touch the edge of the window.
+        if let group, group.modules.contains(kind), point.y < group.frame.minY + ModuleKind.headerHeight { return nil }
 
         let target: (destination: ModuleLayout.Destination, highlight: CGRect)
         if let edge = Self.nearestEdge(to: point, in: window, within: ModuleDrop.windowEdgeDepth) {
             target = (.windowEdge(edge), window.part(ModuleLayout.windowEdgeShare, at: edge))
-        } else if let group = frames(in: size, without: absent).groups.first(where: {
-            // Half a gap each way, so the pointer is always over some module.
-            $0.frame.insetBy(dx: -ModuleLayout.gap / 2, dy: -ModuleLayout.gap / 2).contains(point)
-        }) {
+        } else if let group {
             target = Self.target(for: kind, at: point, over: group)
         } else {
             return nil

@@ -286,7 +286,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "將版面套用到所有模式"
+            "value": "將版面配置套用到所有模式"
           }
         }
       }

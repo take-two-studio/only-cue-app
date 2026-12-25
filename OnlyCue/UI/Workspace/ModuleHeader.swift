@@ -69,8 +69,12 @@ struct ModuleDropPreview: View {
     let kind: ModuleKind
     let location: CGPoint
     let drop: ModuleDrop?
+    let window: CGSize
+
+    @State private var labelSize = CGSize.zero
 
     var body: some View {
+        let label = ModuleDrop.labelOrigin(at: location, size: labelSize, in: window)
         ZStack(alignment: .topLeading) {
             if let drop {
                 let color = drop.result == nil ? DS.Color.textTertiary : DS.Color.cueIndigo
@@ -88,7 +92,13 @@ struct ModuleDropPreview: View {
             .padding(.horizontal, DS.Space.sm)
             .padding(.vertical, DS.Space.xs)
             .background(DS.Color.selection, in: RoundedRectangle(cornerRadius: DS.Radius.sm))
-            .offset(x: location.x + DS.Space.md, y: location.y + DS.Space.md)
+            .fixedSize()
+            .background {
+                GeometryReader { proxy in
+                    Color.clear.onChange(of: proxy.size, initial: true) { _, size in labelSize = size }
+                }
+            }
+            .offset(x: label.x, y: label.y)
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)

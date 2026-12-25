@@ -50,11 +50,7 @@ extension DocumentView {
 
     /// Gives every mode the current one's arrangement.
     func applyArrangementToAllModes() {
-        let arrangement = currentArrangement
-        setLiveLayout(WorkspaceLayout(
-            name: liveLayout.name,
-            arrangements: Dictionary(uniqueKeysWithValues: EditorMode.allCases.map { ($0, arrangement) })
-        ))
+        setLiveLayout(liveLayout.usingEverywhere(editorMode))
     }
 
     /// Snapshots this window's current arrangement under `name`.
