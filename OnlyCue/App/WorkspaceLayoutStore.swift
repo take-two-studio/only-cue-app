@@ -112,8 +112,13 @@ final class WorkspaceLayoutStore: ObservableObject {
         apply(next)
     }
 
+    /// Selects the built-in Default arrangement. Saved presets stay: deleting
+    /// one is `delete(_:)`'s job (#873).
     func resetToDefault() {
-        apply(.default)
+        var next = state
+        next.selectedName = WorkspaceLayout.defaultName
+        next.mostRecentLayout = .default
+        apply(next)
     }
 
     func reload() {
