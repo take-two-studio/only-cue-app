@@ -171,11 +171,11 @@ final class WorkspaceLayoutStore: ObservableObject {
     }
 
     /// What a window showing `layout` should show after switching to the
-    /// workspace `name`. Its changes are recorded first, as another window may
-    /// have reset the same workspace. Without changes there is nothing to record,
-    /// and what other windows changed is kept.
+    /// workspace `name`. If nothing is remembered for the one it leaves, for
+    /// example because another window reset it, this window's arrangement is.
+    /// Otherwise that is at least as recent, as every change is recorded.
     func leaving(_ layout: WorkspaceLayout, for name: String) -> WorkspaceLayout? {
-        if state.isChanged(layout) { recordLiveLayout(layout) }
+        if state.changed[layout.name] == nil { recordLiveLayout(layout) }
         return state.latest(name)
     }
 
