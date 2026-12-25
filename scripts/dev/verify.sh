@@ -8,15 +8,10 @@ cd "$(dirname "$0")/../.." || exit 1
 
 tested="$(scripts/dev/verify-record.sh begin verify)"
 out="$(mktemp -d)"
-passed=0
+clean_build="" # a failed run's result bundle is in the build, so keep it
 cleanup() {
   rm -rf "$out"
-  # A failed run's result bundle is in the build.
-  if [ "$passed" -eq 1 ]; then
-    scripts/dev/clean-test-artifacts.sh --build
-  else
-    scripts/dev/clean-test-artifacts.sh
-  fi
+  scripts/dev/clean-test-artifacts.sh "$clean_build"
 }
 trap cleanup EXIT
 # An earlier run that was killed outright never got to clean up.
@@ -67,6 +62,6 @@ echo "ok    build"
 killall -9 testmanagerd 2>/dev/null
 xcode test-without-building -only-testing:OnlyCueTests -parallel-testing-enabled NO || exit 1
 echo "ok    unit tests"
-passed=1
+clean_build=--build
 
 scripts/dev/verify-record.sh finish verify "$tested"
