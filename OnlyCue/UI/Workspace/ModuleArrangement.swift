@@ -49,19 +49,41 @@ struct ModuleArrangement: Codable, Equatable {
         Self(layout.moving(divider, by: distance), hidden: hidden)
     }
 
-    /// Moves `kind`, or nil when that would change nothing, need more room than
-    /// every Mac has, or put the transport in a tab group.
+    enum Placement: Equatable {
+        case moved(ModuleArrangement)
+        /// The result would need more room than every Mac has.
+        case noRoom
+        /// The module is already there, or can't go there.
+        case unchanged
+    }
+
+    func placement(
+        of kind: ModuleKind,
+        at destination: ModuleLayout.Destination,
+        in size: CGSize,
+        without absent: Set<ModuleKind> = []
+    ) -> Placement {
+        let offScreen = hidden.union(absent)
+        guard let placed = layout.placing(kind, at: destination, in: size, without: offScreen) else { return .unchanged }
+        let result = Self(placed, hidden: hidden.subtracting([kind]))
+        let movesSomething = placed.outline(without: result.hidden.union(absent)) != layout.outline(without: offScreen)
+        guard movesSomething else { return .unchanged }
+        return result.fitsEveryMac ? .moved(result) : .noRoom
+    }
+
+    /// Moves `kind`, or nil when that is not possible or changes nothing.
     func placing(
         _ kind: ModuleKind,
         at destination: ModuleLayout.Destination,
         in size: CGSize,
         without absent: Set<ModuleKind> = []
     ) -> Self? {
-        let offScreen = hidden.union(absent)
-        guard let placed = layout.placing(kind, at: destination, in: size, without: offScreen) else { return nil }
-        let result = Self(placed, hidden: hidden.subtracting([kind]))
-        let movesSomething = placed.outline(without: result.hidden.union(absent)) != layout.outline(without: offScreen)
-        return result.fitsEveryMac && movesSomething ? result : nil
+        guard case .moved(let result) = placement(of: kind, at: destination, in: size, without: absent) else { return nil }
+        return result
+    }
+
+    func bringingToFront(_ kind: ModuleKind) -> Self {
+        Self(layout.bringingToFront(kind), hidden: hidden)
     }
 
     /// nil when `kind` is the last visible module.

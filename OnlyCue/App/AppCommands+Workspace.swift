@@ -31,6 +31,23 @@ extension AppCommands {
 
             Divider()
 
+            Menu("Modules") {
+                ForEach(ModuleKind.allCases) { kind in
+                    Toggle(kind.title, isOn: Binding(
+                        get: { moduleMenu?.inFront.contains(kind) ?? false },
+                        set: { _ in NotificationCenter.default.post(name: .toggleModuleRequested, object: kind) }
+                    ))
+                }
+            }
+            .disabled(moduleMenu == nil)
+
+            Button("Apply Layout to All Modes") {
+                NotificationCenter.default.post(name: .workspaceApplyToAllModesRequested, object: nil)
+            }
+            .disabled(moduleMenu == nil)
+
+            Divider()
+
             Button("Save Current Layout As…") {
                 NotificationCenter.default.post(name: .workspaceSaveAsRequested, object: nil)
             }

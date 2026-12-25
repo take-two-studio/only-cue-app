@@ -281,6 +281,16 @@
         }
       }
     },
+    "Apply Layout to All Modes": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "將版面套用到所有模式"
+          }
+        }
+      }
+    },
     "Audio": {
       "localizations": {
         "zh-Hant": {
@@ -1731,6 +1741,16 @@
         }
       }
     },
+    "Modules": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "模組"
+          }
+        }
+      }
+    },
     "Move a control…": {
       "localizations": {
         "zh-Hant": {
@@ -1937,6 +1957,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "無"
+          }
+        }
+      }
+    },
+    "Not enough room": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "空間不足，放不下"
           }
         }
       }
