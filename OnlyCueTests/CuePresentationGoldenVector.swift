@@ -34,7 +34,7 @@ struct CuePresentationGoldenVector: Codable, Equatable {
     let cueNumberValidation: [CueNumberValidationCase]
     /// `CueNumberErrorMessage.text` — the user-facing strings, byte for byte.
     let cueNumberErrors: [CueNumberErrorCase]
-    /// `CueListSectionHeader.countText`.
+    /// `CueListPane.countText`.
     let sectionCount: [SectionCountCase]
     /// `CueRowTap.intent`.
     let rowTapIntent: [RowTapIntentCase]

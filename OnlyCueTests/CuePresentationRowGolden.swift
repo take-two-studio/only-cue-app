@@ -7,7 +7,7 @@ enum CuePresentationRowGolden {
 
     static func sectionCountCases() -> [CuePresentationGoldenVector.SectionCountCase] {
         CuePresentationRowFixtures.sectionCounts.map {
-            .init(name: $0.name, count: $0.count, expect: CueListSectionHeader.countText(for: $0.count))
+            .init(name: $0.name, count: $0.count, expect: CueListPane.countText(for: $0.count))
         }
     }
 

@@ -4,9 +4,9 @@ import XCTest
 /// surfaces a "Show hidden lanes" menu (previously a one-shot "show all"
 /// button); each menu item re-shows just that Type.
 ///
-/// PreviewPane stamps `previewPane` on its whole subtree (clobbering nested
-/// identifiers), so the breakdown controls are matched by their accessibility
-/// *labels*, which survive. The seed's cue types have stable names — Amber,
+/// The breakdown stamps its identifier on its whole subtree (clobbering nested
+/// ones), so its controls are matched by their accessibility *labels*, which
+/// survive. The seed's cue types have stable names — Amber,
 /// Teal, Gold, Violet, Azure, Coral (model order).
 ///
 /// Scope: this verifies the breakdown renders, per-lane hiding works, and the
@@ -35,7 +35,7 @@ final class BreakdownReshowLaneUITests: OnlyCueUITestCase {
     /// Then the footer offers a "Show hidden lanes" menu (not just "show all").
     func test_hidingLanes_surfacesReshowMenu() throws {
         let app = launchApp(seed: .setListActI)
-        XCTAssertTrue(element(app, "previewPane").waitForExistence(timeout: 15))
+        XCTAssertTrue(element(app, "module-waveform").waitForExistence(timeout: 15))
         showBreakdown(app)
 
         // Hide the Amber and Teal lanes via their (labelled) hide buttons — their

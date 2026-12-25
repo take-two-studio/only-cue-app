@@ -19,6 +19,9 @@ final class WorkspaceLayoutStoreTests: XCTestCase {
         try super.tearDownWithError()
     }
 
+    /// Any arrangement other than the default.
+    private let withoutMedia = ModuleArrangement(ModuleArrangement.standard(for: .cue).layout, hidden: [.media])
+
     private func makeStore() -> WorkspaceLayoutStore {
         WorkspaceLayoutStore(defaults: defaults)
     }
@@ -39,18 +42,30 @@ final class WorkspaceLayoutStoreTests: XCTestCase {
         XCTAssertNil(store.state.selectedName)
     }
 
+    /// The previous version's data stays where it was, so going back still works.
+    func test_workspacesFromThePreviousVersion_areReadAndLeftAlone() throws {
+        let old = Data("""
+        {"presets": [{"name": "Default", "layoutsByMode": {}}, {"name": "Focus", "layoutsByMode": {}}],
+         "selectedName": "Focus", "mostRecentLayout": {"name": "Focus", "layoutsByMode": {}}}
+        """.utf8)
+        defaults.set(old, forKey: WorkspaceLayoutStore.legacyStorageKey)
+
+        let store = makeStore()
+        XCTAssertEqual(store.state.presets.map(\.name), ["Default", "Focus"])
+        XCTAssertEqual(store.state.selectedName, "Focus")
+
+        store.delete("Focus")
+        XCTAssertEqual(makeStore().state.presets.map(\.name), ["Default"], "the new copy wins once there is one")
+        XCTAssertEqual(defaults.data(forKey: WorkspaceLayoutStore.legacyStorageKey), old)
+    }
+
     // MARK: - Save / select
 
     func test_save_addsThePresetAndSelectsIt() {
         let store = makeStore()
         var focus = WorkspaceLayout.default
         focus.name = "Focus"
-        focus[.lyric] = PaneLayout(
-            sidebarWidth: 300,
-            isSidebarCollapsed: false,
-            inspectorWidth: 400,
-            isInspectorCollapsed: false
-        )
+        focus[.lyric] = withoutMedia
         store.save(focus)
 
         XCTAssertEqual(store.state.presets.map(\.name), ["Default", "Focus"])
@@ -60,18 +75,12 @@ final class WorkspaceLayoutStoreTests: XCTestCase {
     func test_save_persistsAcrossStoreInstances() {
         var focus = WorkspaceLayout.default
         focus.name = "Focus"
-        focus[.show] = PaneLayout(
-            sidebarWidth: 320,
-            isSidebarCollapsed: false,
-            inspectorWidth: 340,
-            isInspectorCollapsed: true
-        )
+        focus[.show] = withoutMedia
         makeStore().save(focus)
 
         let reloaded = makeStore()
         XCTAssertEqual(reloaded.state.presets.count, 2)
-        XCTAssertEqual(reloaded.state.presets[1][.show].inspectorWidth, 340)
-        XCTAssertTrue(reloaded.state.presets[1][.show].isInspectorCollapsed)
+        XCTAssertEqual(reloaded.state.presets[1][.show], withoutMedia)
         XCTAssertEqual(reloaded.state.selectedName, "Focus")
     }
 
@@ -80,11 +89,11 @@ final class WorkspaceLayoutStoreTests: XCTestCase {
         var focus = WorkspaceLayout.default
         focus.name = "Focus"
         store.save(focus)
-        focus[.cue].inspectorWidth = 400
+        focus[.cue] = withoutMedia
         store.save(focus)
 
         XCTAssertEqual(store.state.presets.map(\.name), ["Default", "Focus"])
-        XCTAssertEqual(store.state.presets[1][.cue].inspectorWidth, 400)
+        XCTAssertEqual(store.state.presets[1][.cue], withoutMedia)
     }
 
     // MARK: - The built-in preset is protected
@@ -97,10 +106,9 @@ final class WorkspaceLayoutStoreTests: XCTestCase {
 
     func test_overwrite_refusesTheBuiltInDefault() {
         let store = makeStore()
-        var mutated = PaneLayout.default
-        mutated.inspectorWidth = 400
-        store.overwrite(name: WorkspaceLayout.defaultName,
-                        with: .uniform(name: WorkspaceLayout.defaultName, layout: mutated))
+        var changed = WorkspaceLayout.default
+        changed[.cue] = withoutMedia
+        store.overwrite(name: WorkspaceLayout.defaultName, with: changed)
         XCTAssertEqual(store.state.presets, [.default])
     }
 
@@ -156,22 +164,20 @@ final class WorkspaceLayoutStoreTests: XCTestCase {
         store.save(focus)
 
         var dragged = focus
-        dragged[.cue].inspectorWidth = 400
+        dragged[.cue] = withoutMedia
         store.recordLiveLayout(dragged)
 
-        XCTAssertEqual(store.state.mostRecentLayout[.cue].inspectorWidth, 400)
-        XCTAssertEqual(store.state.presets[1][.cue].inspectorWidth,
-                       CueListInspectorMetrics.idealWidth,
-                       "a drag must never rewrite the selected preset (spec scenario: snapshot, not live binding)")
+        XCTAssertEqual(store.state.mostRecentLayout[.cue], withoutMedia)
+        XCTAssertEqual(store.state.presets[1], focus, "changing the window must not rewrite the workspace")
         XCTAssertEqual(store.state.selectedName, "Focus")
     }
 
     func test_recordLiveLayout_survivesRelaunchSoNewWindowsInheritIt() {
         var dragged = WorkspaceLayout.default
-        dragged[.cue].isInspectorCollapsed = true
+        dragged[.cue] = withoutMedia
         makeStore().recordLiveLayout(dragged)
 
-        XCTAssertTrue(makeStore().state.mostRecentLayout[.cue].isInspectorCollapsed)
+        XCTAssertEqual(makeStore().state.mostRecentLayout[.cue], withoutMedia)
     }
 
     func test_recordLiveLayout_withNoChange_doesNotRepersist() throws {
@@ -180,7 +186,7 @@ final class WorkspaceLayoutStoreTests: XCTestCase {
         let store = WorkspaceLayoutStore(defaults: counting)
 
         var dragged = WorkspaceLayout.default
-        dragged[.cue].isInspectorCollapsed = true
+        dragged[.cue] = withoutMedia
         store.recordLiveLayout(dragged)            // real change → persists once
         let writesAfterFirst = counting.setCount
         XCTAssertEqual(writesAfterFirst, 1, "the first change must persist exactly once")
@@ -201,7 +207,7 @@ final class WorkspaceLayoutStoreTests: XCTestCase {
         let store = makeStore()
         var focus = WorkspaceLayout.default
         focus.name = "Focus"
-        focus[.cue].inspectorWidth = 400
+        focus[.cue] = withoutMedia
         store.save(focus)
         store.resetToDefault()
 
@@ -213,7 +219,7 @@ final class WorkspaceLayoutStoreTests: XCTestCase {
         let store = makeStore()
         var focus = WorkspaceLayout.default
         focus.name = "Focus"
-        focus[.cue].inspectorWidth = 400
+        focus[.cue] = withoutMedia
         store.save(focus)
         store.resetToDefault()
 

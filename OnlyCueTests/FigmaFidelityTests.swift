@@ -37,15 +37,13 @@ final class FigmaFidelityTests: XCTestCase {
         XCTAssertNotEqual(WaveformView(buckets: []).color, DS.Color.cueIndigo)
     }
 
-    /// Preview video/waveform split (Figma 318:1639): the waveform band is a
-    /// ~quarter of the well, and the video stays dominant (band <= half).
-    func test_previewVideoSplitProportion() {
-        let band = PreviewLayout.videoTimelineHeight(totalHeight: 602, breakdown: false)
-        XCTAssertEqual(band, 602 * 0.26, accuracy: 1)
-        XCTAssertLessThanOrEqual(
-            PreviewLayout.videoTimelineHeight(totalHeight: 200, breakdown: false),
-            100
-        )
+    /// The video stays dominant over the waveform in the standard arrangement
+    /// (Figma 318:1639).
+    func test_videoIsAtLeastTwiceTheWaveform() throws {
+        let groups = ModuleArrangement.standard(for: .cue).frames(in: CGSize(width: 1280, height: 760)).groups
+        let video = try XCTUnwrap(groups.first { $0.front == .video }).frame.height
+        let waveform = try XCTUnwrap(groups.first { $0.front == .waveform }).frame.height
+        XCTAssertGreaterThanOrEqual(video, waveform * 2)
     }
 
     /// Sidebar clip durations are compact m:ss (ADR-028 amendment / Figma 318:1238),
@@ -66,12 +64,6 @@ final class FigmaFidelityTests: XCTestCase {
             CueMarkerView.MarkerStyle.selected.pinWidth,
             CueMarkerView.MarkerStyle.normal.pinWidth
         )
-    }
-
-    /// Cue/Lyric/Show switcher is left-aligned with a 16pt leading inset
-    /// (Figma 318:1250 — EditorModeSwitcher at x=16), not centered.
-    func test_switcherLeadingInsetMatchesFigma() {
-        XCTAssertEqual(PreviewLayout.switcherLeadingInset, 16)
     }
 
     /// Sidebar row is a single line (Figma 318:1238 / component 77:43): 14pt

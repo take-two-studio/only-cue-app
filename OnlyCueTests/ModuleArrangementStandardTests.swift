@@ -56,6 +56,14 @@ final class ModuleArrangementStandardTests: XCTestCase {
         XCTAssertEqual(shown.flatMap { frames($0, width: 1400)[.cues]?.width }, 400, "it comes back at its old width")
     }
 
+    /// A collapsed sidebar can have been measured as 0 pt wide.
+    func test_paneWidthsBelowTheMinimum_areRaisedToIt() {
+        let saved = PaneLayout(sidebarWidth: 0, isSidebarCollapsed: true, inspectorWidth: 0, isInspectorCollapsed: false)
+        let converted = saved.arrangement(for: .cue)
+        XCTAssertTrue(converted.isValid, "or the mode would be dropped once it is stored again")
+        XCTAssertFalse(converted.visible.contains(.media))
+    }
+
     func test_everyCombinationOfCollapsedPanes_isValid() {
         for sidebar in [true, false] {
             for inspector in [true, false] {

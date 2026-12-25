@@ -21,7 +21,7 @@ final class LyricsOverlayUITests: OnlyCueUITestCase {
         let app = launchApp(seed: .songWithLyrics)
 
         XCTAssertTrue(
-            element("previewPane", in: app).waitForExistence(timeout: 15),
+            element("module-waveform", in: app).waitForExistence(timeout: 15),
             "seed document should open"
         )
 

@@ -44,14 +44,14 @@ final class LocalizationCompletenessTests: XCTestCase {
     private let minimumEntryCount = 100
 
     /// Strings that must always be in the catalog. Drawn from stable, visible UI
-    /// (the launch screen, the MA2 push sheet, the empty preview state). If the
+    /// (the launch screen, the MA2 push sheet, the empty document state). If the
     /// catalog is regenerated empty or these views stop routing through it, the
     /// test names exactly what went missing.
     private let representativeKeys = [
         "OnlyCue",
         "Plan and run lighting cues against your media.",
         "Send to grandMA2",
-        "Import audio or video to preview"
+        "No media imported"
     ]
 
     // MARK: - Catalog location

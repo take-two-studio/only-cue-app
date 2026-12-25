@@ -27,7 +27,7 @@ final class WaveformFollowUITests: OnlyCueUITestCase {
         Thread.sleep(forTimeInterval: 6.0)
         app.buttons["transportPlayPause"].click() // pause to sample a stable frame
 
-        let preview = app.descendants(matching: .any).matching(identifier: "previewPane").firstMatch
+        let preview = app.descendants(matching: .any).matching(identifier: "module-waveform").firstMatch
         let playhead = app.descendants(matching: .any).matching(identifier: "playheadOverlay").firstMatch
         XCTAssertTrue(preview.waitForExistence(timeout: 5))
         XCTAssertTrue(playhead.waitForExistence(timeout: 5))
