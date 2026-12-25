@@ -3,7 +3,7 @@ import XCTest
 /// Arranging the document window's modules.
 final class WorkspaceLayoutUITests: OnlyCueUITestCase {
 
-    private func element(_ app: XCUIApplication, _ identifier: String) -> XCUIElement {
+    fileprivate func element(_ app: XCUIApplication, _ identifier: String) -> XCUIElement {
         app.descendants(matching: .any).matching(identifier: identifier).firstMatch
     }
 
@@ -124,13 +124,63 @@ final class WorkspaceLayoutUITests: OnlyCueUITestCase {
         XCTAssertTrue(media.exists, "hiding media in Cue mode leaves Lyric mode alone")
     }
 
-    private func waitForDisappearance(of element: XCUIElement, timeout: TimeInterval) -> Bool {
+    fileprivate func waitForDisappearance(of element: XCUIElement, timeout: TimeInterval) -> Bool {
         let gone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: element)
         return XCTWaiter().wait(for: [gone], timeout: timeout) == .completed
     }
 }
 
 extension WorkspaceLayoutUITests {
+
+    /// Scenario: Stacking two modules
+    ///   When the designer drags Media onto the middle of the cue list
+    ///   Then both share one area as tabs
+    ///   And clicking a tab brings that module to the front
+    func test_draggingAHeaderOntoAnotherModule_makesTabs() throws {
+        let app = launchApp(seed: .threeCuesAt1And3And6)
+        let media = element(app, "module-media")
+        let cues = element(app, "module-cues")
+        XCTAssertTrue(media.waitForExistence(timeout: 15))
+        let waveform = element(app, "module-waveform")
+        let widthBefore = waveform.frame.width
+
+        middle(of: element(app, "moduleHeader-media")).press(forDuration: 0.1, thenDragTo: middle(of: cues))
+
+        XCTAssertTrue(waitForDisappearance(of: cues, timeout: 5), "Media should now cover the cue list")
+        XCTAssertTrue(media.exists)
+        XCTAssertGreaterThan(waveform.frame.width, widthBefore, "the waveform takes the space Media left")
+
+        element(app, "moduleHeader-cues").click()
+        XCTAssertTrue(cues.waitForExistence(timeout: 5))
+        XCTAssertFalse(media.exists)
+    }
+
+    /// Scenario: Hiding and showing a module from the menu
+    func test_modulesMenu_hidesAndShowsAModule() throws {
+        let app = launchApp(seed: .threeCuesAt1And3And6)
+        let clock = element(app, "module-clock")
+        XCTAssertTrue(clock.waitForExistence(timeout: 15))
+
+        chooseModule("Clock", in: app)
+        XCTAssertTrue(waitForDisappearance(of: clock, timeout: 5))
+        chooseModule("Clock", in: app)
+        XCTAssertTrue(clock.waitForExistence(timeout: 5))
+    }
+
+    private func middle(of element: XCUIElement) -> XCUICoordinate {
+        element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+    }
+
+    private func chooseModule(_ title: String, in app: XCUIApplication) {
+        app.menuBars.menuBarItems["View"].click()
+        app.menuBars.menuItems["Workspace"].hover()
+        let modules = app.menuBars.menuItems["Modules"]
+        XCTAssertTrue(modules.waitForExistence(timeout: 5))
+        modules.hover()
+        let item = app.menuBars.menuItems[title]
+        XCTAssertTrue(item.waitForExistence(timeout: 5))
+        item.click()
+    }
 
     /// Scenario: the Workspace submenu is reachable and lists the built-in
     /// Default preset with the lifecycle commands.
