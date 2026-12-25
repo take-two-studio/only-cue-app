@@ -330,6 +330,8 @@ public sealed partial class DocumentViewModel : ObservableObject, IDisposable
     public void Dispose()
     {
         _ticker.Dispose();
+        Timecode.Stop();
+        _waveformCancellation?.Cancel();
         _loadCancellation?.Cancel();
         Document.Changed -= OnDocumentChanged;
         Undo.Changed -= OnUndoChanged;
@@ -349,6 +351,12 @@ public sealed partial class DocumentViewModel : ObservableObject, IDisposable
         var cancellation = _loadCancellation = new CancellationTokenSource();
         var item = ActiveItem;
         _loadedItemId = item?.Id;
+
+        // Whatever the outcome below, the previous clip'"'"'s waveform and timecode
+        // no longer apply: forget its path and re-run detection for this item.
+        _waveformPath = null;
+        _waveformCancellation?.Cancel();
+        _ = Timecode.RunAsync();
         if (item is null)
         {
             Engine.Unload();
@@ -381,9 +389,8 @@ public sealed partial class DocumentViewModel : ObservableObject, IDisposable
                 Engine.Play();
             }
 
-            // Detection first, so a fast (cached or remembered) answer already
+            // Detection started above, so a fast (cached or remembered) answer already
             // shapes the first waveform; a slower one reloads it via TrackChanged.
-            _ = Timecode.RunAsync();
             _waveformPath = path;
             await LoadWaveformAsync(cancellation.Token);
         }
@@ -430,11 +437,16 @@ public sealed partial class DocumentViewModel : ObservableObject, IDisposable
         catch (OperationCanceledException)
         {
         }
+        catch (Exception exception) when (exception is IOException or InvalidOperationException or NotSupportedException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException)
+        {
+            // A failed music-only re-decode keeps whatever waveform was drawn.
+        }
     }
 
     private void OnTimecodeTrackChanged()
     {
-        if (_waveformPath is not null && Timecode.ExcludedChannel != _waveformExcluded && _loadCancellation is { } load)
+        if (_waveformPath is not null && _loadedItemId == Model.ActiveItemId
+            && Timecode.ExcludedChannel != _waveformExcluded && _loadCancellation is { } load)
         {
             _ = LoadWaveformAsync(load.Token);
         }

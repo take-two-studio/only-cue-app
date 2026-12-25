@@ -99,6 +99,12 @@ public sealed partial class TransportViewModel : ObservableObject
     /// <summary>Updates the time-dependent readouts.</summary>
     public void Tick(double time)
     {
+        // App-wide, like macOS @AppStorage: another window may have flipped it.
+        if (Core.Presentation.TransportBar.ParseCountdownMode(_owner.Services.Settings.GetString(Core.Presentation.TransportBar.CountdownModeStorageKey)) is { } shared && shared != CountdownMode)
+        {
+            CountdownMode = shared;
+        }
+
         var item = _owner.ActiveItem;
         var settings = _owner.Model.TimecodeSettings;
         if (item is null)

@@ -96,10 +96,24 @@ public sealed partial class TimecodeViewModel : ObservableObject
         OnPropertyChanged(nameof(ShowsLtcStrip));
     }
 
+    /// <summary>True once the window closed: no further runs, no late publishes.</summary>
+    public bool IsStopped { get; private set; }
+
+    public void Stop()
+    {
+        IsStopped = true;
+        _run?.Cancel();
+    }
+
     /// <summary>Starts detection for the active clip, cancelling any run in flight.</summary>
     public Task RunAsync()
     {
         _run?.Cancel();
+        if (IsStopped)
+        {
+            return Task.CompletedTask;
+        }
+
         var item = _owner.ActiveItem;
         _lastKey = new StripedTimecodeKey(item);
         if (_host is null)
@@ -130,6 +144,11 @@ public sealed partial class TimecodeViewModel : ObservableObject
 
     private void OnHostChanged()
     {
+        if (IsStopped)
+        {
+            return;
+        }
+
         OnPropertyChanged(nameof(Track));
         OnPropertyChanged(nameof(HasFileTimecode));
         OnPropertyChanged(nameof(BadgeText));
