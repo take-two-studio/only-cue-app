@@ -195,15 +195,29 @@ final class WorkspaceLayoutStoreTests: XCTestCase {
 
     // MARK: - Reset
 
-    func test_resetToDefault_clearsPresetsAndSelection() {
+    /// Resetting is about the window's arrangement. Deleting a saved workspace
+    /// has its own command, so a reset must never do it (#873).
+    func test_resetToDefault_keepsSavedPresets() {
         let store = makeStore()
         var focus = WorkspaceLayout.default
         focus.name = "Focus"
+        focus[.cue].inspectorWidth = 400
         store.save(focus)
         store.resetToDefault()
 
-        XCTAssertEqual(store.state.presets, [.default])
-        XCTAssertNil(store.state.selectedName)
+        XCTAssertEqual(store.state.presets, [.default, focus])
+        XCTAssertEqual(makeStore().state.presets, [.default, focus], "the saved copy must survive too")
+    }
+
+    func test_resetToDefault_selectsDefaultAndItsArrangement() {
+        let store = makeStore()
+        var focus = WorkspaceLayout.default
+        focus.name = "Focus"
+        focus[.cue].inspectorWidth = 400
+        store.save(focus)
+        store.resetToDefault()
+
+        XCTAssertEqual(store.state.selectedName, WorkspaceLayout.defaultName)
         XCTAssertEqual(store.state.mostRecentLayout, .default)
     }
 }
