@@ -4,6 +4,19 @@ Append-only session log. Newer entries on top.
 
 ---
 
+## 2026-12-25 — macOS 0.33.0: a modular document window (#872, #881, #891)
+
+**Shipped to `dev`:**
+
+- **Modular workspace** (epic #872; PRs #879, #880, #883, #884, #885, #886). The document window is eight modules that can be dragged, stacked in tabs, resized and hidden, with one arrangement per editor mode. A workspace saves them under a name, remembers unsaved changes and can be reset to what was saved. Resetting to Default no longer deletes saved workspaces (#873). Decision: ADR-037.
+- **Windows port** at parity with macOS 0.32.0 (#870, PR #888). It does not have the modular window yet.
+- **Cue commands stay in the front document** (#881, PR #892), built on a contribution in #882. Before, a second open document was edited unseen.
+- **Separate releases** (ADR-038): macOS `v*`, Windows `windows-v*`. `VersionParityTests` no longer ties the Windows version to `Info.plist`.
+
+**Open follow-ups:** #887 (review of the last workspace fix), #889 (other menu commands still act on every open document), #890 (Windows update check, needed before its first release).
+
+---
+
 ## 2026-12-25 (later) — Windows reaches macOS 0.32.0 parity and ships as 0.32.0 (#870)
 
 **On branch `issues/870` (local; not pushed — the gate still needs the Mac `make verify`):**
