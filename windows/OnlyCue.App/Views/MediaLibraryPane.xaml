@@ -35,7 +35,7 @@
       </ListView.ItemContainerStyle>
       <ListView.ItemTemplate>
         <DataTemplate x:DataType="vm:MediaItemRowViewModel">
-          <Grid ColumnSpacing="8" Height="32" RightTapped="OnRowRightTapped" DoubleTapped="OnRowDoubleTapped"
+          <Grid ColumnSpacing="8" Height="32" Background="{StaticResource DSTransparent}" RightTapped="OnRowRightTapped" DoubleTapped="OnRowDoubleTapped"
                 AutomationProperties.Name="{x:Bind Name, Mode=OneWay}">
             <Grid.ColumnDefinitions>
               <ColumnDefinition Width="3" />
@@ -51,8 +51,8 @@
             <!-- Remembered LTC (#754) -->
             <Border Grid.Column="3" Padding="4,0,4,0" CornerRadius="{StaticResource DSRadiusStripe}" VerticalAlignment="Center"
                     BorderBrush="{StaticResource DSBorderStrong}" BorderThickness="{StaticResource DSHairline}"
-                    Visibility="{x:Bind views:Bind.Visible(HasLtc), Mode=OneWay}" AutomationProperties.AutomationId="itemRowLTC">
-              <TextBlock Style="{StaticResource DSMonoLabel}" Text="LTC" />
+                    Visibility="{x:Bind views:Bind.Visible(HasLtc), Mode=OneWay}">
+              <TextBlock Style="{StaticResource DSMonoLabel}" Text="LTC" AutomationProperties.AutomationId="itemRowLTC" />
             </Border>
             <TextBlock Grid.Column="4" Style="{StaticResource DSMonoSmall}" VerticalAlignment="Center" Text="{x:Bind DurationText, Mode=OneWay}" />
           </Grid>

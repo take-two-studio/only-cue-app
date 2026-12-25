@@ -138,6 +138,7 @@ public sealed partial class MediaLibraryPane : UserControl
 
         var menu = new MenuFlyout();
         var edit = new MenuFlyoutItem { Text = L.T("Edit Media…") };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(edit, "mediaContextEdit");
         edit.Click += (_, _) => document.RequestSheet(SheetKind.EditMedia, row.Id);
         menu.Items.Add(edit);
 

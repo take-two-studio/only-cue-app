@@ -79,8 +79,8 @@
               <!-- LTC detected badge (v0.20, #864) -->
               <Border VerticalAlignment="Top" HorizontalAlignment="Left" Margin="8,40,0,0" Padding="8,3,8,3" CornerRadius="{StaticResource DSRadiusSm}"
                       Background="{StaticResource DSPanel}" BorderBrush="{StaticResource DSBorder}" BorderThickness="{StaticResource DSHairline}"
-                      Visibility="{x:Bind views:Bind.VisibleIfText(ViewModel.Timecode.BadgeText), Mode=OneWay}" AutomationProperties.AutomationId="ltcDetectedBadge">
-                <TextBlock Style="{StaticResource DSMonoSmall}" Text="{x:Bind ViewModel.Timecode.BadgeText, Mode=OneWay}" />
+                      Visibility="{x:Bind views:Bind.VisibleIfText(ViewModel.Timecode.BadgeText), Mode=OneWay}">
+                <TextBlock Style="{StaticResource DSMonoSmall}" Text="{x:Bind ViewModel.Timecode.BadgeText, Mode=OneWay}" AutomationProperties.AutomationId="ltcDetectedBadge" />
               </Border>
               <!-- Notes Overlay (NotesOverlayView) -->
               <Border x:Name="NotesOverlay" Visibility="Collapsed" VerticalAlignment="Bottom" HorizontalAlignment="Center" MaxWidth="600"
