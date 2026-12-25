@@ -75,6 +75,16 @@ final class ModuleLayoutTests: XCTestCase {
         XCTAssertEqual(video / waveform, 2, accuracy: 0.01)
     }
 
+    /// Without the waveform its column stops taking up the slack, which must not
+    /// change what the lengths mean.
+    func test_movingADivider_withTheVideoAndWaveformHidden_followsTheDrag() throws {
+        let hidden: Set<ModuleKind> = [.media, .video, .waveform]
+        let divider = try XCTUnwrap(layout.frames(in: window, without: hidden).dividers.first)
+        let before = try frame(of: .transport, in: layout, without: hidden).width
+        let moved = layout.moving(divider, by: 10)
+        XCTAssertEqual(try frame(of: .transport, in: moved, without: hidden).width, before + 10, accuracy: 0.01)
+    }
+
     func test_theTransportHasNoDivider_becauseItsHeightIsFixed() {
         let columnDividers = layout.frames(in: window).dividers.filter { $0.id.path == [1] }
         XCTAssertEqual(columnDividers.map(\.id.index), [0])
@@ -85,6 +95,25 @@ final class ModuleLayoutTests: XCTestCase {
     func test_storage_roundTrips() throws {
         let data = try JSONEncoder().encode(layout)
         XCTAssertEqual(try JSONDecoder().decode(ModuleLayout.self, from: data), layout)
+    }
+
+    /// Saved workspaces have to stay readable, so these names can't change.
+    func test_storage_readsWhatEarlierVersionsWrote() throws {
+        let json = """
+        {"split": {"axis": "row", "children": [
+            {"share": 240, "node": {"tabs": {"modules": ["media", "notes"], "front": "notes"}}},
+            {"share": 668, "node": {"split": {"axis": "column", "children": [
+                {"share": 1, "node": {"tabs": {"modules": ["video"], "front": "video"}}},
+                {"share": 2, "node": {"tabs": {"modules": ["waveform"], "front": "waveform"}}},
+                {"share": 80, "node": {"tabs": {"modules": ["transport"], "front": "transport"}}}]}}},
+            {"share": 360, "node": {"tabs": {"modules": ["clock", "cues", "lyrics"], "front": "cues"}}}]}}
+        """
+        let expected = ModuleLayout.row(
+            (240, .group([.media, .notes], front: .notes)),
+            (668, .column((1, .module(.video)), (2, .module(.waveform)), (80, .module(.transport)))),
+            (360, .group([.clock, .cues, .lyrics], front: .cues))
+        )
+        XCTAssertEqual(try JSONDecoder().decode(ModuleLayout.self, from: Data(json.utf8)), expected)
     }
 
     func test_isValid_rejectsLayoutsTheAppCannotDraw() {
