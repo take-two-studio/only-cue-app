@@ -69,4 +69,11 @@ final class SelectedCueActionsTests: XCTestCase {
         let names = SelectedCueActions.Action.allCases.map(\.notification)
         XCTAssertEqual(Set(names).count, SelectedCueActions.Action.allCases.count)
     }
+
+    func test_cueCommandGate_ignoresWindowsInTheBackground() {
+        XCTAssertFalse(CueCommandGate.shouldHandle(editorMode: .cue, isFrontmost: false, openWindowCount: 2))
+        XCTAssertTrue(CueCommandGate.shouldHandle(editorMode: .cue, isFrontmost: true, openWindowCount: 2))
+        XCTAssertFalse(CueCommandGate.shouldHandle(editorMode: .lyric, isFrontmost: true, openWindowCount: 2))
+        XCTAssertFalse(CueCommandGate.shouldHandle(editorMode: .show, isFrontmost: true, openWindowCount: 1))
+    }
 }
