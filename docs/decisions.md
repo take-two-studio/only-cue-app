@@ -15,6 +15,15 @@ ADR template:
 
 ---
 
+## ADR-038 — macOS and Windows are released separately
+
+**Date**: 2026-12-25
+**Status**: Accepted (replaces the shared version number of #870)
+**Decision**: Each platform has its own version number, tag and GitHub release: `v0.33.0` for macOS, `windows-v0.32.0` for Windows. GitHub's "Latest" release is always the macOS one. A Windows release states which macOS version its features match.
+**Why**: The two apps don't gain features at the same time; the modular window (ADR-037) is macOS only. With one shared number, every macOS release needed a Windows edit and a new `make verify-windows` run, or claimed features Windows lacks. Installed macOS versions read `releases/latest` and only understand `v*` tags, so that release has to stay theirs.
+**Consequences**: Before its first public release, the Windows update check must look for `windows-v*` tags instead of `releases/latest` (#890).
+**Reversal cost**: Low. A shared number can return with any later release.
+
 ## ADR-037 — The document window is a layout of modules, drawn flat
 
 **Date**: 2026-12-25

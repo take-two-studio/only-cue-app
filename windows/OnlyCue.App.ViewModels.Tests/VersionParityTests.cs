@@ -3,23 +3,21 @@ using System.Text.RegularExpressions;
 namespace OnlyCue.App.ViewModels.Tests;
 
 /// <summary>
-/// Windows ships under the macOS version it matches (spec P22): the WinUI
-/// project's &lt;Version&gt; is the macOS CFBundleShortVersionString, and its
-/// file version carries the macOS build number. A macOS release that bumps
-/// Info.plist without a Windows sync fails here — on the Mac too.
+/// Windows has its own version and releases (ADR-038), so a macOS release does
+/// not touch it. The WinUI project states the version twice; both must agree.
 /// </summary>
 public sealed partial class VersionParityTests
 {
-    [GeneratedRegex(@"<key>CFBundleShortVersionString</key>\s*<string>([^<]+)</string>")]
-    private static partial Regex ShortVersion();
+    [GeneratedRegex(@"<Version>(\d+\.\d+\.\d+)</Version>")]
+    private static partial Regex AppVersion();
 
-    [GeneratedRegex(@"<key>CFBundleVersion</key>\s*<string>([^<]+)</string>")]
-    private static partial Regex BuildNumber();
+    [GeneratedRegex(@"<FileVersion>(\d+\.\d+\.\d+)\.\d+</FileVersion>")]
+    private static partial Regex FileVersion();
 
     private static string RepoRoot()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "OnlyCue", "Resources", "Info.plist")))
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "project.yml")))
         {
             dir = dir.Parent;
         }
@@ -28,15 +26,12 @@ public sealed partial class VersionParityTests
     }
 
     [Fact]
-    public void WindowsVersion_MatchesTheMacRelease()
+    public void FileVersion_MatchesTheAppVersion()
     {
-        var root = RepoRoot();
-        var plist = File.ReadAllText(Path.Combine(root, "OnlyCue", "Resources", "Info.plist"));
-        var csproj = File.ReadAllText(Path.Combine(root, "windows", "OnlyCue.App", "OnlyCue.App.csproj"));
-        var mac = ShortVersion().Match(plist).Groups[1].Value;
-        var build = BuildNumber().Match(plist).Groups[1].Value;
+        var csproj = File.ReadAllText(Path.Combine(RepoRoot(), "windows", "OnlyCue.App", "OnlyCue.App.csproj"));
+        var version = AppVersion().Match(csproj);
 
-        Assert.Contains($"<Version>{mac}</Version>", csproj);
-        Assert.Contains($"<FileVersion>{mac}.{build}</FileVersion>", csproj);
+        Assert.True(version.Success);
+        Assert.Equal(version.Groups[1].Value, FileVersion().Match(csproj).Groups[1].Value);
     }
 }

@@ -4,6 +4,17 @@ How to cut a drag-installable DMG of OnlyCue. Owned by C3 (#13); E10 (#12) consu
 
 This is a **local** workflow on a Mac with Xcode. CI release builds are an explicit follow-up after C3 lands (see issue #13 "Out of scope").
 
+This page covers **macOS**. Windows has its own version, tags and releases (ADR-038):
+
+| | macOS | Windows |
+|---|---|---|
+| Tag | `v0.33.0` | `windows-v0.32.0` |
+| Version lives in | `OnlyCue/Resources/Info.plist` | `windows/OnlyCue.App/OnlyCue.App.csproj` |
+| Package | `scripts/make-dmg.sh` | `windows/scripts/publish.ps1` |
+| GitHub "Latest" | always | never (`gh release create --latest=false`) |
+
+Installed macOS versions check `releases/latest`, so a Windows release marked Latest would break their update check. Don't publish a Windows release before #890 is done.
+
 The repo supports two distribution modes:
 
 | Mode | Membership | First-launch UX | When to use |
