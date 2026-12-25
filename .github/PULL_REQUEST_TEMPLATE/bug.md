@@ -35,5 +35,5 @@ Closes #{issue_number}
 - [ ] New tests added for every behavior (TDD: red→green committed)
 - [ ] Gherkin scenarios from the issue mapped to UI tests where applicable
 - [ ] Spec updated if behavior diverged from `docs/`
-- [ ] `make verify` passed (and `make verify-ui` if the app or UI tests changed)
+- [ ] `make verify` passed (and `make verify-ui` if the app or UI tests changed; `make verify-windows` instead when only `windows/` changed)
 - [ ] CI green, if it ran (`windows/`, `golden/` or `ci.yml` changed)

@@ -32,5 +32,5 @@ Closes #{issue_number}
 - [ ] Tooling verified locally (commands run, artifacts produced, no errors reported)
 - [ ] No behavioral surface in this PR (or behavioral changes split into a follow-up)
 - [ ] Spec / `CLAUDE.md` updated if conventions changed
-- [ ] `make verify` passed (and `make verify-ui` if the app or UI tests changed)
+- [ ] `make verify` passed (and `make verify-ui` if the app or UI tests changed; `make verify-windows` instead when only `windows/` changed)
 - [ ] CI green, if it ran (`windows/`, `golden/` or `ci.yml` changed)

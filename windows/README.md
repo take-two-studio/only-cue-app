@@ -43,8 +43,19 @@ first-launch prompt (what the UI tests use).
 
 ```powershell
 dotnet test windows/OnlyCue.Windows.slnx                      # everything headless
-$env:ONLYCUE_UI_TESTS = "1"; dotnet test windows/OnlyCue.App.UITests   # takes over the screen (~1 min)
+$env:ONLYCUE_UI_TESTS = "1"; dotnet test windows/OnlyCue.App.UITests   # takes over the screen (~2.5 min)
 ```
+
+Before pushing, run both and record the pass for the pre-push hook (Git Bash, OnlyCue
+closed, about three minutes):
+
+```bash
+make setup            # once per clone
+make verify-windows
+```
+
+A change confined to `windows/` no longer needs the Mac's `make verify`; see
+[`docs/verification.md`](../docs/verification.md#local-gate).
 
 - Core/Services/ViewModels tests are ported from the Swift `OnlyCueTests` and the
   golden vectors in `golden/`; they also run on the Mac via `make verify`.

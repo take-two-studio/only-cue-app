@@ -27,7 +27,7 @@ That's it. No Apple Developer Program enrollment, no certificates, no notarizati
 
 1. Bump `CFBundleShortVersionString` in `OnlyCue/Resources/Info.plist`. Bump `CFBundleVersion` to a strictly increasing integer.
 
-2. On a clean working tree at the commit to release, run `make verify` and `make verify-ui`. Nothing tests `dev` after a merge, so this is the release gate; the pre-push hook refuses to push `main` without both.
+2. On a clean working tree at the commit to release, run `make verify` and `make verify-ui`, and `make verify-windows` on a Windows machine if `windows/` changed since the last release. Nothing tests `dev` after a merge, so this is the release gate; the pre-push hook refuses to push `main` without them.
 
 3. Build the .app (ad-hoc signed):
 

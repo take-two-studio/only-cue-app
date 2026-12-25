@@ -91,18 +91,28 @@ measurement, never on the assumption that a fix worked (#819).
 
 ### Local gate
 
-Tests run on the developer's Mac, and a pre-push hook checks that they passed (#865). Enable it once
-per clone with `make setup`.
+Tests run on the developer's machine, and a pre-push hook checks that they passed (#865). Enable it
+once per clone with `make setup`. Records are split by platform (#870), so each change is tested
+where it can be:
 
-| Pushed change | `make verify` | `make verify-ui` |
-|---|---|---|
-| `docs/` and `*.md` only | not needed | not needed |
-| Unit tests, C# core, tooling | required | not needed |
-| `OnlyCue/`, `OnlyCueUITests/`, `project.yml`, the UI-test scripts | required | required |
-| Anything, to `main` | required | required |
+| Pushed change | `make verify` (Mac) | `make verify-ui` (Mac) | `make verify-windows` (Windows) |
+|---|---|---|---|
+| `docs/` and `*.md` only (also under `windows/`) | not needed | not needed | not needed |
+| Unit tests, tooling, `golden/` | required | not needed | not needed |
+| `OnlyCue/`, `OnlyCueUITests/`, `project.yml`, the UI-test scripts | required | required | not needed |
+| Shared C# (`windows/OnlyCue.sln`: Core, Services, App.ViewModels and their tests) | either one | not needed | either one |
+| The rest of `windows/` (WinUI app, platform layer, UI tests, scripts) | not needed | not needed | required |
+| Anything, to `main` | required | required | when `windows/` differs from `origin/main` |
+
+A Mac developer mirroring a Swift contract into the shared C# needs no Windows machine, and a
+Windows developer changing only the WinUI app needs no Mac. A Mac change to shared C# is not built
+against the WinUI app locally; the Windows job on the PR builds the whole solution and catches it.
 
 - Commit first. A pass is recorded against the committed content, so a run on a dirty tree does not
   count. Rewording a commit or editing docs keeps the record.
+- `make verify-windows` (Git Bash) runs `OnlyCue.Windows.slnx`, then the FlaUI UI tests against the
+  app it just built, and records `core` and `windows`. Close OnlyCue first; it takes over the screen
+  for about three minutes.
 - `make verify-ui` drives the real desktop. It needs an unlocked screen, with OnlyCue closed, and
   takes over the mouse and keyboard until it finishes. The first run on a Mac asks for a password to
   enable UI automation. Hide windows that float above other apps, such as a drop-down terminal: the
@@ -131,8 +141,8 @@ The WinUI app cannot build on a Mac, so its own checks run on a Windows machine
 | Platform (Media Foundation, WASAPI, winmm) | `dotnet test windows/OnlyCue.Platform.Windows.Tests` | Windows; device tests skip without hardware |
 | UI acceptance (FlaUI over the real app) | `ONLYCUE_UI_TESTS=1 dotnet test windows/OnlyCue.App.UITests` | Windows, unlocked screen, OnlyCue closed |
 
-The pre-push hook records `make verify`, which needs a Mac: a Windows-only change still has to
-pass it there before it is pushed.
+`make verify-windows` runs all three and records the pass for the pre-push hook (see the table
+above).
 
 ## Performance budgets
 
