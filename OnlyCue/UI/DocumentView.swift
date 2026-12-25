@@ -131,9 +131,8 @@ struct DocumentView: View {
         .task(id: document.model.activeItemID) { await reloadActive() }
         .stripedTimecodeReader(item: document.model.activeItem, document: document)
         .onChange(of: document.model.activeItemID) { _, _ in
-            // Clear stale selection on item switch — the new item's cues won't
-            // contain the previous item's selected Cue.ID, so leaving it set
-            // produces a silent inspector-empty state with no visual indication.
+            // The new item's cues don't contain the old selection, so keeping it
+            // would leave a selection nothing on screen shows.
             cueSelection = []
         }
         .onChange(of: engine.currentTime) { oldValue, newValue in
@@ -168,6 +167,7 @@ struct DocumentView: View {
         .ltcOutput(engine: engine, document: document)
         .mtcOutput(engine: engine, document: document)
         .environment(\.projectFramerate, document.model.timecodeSettings.framerate)
+        .selectedCueActions(for: self)
         .workspaceHosted(for: self)
         .sidebarVisibilitySync(for: self)
         .miniPlayerHosted(for: self)

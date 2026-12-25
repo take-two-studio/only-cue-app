@@ -90,86 +90,22 @@ struct CueListPane: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            ActiveMediaNameHeader(name: document.model.activeItem?.resolvedName)
-            PlayheadClockHeader(engine: engine)
-            Group {
-                if cues.isEmpty {
-                    emptyState
-                } else {
-                    cueList
-                }
+        Group {
+            if cues.isEmpty {
+                emptyState
+            } else {
+                cueList
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(DS.Color.panel)
         .accessibilityIdentifier("cueListPane")
-        .onReceive(NotificationCenter.default.publisher(for: .snapSelectedCueToPlayhead)) { _ in
-            snapSelectedToPlayhead()
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .nudgeSelectedCueBack)) { _ in
-            nudgeSelected(by: -Self.nudgeStep)
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .nudgeSelectedCueForward)) { _ in
-            nudgeSelected(by: Self.nudgeStep)
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .duplicateSelectedCueAtPlayhead)) { _ in
-            duplicateSelectedAtPlayhead()
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .snapSelectedCuesToBeat)) { _ in
-            snapSelectedToGrid(.beat)
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .snapSelectedCuesToBar)) { _ in
-            snapSelectedToGrid(.bar)
-        }
         .sheet(item: $activeCueSheet) { sheet in
             cueSheetContent(for: sheet)
         }
     }
 
     var cues: [Cue] { document.model.activeItem?.cues ?? [] }
-
-    private static let nudgeStep: TimeInterval = 1.0 / 30.0
-
-    private var activeItemDuration: TimeInterval { document.model.activeItem?.media.duration ?? 0 }
-
-    private var activeTempoGrid: DerivedTempoGrid {
-        guard let item = document.model.activeItem else { return DerivedTempoGrid(segments: []) }
-        return DerivedTempoGrid.from(cues: item.cues)
-    }
-
-    private func snapSelectedToGrid(_ resolution: CueCommands.GridResolution) {
-        guard !isReadOnly else { return }
-        let grid = activeTempoGrid
-        let duration = activeItemDuration
-        switch resolution {
-        case .beat:
-            CueCommands.snapCues(selection, toBeatIn: grid, itemDuration: duration, document: document, undoManager: undoManager)
-        case .bar:
-            CueCommands.snapCues(selection, toBarIn: grid, itemDuration: duration, document: document, undoManager: undoManager)
-        }
-    }
-
-    private func duplicateSelectedAtPlayhead() {
-        guard !isReadOnly, let id = soleSelectedID else { return }
-        CueCommands.duplicateAtPlayhead(
-            cueId: id,
-            time: engine.currentTime,
-            document: document,
-            undoManager: undoManager
-        )
-    }
-
-    private func snapSelectedToPlayhead() {
-        guard !isReadOnly else { return }
-        CueCommands.snapCues(selection, to: engine.currentTime, document: document, undoManager: undoManager)
-    }
-
-    private func nudgeSelected(by step: TimeInterval) {
-        guard !isReadOnly else { return }
-        CueCommands.nudgeCues(selection, by: step, document: document, undoManager: undoManager)
-    }
 
     private var emptyState: some View {
         VStack(spacing: DS.Space.sm) {
@@ -389,11 +325,4 @@ extension CueListPane {
             isReadOnly: isReadOnly
         )
     }
-}
-
-extension Notification.Name {
-    static let snapSelectedCueToPlayhead = Notification.Name("OnlyCue.snapSelectedCueToPlayhead")
-    static let nudgeSelectedCueBack = Notification.Name("OnlyCue.nudgeSelectedCueBack")
-    static let nudgeSelectedCueForward = Notification.Name("OnlyCue.nudgeSelectedCueForward")
-    static let duplicateSelectedCueAtPlayhead = Notification.Name("OnlyCue.duplicateSelectedCueAtPlayhead")
 }

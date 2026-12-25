@@ -14,7 +14,7 @@ final class SelectedCueActionsTests: XCTestCase {
             duration: 60,
             bookmarkData: Data()
         )
-        let item = MediaItem(media: media, cues: [])
+        let item = MediaItem(id: UUID(), media: media, cues: [])
         document.model.items = [item]
         document.model.activeItemID = item.id
         for time in [10.0, 20.0] {
