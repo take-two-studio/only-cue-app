@@ -36,11 +36,11 @@ extension View {
     }
 
     /// An uppercase micro-label section header (e.g. "NEXT CUE").
-    func dsSectionHeader() -> some View {
+    func dsSectionHeader(_ color: SwiftUI.Color = DS.Color.textTertiary) -> some View {
         font(DS.Text.caption)
             .tracking(DS.Text.captionTracking)
             .textCase(.uppercase)
-            .foregroundStyle(DS.Color.textTertiary)
+            .foregroundStyle(color)
     }
 
     /// Disables + dims a plain control at a navigation boundary (#753). Plain

@@ -31,6 +31,7 @@ extension Notification.Name {
 
     /// `object` is the `ModuleKind` to show or hide.
     static let toggleModuleRequested = Notification.Name("OnlyCue.toggleModuleRequested")
+    static let workspaceApplyToAllModesRequested = Notification.Name("OnlyCue.workspaceApplyToAllModesRequested")
     static let workspaceSelected = Notification.Name("OnlyCue.workspaceSelected")
     static let workspaceSaveAsRequested = Notification.Name("OnlyCue.workspaceSaveAsRequested")
     static let workspaceOverwriteRequested = Notification.Name("OnlyCue.workspaceOverwriteRequested")

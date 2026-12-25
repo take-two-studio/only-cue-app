@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// Draws an arrangement of modules and lets the gaps between them be dragged.
+/// Draws an arrangement of modules, and lets the gaps between them and the
+/// modules themselves be dragged.
 ///
 /// Every module is a sibling with a computed frame, never a view nested in a
 /// split. Moving a module changes its frame and keeps its identity, so the
@@ -20,8 +21,19 @@ struct WorkspaceView<Content: View>: View {
         var distance: CGFloat
     }
 
-    /// `@GestureState`, so an interrupted drag can't leave the window half resized.
+    private struct Move: Equatable {
+        var kind: ModuleKind
+        var location: CGPoint
+    }
+
+    /// `@GestureState`, so an interrupted drag can't leave the window half changed.
     @GestureState private var resize: Resize?
+    @GestureState private var move: Move?
+
+    /// How far a header has to be dragged to pick the module up. Less counts as
+    /// a click.
+    private static var pickUpDistance: CGFloat { 5 }
+    private static var space: String { "workspace" }
 
     var body: some View {
         GeometryReader { proxy in
@@ -29,7 +41,8 @@ struct WorkspaceView<Content: View>: View {
             let frames = resized(in: size).frames(in: size, without: absent)
             ZStack(alignment: .topLeading) {
                 ForEach(frames.groups, id: \.front) { group in
-                    ModuleView(kind: group.front, detail: detail(group.front)) { content(group.front) }
+                    ModuleView(header: header(for: group, in: size)) { content(group.front) }
+                        .opacity(move?.kind == group.front && group.modules.count == 1 ? 0.5 : 1)
                         .placed(in: group.frame)
                 }
                 ForEach(frames.dividers) { divider in
@@ -39,9 +52,38 @@ struct WorkspaceView<Content: View>: View {
                     .gesture(drag(divider, in: size))
                     .placed(in: divider.frame)
                 }
+                if let move {
+                    ModuleDropPreview(
+                        kind: move.kind,
+                        location: move.location,
+                        drop: arrangement.drop(of: move.kind, at: move.location, in: size, without: absent)
+                    )
+                }
             }
+            .coordinateSpace(.named(Self.space))
         }
         .background(DS.Color.surfaceSunken)
+    }
+
+    private func header(for group: ModuleLayout.GroupFrame, in size: CGSize) -> ModuleHeader {
+        ModuleHeader(
+            modules: group.modules,
+            front: group.front,
+            detail: detail(group.front),
+            onSelect: { onChange(arrangement.bringingToFront($0)) },
+            onHide: { kind in arrangement.hiding(kind).map(onChange) },
+            dragging: { AnyGesture(moving($0, in: size).map { _ in }) }
+        )
+    }
+
+    private func moving(_ kind: ModuleKind, in size: CGSize) -> some Gesture<DragGesture.Value> {
+        DragGesture(minimumDistance: Self.pickUpDistance, coordinateSpace: .named(Self.space))
+            .updating($move) { value, state, _ in
+                state = Move(kind: kind, location: value.location)
+            }
+            .onEnded { value in
+                arrangement.drop(of: kind, at: value.location, in: size, without: absent)?.result.map(onChange)
+            }
     }
 
     /// Measured from the arrangement at the start of the drag, because the
@@ -76,48 +118,23 @@ struct WorkspaceView<Content: View>: View {
     }
 }
 
-/// One module: a header above its content.
+/// One area: a header above the content of the module in front.
 private struct ModuleView<Content: View>: View {
 
-    let kind: ModuleKind
-    let detail: String?
+    let header: ModuleHeader
     @ViewBuilder let content: Content
 
     var body: some View {
         VStack(spacing: 0) {
-            ModuleHeader(kind: kind, detail: detail)
+            header
             content
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .background(DS.Color.panel)
         .clipShape(RoundedRectangle(cornerRadius: DS.Radius.sm))
         .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("module-\(kind.rawValue)")
-        .accessibilityLabel(kind.title)
-    }
-}
-
-private struct ModuleHeader: View {
-
-    let kind: ModuleKind
-    let detail: String?
-
-    var body: some View {
-        HStack(spacing: DS.Space.sm) {
-            Text(kind.title)
-                .dsSectionHeader()
-            Spacer(minLength: DS.Space.xs)
-            if let detail {
-                Text(detail)
-                    .font(DS.Text.label)
-                    .foregroundStyle(DS.Color.textSecondary)
-                    .monospacedDigit()
-            }
-        }
-        .lineLimit(1)
-        .padding(.horizontal, DS.Space.md)
-        .frame(height: ModuleKind.headerHeight)
-        .dsHairline(edge: .bottom)
+        .accessibilityIdentifier("module-\(header.front.rawValue)")
+        .accessibilityLabel(header.front.title)
     }
 }
 

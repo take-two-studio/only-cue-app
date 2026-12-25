@@ -48,6 +48,15 @@ extension DocumentView {
         currentArrangement = result
     }
 
+    /// Gives every mode the current one's arrangement.
+    func applyArrangementToAllModes() {
+        let arrangement = currentArrangement
+        setLiveLayout(WorkspaceLayout(
+            name: liveLayout.name,
+            arrangements: Dictionary(uniqueKeysWithValues: EditorMode.allCases.map { ($0, arrangement) })
+        ))
+    }
+
     /// Snapshots this window's current arrangement under `name`.
     func captureCurrentWorkspace(named name: String) -> WorkspaceLayout {
         var snapshot = liveLayout
@@ -112,6 +121,7 @@ private struct WorkspaceMenuReceiver: ViewModifier {
     let captureCurrentWorkspace: (String) -> WorkspaceLayout
     let selectedWorkspaceName: () -> String?
     let toggleModule: (ModuleKind) -> Void
+    let applyToAllModes: () -> Void
 
     @ObservedObject private var store = WorkspaceLayoutStore.shared
     @State private var namePrompt: WorkspaceNamePrompt?
@@ -165,6 +175,10 @@ private struct WorkspaceMenuReceiver: ViewModifier {
                 guard handlesNotifications, let kind = note.object as? ModuleKind else { return }
                 toggleModule(kind)
             }
+            .onReceive(NotificationCenter.default.publisher(for: .workspaceApplyToAllModesRequested)) { _ in
+                guard handlesNotifications else { return }
+                applyToAllModes()
+            }
             .sheet(item: $namePrompt) { prompt in
                 WorkspaceNameSheet(prompt: prompt) { name in
                     store.save(captureCurrentWorkspace(name))
@@ -208,7 +222,8 @@ extension View {
                 applyWorkspace: { view.setLiveLayout($0) },
                 captureCurrentWorkspace: { view.captureCurrentWorkspace(named: $0) },
                 selectedWorkspaceName: { WorkspaceLayoutStore.shared.state.selectedName },
-                toggleModule: { view.toggleModule($0) }
+                toggleModule: { view.toggleModule($0) },
+                applyToAllModes: { view.applyArrangementToAllModes() }
             ))
     }
 }
