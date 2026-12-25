@@ -20,8 +20,8 @@
     <Nullable>enable</Nullable>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\OnlyCue.ico</ApplicationIcon>
-    <!-- Matches the macOS release it is at parity with (OnlyCue/Resources/Info.plist);
-         VersionParityTests keeps the two in step. -->
+    <!-- The Windows version, separate from the macOS one (ADR-038). A release is tagged
+         windows-v<Version>. VersionParityTests keeps the two lines in step. -->
     <Version>0.32.0</Version>
     <FileVersion>0.32.0.50</FileVersion>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
