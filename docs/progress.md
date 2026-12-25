@@ -4,6 +4,22 @@ Append-only session log. Newer entries on top.
 
 ---
 
+## 2026-12-25 (later) — Windows reaches macOS 0.32.0 parity and ships as 0.32.0 (#870)
+
+**On branch `issues/870` (local; not pushed — the gate still needs the Mac `make verify`):**
+
+- Every GitHub release note from v0.1.0 to v0.32.0 was turned into a 22-row checklist against the first Windows build (spec, "Parity with macOS 0.32.0"). The Core logic for all of it was already ported; the gaps were in the view models and WinUI.
+- `feat(windows)`: per-clip striped LTC — detection on load through Core's `StripedTimecodeHost` (behind a new `IStripedTimecodeResolver` seam so it is testable), remembered in the document, music-only waveform and playback with the LTC channel left out, FILE readout blanking outside the measured extent, channel choice / Re-detect / Clear in Edit Media, `LTC` row tag, preview badge, LTC strip with mute, LTC/MTC output pills; fade bands on the waveform; lyric lane click-to-place and drag-to-retime; zoom magnifier with its first-load hint; song buttons; beat countdown; styled notes overlay; Source Audio and Show in Explorer in the clip menu; Edit Media preview (waveform / poster); first-launch welcome.
+- Two parallel agents: **workspace** (resizable dividers, per-mode layouts, View ▸ Workspace presets, Timeline Breakdown re-show lane) and **Mini Player** (seek bar with cue markers, song buttons, playback keys while it is active, collapse-to-mini on close, Show Main Window).
+- Version **0.32.0** (file version 0.32.0.50 = macOS build 50), pinned to `Info.plist` by `VersionParityTests`, so a macOS release that forgets Windows fails `make verify`.
+- **Counts:** view models 79 → 161, Core 2808, Services 77, platform 66 (+1 skipped: no MIDI input here), UI acceptance 9 → 19 — all green.
+- **Verified by running it:** a generated stereo WAV (tone left, LTC from 01:00:00:00 right) is detected on R, badged `R = LTC (muted) · 01:00:00:01`, drawn music-only, and the FILE readout tracks playback (`01:00:46:01` at 46 s).
+- **Found along the way:** `Border` has no automation peer (ids moved to the text inside); WinUI 3 context menus are windowed popups outside the main window's UIA subtree (UI tests now search the desktop by process); media rows without a background only took clicks on their text (a real hit-test bug, not just a test one); the transport row overflowed once song buttons and the FILE readout joined it.
+- **Independent review** of the parity delta found 10 issues, all fixed: the LTC tone briefly leaked into music-only playback at the start of every scan; switching to a missing clip left the previous clip's timecode and could redraw its waveform; detection outlived a closed window; interlock alerts stacked on key repeat and could open on a hidden window, holding the app-wide dialog gate; collapsing to the Mini Player with a sheet open did the same; Exit relied on `Activate` to show collapsed windows; Edit Media showed the active clip's channels for other clips; its preview kept decoding after close; the countdown mode didn't follow another window's change; a failed music-only re-decode was unobserved.
+- Known differences remain as documented in `windows/README.md` (varispeed rate, one app-level Mini Player and OSC server, video audio not music-only filtered, no MSIX). On this PC another program owns Ctrl+Alt+M, so the Mini Player tests open it from the View menu.
+
+---
+
 ## 2026-12-25 — OnlyCue runs on Windows: M1e through M4 (#870)
 
 **On branch `issues/870` (local; not pushed — needs the Mac `make verify` record first):**
