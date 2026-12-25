@@ -42,6 +42,9 @@ enum UITestDefaultsResetHandler {
         guard isResetRequested(arguments: CommandLine.arguments) else { return }
         guard let bundleID = Bundle.main.bundleIdentifier else { return }
         UserDefaults.standard.removePersistentDomain(forName: bundleID)
+        // `AppCommands` creates this store before the wipe, so it still holds how
+        // the previous test left the window.
+        WorkspaceLayoutStore.shared.reload()
     }
 }
 #endif
