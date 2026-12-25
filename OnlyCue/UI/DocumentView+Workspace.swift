@@ -51,9 +51,7 @@ extension DocumentView {
     }
 
     fileprivate func switchWorkspace(to name: String) {
-        let store = WorkspaceLayoutStore.shared
-        store.recordLiveLayout(liveLayout)
-        store.state.latest(name).map(setLiveLayout)
+        WorkspaceLayoutStore.shared.leaving(liveLayout, for: name).map(setLiveLayout)
     }
 
     /// Shows or hides a module in the current mode.

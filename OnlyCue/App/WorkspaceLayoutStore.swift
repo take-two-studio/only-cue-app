@@ -24,11 +24,15 @@ struct WorkspaceState: Equatable {
     /// What a window that is opening should show instead of the layout it has
     /// `stored`, or nil if that is fine. Without a stored one, it looks like the
     /// last window did. One stored by the previous version may carry an outdated
-    /// name, so it joins the workspace that was selected.
+    /// name, so unless it still matches that workspace, it joins the one that was
+    /// selected.
     func startingLayout(forWindowStoring stored: String) -> WorkspaceLayout? {
         let data = Data(stored.utf8)
         guard let layout = try? JSONDecoder().decode(WorkspaceLayout.self, from: data) else { return mostRecentLayout }
-        return WorkspaceLayout.isFromPreviousVersion(data) ? layout.renamed(mostRecentLayout.name) : nil
+        guard WorkspaceLayout.isFromPreviousVersion(data) else { return nil }
+        let selected = mostRecentLayout.name
+        let matchesOnlyItsOwn = saved(layout.name) == layout && saved(selected) != layout.renamed(selected)
+        return matchesOnlyItsOwn ? layout : layout.renamed(selected)
     }
 
     /// Keeps `layout` as the latest state of the workspace it belongs to, unless
@@ -158,12 +162,21 @@ final class WorkspaceLayoutStore: ObservableObject {
         apply(next)
     }
 
-    /// Records a window's arrangement when it changes or is about to switch to
-    /// another workspace, so this one looks the same the next time it is chosen. The saved version is not touched.
+    /// Records a window's arrangement when it changes, so its workspace looks the
+    /// same the next time it is chosen. The saved version is not touched.
     func recordLiveLayout(_ layout: WorkspaceLayout) {
         var next = state
         next.remember(layout)
         apply(next)
+    }
+
+    /// What a window showing `layout` should show after switching to the
+    /// workspace `name`. Its changes are recorded first, as another window may
+    /// have reset the same workspace. Without changes there is nothing to record,
+    /// and what other windows changed is kept.
+    func leaving(_ layout: WorkspaceLayout, for name: String) -> WorkspaceLayout? {
+        if state.isChanged(layout) { recordLiveLayout(layout) }
+        return state.latest(name)
     }
 
     func reload() {
