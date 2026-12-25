@@ -81,7 +81,7 @@ extension View {
             guard CueCommandGate.shouldHandle(
                 editorMode: view.editorMode,
                 isFrontmost: view.isMainWindowKey,
-                openWindowCount: view.openDocumentWindowCount
+                openWindowCount: WindowScope.openDocumentCount
             ) else { return }
             SelectedCueActions(
                 document: view.document,

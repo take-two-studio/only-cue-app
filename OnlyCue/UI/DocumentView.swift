@@ -68,12 +68,6 @@ struct DocumentView: View {
 
     var editorMode: EditorMode { EditorMode(rawValue: editorModeRaw) ?? .cue }
 
-    /// Document windows currently open, for `WindowScope`. Same count the
-    /// workspace and mini-player gates use.
-    var openDocumentWindowCount: Int {
-        NSApp.windows.filter { $0.isVisible && $0.canBecomeMain }.count
-    }
-
     var body: some View {
         mainPane
             .toolbar { modeSwitcher }
@@ -103,12 +97,12 @@ struct DocumentView: View {
             .manageTypesSheet(document: document)
             .timecodeSettingsSheet(document: document)
             .onReceive(NotificationCenter.default.publisher(for: .editorModeChangeRequested)) { note in
-                guard WindowScope.shouldHandle(isFrontmost: isMainWindowKey, openWindowCount: openDocumentWindowCount)
+                guard WindowScope.shouldHandle(isFrontmost: isMainWindowKey, openWindowCount: WindowScope.openDocumentCount)
                 else { return }
                 if let mode = note.object as? EditorMode { editorModeRaw = mode.rawValue }
             }
             .onReceive(NotificationCenter.default.publisher(for: .setPlaybackModeRequested)) { note in
-                guard WindowScope.shouldHandle(isFrontmost: isMainWindowKey, openWindowCount: openDocumentWindowCount)
+                guard WindowScope.shouldHandle(isFrontmost: isMainWindowKey, openWindowCount: WindowScope.openDocumentCount)
                 else { return }
                 if let mode = note.object as? PlaybackMode {
                     CueCommands.setPlaybackMode(mode, document: document, undoManager: undoManager)

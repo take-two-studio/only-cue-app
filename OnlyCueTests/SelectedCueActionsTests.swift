@@ -57,6 +57,34 @@ final class SelectedCueActionsTests: XCTestCase {
         XCTAssertEqual(times(document), [7, 20])
     }
 
+    /// 120 BPM from 0 s: a beat every 0.5 s and a bar every 2 s.
+    private func makeDocumentWithTempo() throws -> CueListDocument {
+        let document = makeDocument()
+        CueCommands.addCueAtPlayhead(time: 0, document: document, undoManager: nil)
+        let item = try XCTUnwrap(document.model.activeItem)
+        let origin = try XCTUnwrap(item.cues.min { $0.time < $1.time })
+        CueCommands.setCueTempo(
+            cueID: origin.id, bpm: 120, beatsPerBar: 4, item: item.id, document: document, undoManager: nil
+        )
+        CueCommands.retime(
+            cueId: try XCTUnwrap(item.cues.first { $0.time == 10 }).id,
+            to: 10.7, document: document, undoManager: nil
+        )
+        return document
+    }
+
+    func test_snapToBeat_movesTheSelectionToTheNearestBeat() throws {
+        let document = try makeDocumentWithTempo()
+        perform(.snapToBeat, on: document, selecting: 2)
+        XCTAssertEqual(times(document), [0, 10.5, 20])
+    }
+
+    func test_snapToBar_movesTheSelectionToTheNearestBar() throws {
+        let document = try makeDocumentWithTempo()
+        perform(.snapToBar, on: document, selecting: 2)
+        XCTAssertEqual(times(document), [0, 10, 20])
+    }
+
     func test_duplicate_needsExactlyOneSelectedCue() {
         let document = makeDocument()
         perform(.duplicateAtPlayhead, on: document, selecting: 2)
