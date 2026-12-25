@@ -71,6 +71,15 @@ public sealed class AppSession : IDisposable
             () => RefreshMainWindow().FindFirstDescendant(cf => cf.ByAutomationId(automationId)),
             timeout ?? TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result;
 
+    /// <summary>Finds an element in any of the app's top-level windows. WinUI 3
+    /// menus, flyouts and context menus are windowed popups — separate top-level
+    /// windows, not descendants of the main window.</summary>
+    public AutomationElement FindAnywhere(string automationId, TimeSpan? timeout = null) =>
+        Retry.WhileNull(
+            () => Automation.GetDesktop().FindFirstDescendant(cf => cf.ByAutomationId(automationId).And(cf.ByProcessId(ProcessId))),
+            timeout ?? TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result
+        ?? throw new Xunit.Sdk.XunitException($"Element '{automationId}' not found in any window.");
+
     public IReadOnlyList<AutomationElement> FindAllByIdPrefix(string prefix) =>
         RefreshMainWindow().FindAllDescendants()
             .Where(element => SafeId(element).StartsWith(prefix, StringComparison.Ordinal))
