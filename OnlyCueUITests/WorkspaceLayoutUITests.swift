@@ -182,26 +182,36 @@ extension WorkspaceLayoutUITests {
         item.click()
     }
 
-    /// Scenario: the Workspace submenu is reachable and lists the built-in
-    /// Default preset with the lifecycle commands.
-    func test_viewMenu_exposesTheWorkspaceSubmenu() throws {
+    /// Scenario: Choosing a built-in workspace and going back
+    ///   Given a rearranged Default workspace
+    ///   When the designer chooses Full-Width Waveform
+    ///   Then the waveform spans the window
+    ///   And choosing Default shows the rearranged version
+    ///   And Reset to Saved Layout brings back the original
+    func test_workspaceMenu_switchesAndResets() throws {
         let app = launchApp(seed: .threeCuesAt1And3And6)
-        XCTAssertTrue(app.staticTexts["currentTimeReadout"].waitForExistence(timeout: 10))
+        let media = element(app, "module-media")
+        XCTAssertTrue(media.waitForExistence(timeout: 15))
+        app.typeKey("s", modifierFlags: [.command, .control])
+        XCTAssertTrue(waitForDisappearance(of: media, timeout: 5))
 
-        let viewMenu = app.menuBars.menuBarItems["View"]
-        XCTAssertTrue(viewMenu.waitForExistence(timeout: 5))
-        viewMenu.click()
+        chooseWorkspaceItem("Full-Width Waveform", in: app)
+        XCTAssertTrue(media.waitForExistence(timeout: 5))
+        let waveform = element(app, "module-waveform")
+        XCTAssertEqual(waveform.frame.width, app.windows.firstMatch.frame.width, accuracy: 2)
 
-        let workspace = app.menuBars.menuItems["Workspace"]
-        XCTAssertTrue(workspace.waitForExistence(timeout: 5), "View ▸ Workspace should exist")
-        workspace.hover()
+        chooseWorkspaceItem("Default", in: app)
+        XCTAssertTrue(waitForDisappearance(of: media, timeout: 5), "the change made to Default is remembered")
 
-        XCTAssertTrue(app.menuBars.menuItems["Default"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.menuBars.menuItems["Save Current Layout As…"].exists)
-        XCTAssertTrue(app.menuBars.menuItems["Manage Workspaces…"].exists)
-        XCTAssertTrue(app.menuBars.menuItems["Reset to Default"].exists)
+        chooseWorkspaceItem("Reset to Saved Layout", in: app)
+        XCTAssertTrue(media.waitForExistence(timeout: 5))
+    }
 
-        // Close the menu so the app terminates cleanly.
-        app.typeKey(.escape, modifierFlags: [])
+    private func chooseWorkspaceItem(_ title: String, in app: XCUIApplication) {
+        app.menuBars.menuBarItems["View"].click()
+        app.menuBars.menuItems["Workspace"].hover()
+        let item = app.menuBars.menuItems[title]
+        XCTAssertTrue(item.waitForExistence(timeout: 5))
+        item.click()
     }
 }

@@ -80,4 +80,27 @@ final class ModuleArrangementStandardTests: XCTestCase {
             }
         }
     }
+
+    // MARK: - Full-Width Waveform
+
+    func test_fullWidthWaveform_spansTheWindowInEveryMode() throws {
+        let size = CGSize(width: 1280, height: 760)
+        for mode in EditorMode.allCases {
+            let arrangement = ModuleArrangement.fullWidthWaveform(for: mode)
+            XCTAssertTrue(arrangement.isValid)
+            XCTAssertTrue(arrangement.fitsEveryMac)
+            let groups = arrangement.frames(in: size).groups
+            let waveform = try XCTUnwrap(groups.first { $0.front == .waveform })
+            XCTAssertEqual(waveform.frame.width, size.width)
+        }
+    }
+
+    func test_fullWidthWaveform_inShowMode_isForReadingFromADistance() throws {
+        let show = ModuleArrangement.fullWidthWaveform(for: .show)
+        XCTAssertEqual(Set(show.visible), [.clock, .notes, .cues, .waveform, .transport])
+        let groups = show.frames(in: CGSize(width: 1280, height: 760)).groups
+        let clock = try XCTUnwrap(groups.first { $0.front == .clock }).frame
+        XCTAssertGreaterThan(clock.width, 600)
+        XCTAssertGreaterThan(clock.height, 180)
+    }
 }
