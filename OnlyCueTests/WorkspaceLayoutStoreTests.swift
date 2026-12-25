@@ -173,6 +173,19 @@ final class WorkspaceLayoutStoreTests: XCTestCase {
         XCTAssertEqual(store.state.latest("Default"), rearranged(.default))
     }
 
+    /// A window opens with what another one had changed so far. That is not a
+    /// change of its own.
+    func test_leavingAWorkspace_keepsWhatAnotherWindowChangedLater() {
+        let store = makeStore()
+        let copied = rearranged(.default)
+        store.recordLiveLayout(copied)
+        var later = copied
+        later[.lyric] = withoutMedia
+        store.recordLiveLayout(later)
+        XCTAssertNotNil(store.leaving(copied, for: "Full-Width Waveform"))
+        XCTAssertEqual(store.state.latest("Default"), later)
+    }
+
     /// Resetting the workspace in another window forgot this one's arrangement.
     func test_leavingAChangedWorkspace_remembersTheChanges() {
         let store = makeStore()
