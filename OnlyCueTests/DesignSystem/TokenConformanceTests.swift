@@ -10,7 +10,7 @@ final class TokenConformanceTests: XCTestCase {
     private let mainWindowFiles = [
         "DocumentView.swift", "DocumentView+Bindings.swift",
         "DocumentView+ManageTypes.swift", "DocumentView+PauseAtEachCue.swift",
-        "DocumentEmptyState.swift", "PreviewPane.swift", "ItemListPane.swift",
+        "DocumentEmptyState.swift", "PreviewPane.swift", "TimelinePane.swift", "PlayheadClockPane.swift", "ItemListPane.swift",
         "ItemRowView.swift", "EditorModeSwitcher.swift", "LTCStrip.swift",
         "ModeAwareInspector.swift", "CueListPane.swift", "CueListPane+Sheets.swift",
         "CueRowView.swift", "CueColorSwatch.swift", "TransportControls.swift",

@@ -14,11 +14,18 @@ struct ModeAwareInspector: View {
     var body: some View {
         switch editorMode {
         case .cue:
-            CueListPane(document: document, engine: engine, selection: $cueSelection)
+            cueInspector(isReadOnly: false)
         case .lyric:
             LyricsInspectorPane(document: document, engine: engine, lyricsCursor: $lyricsCursor)
         case .show:
-            CueListPane(document: document, engine: engine, selection: $cueSelection, isReadOnly: true)
+            cueInspector(isReadOnly: true)
+        }
+    }
+
+    private func cueInspector(isReadOnly: Bool) -> some View {
+        VStack(spacing: 0) {
+            PlayheadClockPane(document: document, engine: engine)
+            CueListPane(document: document, engine: engine, selection: $cueSelection, isReadOnly: isReadOnly)
         }
     }
 }
