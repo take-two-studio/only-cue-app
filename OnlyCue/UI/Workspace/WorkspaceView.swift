@@ -56,7 +56,8 @@ struct WorkspaceView<Content: View>: View {
                     ModuleDropPreview(
                         kind: move.kind,
                         location: move.location,
-                        drop: arrangement.drop(of: move.kind, at: move.location, in: size, without: absent)
+                        drop: arrangement.drop(of: move.kind, at: move.location, in: size, without: absent),
+                        window: size
                     )
                 }
             }

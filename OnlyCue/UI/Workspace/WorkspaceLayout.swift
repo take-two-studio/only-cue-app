@@ -27,6 +27,11 @@ struct WorkspaceLayout: Equatable, Identifiable {
         }
     }
 
+    /// Every mode arranged the way `mode` is.
+    func usingEverywhere(_ mode: EditorMode) -> Self {
+        Self(name: name, arrangements: Dictionary(uniqueKeysWithValues: EditorMode.allCases.map { ($0, self[mode]) }))
+    }
+
     subscript(mode: EditorMode) -> ModuleArrangement {
         get { windows.first?.modes[mode.rawValue] ?? .standard(for: mode) }
         set {
