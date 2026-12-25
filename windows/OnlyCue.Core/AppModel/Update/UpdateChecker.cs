@@ -25,10 +25,11 @@ public abstract record UpdateCheckResult
 /// real one; tests pass a fake.</summary>
 public interface ILatestReleaseSource
 {
+    /// <summary>The newest Windows release, or <c>null</c> before the first one.</summary>
     /// <exception cref="UpdateCheckHttpStatusException">A non-2xx response.</exception>
     /// <exception cref="JsonException">An unreadable payload.</exception>
     /// <exception cref="HttpRequestException">No connection.</exception>
-    Task<GitHubRelease> FetchLatestAsync(CancellationToken cancellationToken);
+    Task<GitHubRelease?> FetchLatestAsync(CancellationToken cancellationToken);
 }
 
 /// <summary>GitHub answered with a non-success status. Mirrors Swift
@@ -40,16 +41,16 @@ public sealed class UpdateCheckHttpStatusException(int statusCode)
 }
 
 /// <summary>
-/// Checks the latest GitHub release against the running version. The decision
+/// Checks the latest Windows release on GitHub against the running version. The decision
 /// (<see cref="Evaluate"/>) is pure; the fetch is injected. Mirrors Swift
 /// <c>UpdateChecker</c>.
 /// </summary>
 public sealed class UpdateChecker(SemanticVersion? currentVersion, ILatestReleaseSource source)
 {
-    /// <summary>The macOS endpoint, kept verbatim: the repository was
-    /// transferred and GitHub redirects the old path.</summary>
-    public static Uri ReleasesLatestUrl { get; } =
-        new("https://api.github.com/repos/chienchuanw/only-cue/releases/latest");
+    /// <summary>All releases, newest first. One page is enough: it would take 100
+    /// Mac releases in a row to push the last Windows one off it.</summary>
+    public static Uri ReleasesUrl { get; } =
+        new("https://api.github.com/repos/take-two-studio/only-cue-app/releases?per_page=100");
 
     public SemanticVersion? CurrentVersion { get; } = currentVersion;
 
@@ -63,6 +64,11 @@ public sealed class UpdateChecker(SemanticVersion? currentVersion, ILatestReleas
         try
         {
             var release = await source.FetchLatestAsync(cancellationToken).ConfigureAwait(false);
+            if (release is null)
+            {
+                return new UpdateCheckResult.UpToDate(current);
+            }
+
             if (release.Version is not { } latest)
             {
                 return new UpdateCheckResult.Failed("Could not read the latest release version.");

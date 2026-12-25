@@ -4,7 +4,7 @@ using OnlyCue.Core.AppModel.Update;
 namespace OnlyCue.Services.Update;
 
 /// <summary>
-/// Fetches GitHub's <c>releases/latest</c> payload. Mirrors Swift
+/// Fetches the newest Windows release from GitHub's release list. Mirrors Swift
 /// <c>UpdateChecker.fetchFromGitHub()</c> (<c>OnlyCue/Update/UpdateChecker.swift</c>):
 /// the GitHub JSON media type, a User-Agent (GitHub answers 403 without one),
 /// and a 15-second timeout.
@@ -21,9 +21,9 @@ public sealed class GitHubLatestReleaseSource : ILatestReleaseSource
         _client = client ?? new HttpClient();
     }
 
-    public async Task<GitHubRelease> FetchLatestAsync(CancellationToken cancellationToken)
+    public async Task<GitHubRelease?> FetchLatestAsync(CancellationToken cancellationToken)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Get, UpdateChecker.ReleasesLatestUrl);
+        using var request = new HttpRequestMessage(HttpMethod.Get, UpdateChecker.ReleasesUrl);
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
         request.Headers.UserAgent.Add(new ProductInfoHeaderValue("OnlyCue", null));
 
@@ -40,6 +40,6 @@ public sealed class GitHubLatestReleaseSource : ILatestReleaseSource
         }
 
         var json = await response.Content.ReadAsStringAsync(timeout.Token).ConfigureAwait(false);
-        return GitHubRelease.Decode(json);
+        return WindowsReleases.Latest(GitHubRelease.DecodeList(json));
     }
 }
