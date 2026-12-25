@@ -181,3 +181,74 @@ public sealed class TimecodeViewModelTests
         Assert.Null(vm.Timecode.Track);
     }
 }
+
+/// <summary>Review findings on the parity delta (#870).</summary>
+public sealed class TimecodeReviewRegressionTests
+{
+    private readonly FakePlaybackEngine _engine = new();
+    private readonly FakeWaveformProvider _waveforms = new();
+    private readonly FakeStripedTimecodeResolver _resolver = new();
+    private readonly FakeMediaPathResolver _paths = new(Path.GetTempPath());
+
+    private static StripedTimecodeTrack Track() => new()
+    {
+        AnchorTimecode = Timecode.FromFrameCount(30 * 3600, SmpteFramerate.Fps30), LtcChannel = 1
+    };
+
+    private DocumentViewModel MakeVm(InMemorySettingsStore? settings = null)
+    {
+        var document = CueListDocument.CreateNew();
+        document.Model.Items.Add(new MediaItem { Id = Guid.NewGuid(), Media = new MediaReference { DisplayName = "a.wav", Duration = 60 } });
+        document.Model.Items.Add(new MediaItem { Id = Guid.NewGuid(), Media = new MediaReference { DisplayName = "gone.wav", Duration = 60 } });
+        document.Model.ActiveItemId = document.Model.Items[0].Id;
+        return new DocumentViewModel(document, null, new DocumentServices(
+            new FakeDialogService(), new InlineDispatcher(), new ManualTimerFactory(), _engine,
+            _paths, _waveforms, settings ?? new InMemorySettingsStore(), _resolver, new StripedTimecodeCache()));
+    }
+
+    [Fact]
+    public async Task SwitchingToMissingMedia_DropsThePreviousClipsTimecodeAndWaveform()
+    {
+        _resolver.Track = Track();
+        using var vm = MakeVm();
+        await vm.ReloadActiveAsync();
+        Assert.NotNull(vm.Timecode.BadgeText);
+        _paths.Missing.Add("gone.wav");
+        _resolver.Track = null;
+        var loads = _waveforms.Calls;
+
+        await vm.MediaLibrary.ActivateAsync(vm.MediaLibrary.Rows[1]);
+        vm.Lyrics.Paste("an edit that re-runs detection");
+
+        Assert.Null(vm.Timecode.BadgeText);
+        Assert.Null(vm.Waveform.Data);
+        Assert.Equal(loads, _waveforms.Calls); // the old clip is not decoded again
+    }
+
+    [Fact]
+    public async Task Dispose_StopsDetection()
+    {
+        _resolver.Track = Track();
+        var vm = MakeVm();
+        await vm.ReloadActiveAsync();
+
+        vm.Dispose();
+        await vm.Timecode.RunAsync();
+
+        Assert.True(vm.Timecode.IsStopped);
+    }
+
+    [Fact]
+    public async Task CountdownMode_FollowsAnotherWindowsChange()
+    {
+        var settings = new InMemorySettingsStore();
+        using var first = MakeVm(settings);
+        using var second = MakeVm(settings);
+        await first.ReloadActiveAsync();
+
+        first.Transport.ToggleCountdownMode();
+        second.Transport.Tick(0);
+
+        Assert.Equal(first.Transport.CountdownMode, second.Transport.CountdownMode);
+    }
+}
