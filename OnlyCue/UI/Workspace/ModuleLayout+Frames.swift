@@ -24,15 +24,23 @@ extension ModuleLayout {
         var frame: CGRect
         /// How far the gap can move each way before a side hits its minimum.
         var range: ClosedRange<CGFloat>
-        /// Current length of the split's visible children, by child index.
-        fileprivate(set) var lengths: [Int: CGFloat]
+        fileprivate(set) var lengths: Lengths
         fileprivate(set) var next: Int
+        /// How long the side before the gap is.
+        var length: CGFloat { lengths.byIndex[id.index] ?? 0 }
+    }
+
+    /// How long the children of a split that are on screen are.
+    struct Lengths: Equatable {
+        fileprivate var byIndex: [Int: CGFloat]
+        /// Those that take up the slack.
+        fileprivate var elastic: Set<Int>
     }
 
     struct Frames: Equatable {
         var groups: [GroupFrame] = []
         var dividers: [Divider] = []
-        fileprivate var lengths: [(path: [Int], byIndex: [Int: CGFloat])] = []
+        fileprivate var lengths: [(path: [Int], lengths: Lengths)] = []
 
         static func == (lhs: Self, rhs: Self) -> Bool {
             lhs.groups == rhs.groups && lhs.dividers == rhs.dividers
@@ -52,8 +60,8 @@ extension ModuleLayout {
     func moving(_ divider: Divider, by distance: CGFloat) -> Self {
         let distance = min(max(distance, divider.range.lowerBound), divider.range.upperBound)
         var lengths = divider.lengths
-        lengths[divider.id.index]? += distance
-        lengths[divider.next]? -= distance
+        lengths.byIndex[divider.id.index]? += distance
+        lengths.byIndex[divider.next]? -= distance
         return updatingSplit(at: divider.id.path) { $0.adopt(lengths) }
     }
 
@@ -62,7 +70,7 @@ extension ModuleLayout {
         var result = self
         var seen: Set<[Int]> = []
         for length in frames(in: size, without: absent).lengths where seen.insert(length.path).inserted {
-            result = result.updatingSplit(at: length.path) { $0.adopt(length.byIndex) }
+            result = result.updatingSplit(at: length.path) { $0.adopt(length.lengths) }
         }
         return result
     }
@@ -82,8 +90,7 @@ extension ModuleLayout {
         switch self {
         case .tabs(let group):
             let showing = group.modules.filter { !absent.contains($0) }
-            guard let first = showing.first else { return }
-            let front = showing.contains(group.front) ? group.front : first
+            guard let front = group.front(without: absent) else { return }
             result.groups.append(GroupFrame(modules: showing, front: front, frame: rect))
         case .split(let split):
             place(split, in: rect, absent: absent, path: path, into: &result)
@@ -111,8 +118,11 @@ extension ModuleLayout {
         }
         let total = isRow ? rect.width : rect.height
         let lengths = Self.lengths(of: items, in: total - Self.gap * CGFloat(max(items.count - 1, 0)))
-        let byIndex = Dictionary(uniqueKeysWithValues: zip(items.map(\.index), lengths))
-        result.lengths.append((path, byIndex))
+        let measured = Lengths(
+            byIndex: Dictionary(uniqueKeysWithValues: zip(items.map(\.index), lengths)),
+            elastic: Set(items.filter(\.isElastic).map(\.index))
+        )
+        result.lengths.append((path, measured))
 
         var offset = isRow ? rect.minX : rect.minY
         for (position, item) in items.enumerated() {
@@ -132,7 +142,7 @@ extension ModuleLayout {
                         ? CGRect(x: offset, y: rect.minY, width: Self.gap, height: rect.height)
                         : CGRect(x: rect.minX, y: offset, width: rect.width, height: Self.gap),
                     range: min(item.minimum - length, 0)...max(lengths[position + 1] - next.minimum, 0),
-                    lengths: byIndex,
+                    lengths: measured,
                     next: next.index
                 ))
             }
@@ -191,20 +201,28 @@ extension ModuleLayout {
     }
 }
 
+extension ModuleLayout.TabGroup {
+
+    /// The tab on screen: the one in front, or the first if that is `absent`.
+    func front(without absent: Set<ModuleKind>) -> ModuleKind? {
+        absent.contains(front) ? modules.first { !absent.contains($0) } : front
+    }
+}
+
 extension ModuleLayout.Split {
 
-    /// Takes the lengths of the children on screen as their shares. If some are
-    /// not on screen, the visible elastic ones keep their combined weight, so the
-    /// others come back at the proportion they had.
-    fileprivate mutating func adopt(_ lengths: [Int: CGFloat]) {
-        let elastic = lengths.keys.filter { index in
-            children[index].node.modules.contains { $0.isElastic(along: axis) }
-        }
-        let before = elastic.map { children[$0].share }.reduce(0, +)
-        let after = elastic.compactMap { lengths[$0] }.reduce(0, +)
-        let scale = lengths.count < children.count && after > 0 ? before / after : 1
-        for (index, length) in lengths {
-            children[index].share = elastic.contains(index) ? length * scale : length
+    /// Takes the lengths of the children on screen as their shares, in points.
+    /// Elastic ones that are not on screen are scaled by as much, so they come
+    /// back at the proportion they had.
+    fileprivate mutating func adopt(_ lengths: ModuleLayout.Lengths) {
+        let before = lengths.elastic.map { children[$0].share }.reduce(0, +)
+        let after = lengths.elastic.compactMap { lengths.byIndex[$0] }.reduce(0, +)
+        for index in children.indices {
+            if let length = lengths.byIndex[index] {
+                children[index].share = length
+            } else if before > 0, after > 0, children[index].node.modules.contains(where: { $0.isElastic(along: axis) }) {
+                children[index].share *= after / before
+            }
         }
     }
 }

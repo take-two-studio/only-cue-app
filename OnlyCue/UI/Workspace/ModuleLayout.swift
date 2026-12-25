@@ -128,7 +128,9 @@ extension ModuleLayout {
         in size: CGSize,
         without absent: Set<ModuleKind> = []
     ) -> Self? {
-        guard let rest = removing(kind)?.measured(in: size, without: absent) else { return nil }
+        // Measured first: without `kind` the others fill its space, which is not
+        // the size they should keep.
+        guard let rest = measured(in: size, without: absent).removing(kind) else { return nil }
         let result: Self
         switch destination {
         case .tab(let other):
@@ -138,9 +140,11 @@ extension ModuleLayout {
                 .group(group.modules + [kind], front: kind)
             }
         case let .beside(other, edge):
-            // Splitting a group with one of its own tabs is fine: `rest` still
-            // has the group, addressed by whichever module stays behind.
-            let anchor = other == kind ? group(containing: kind)?.modules.first { $0 != kind } : other
+            // Splitting a group with one of its own tabs is fine, as long as
+            // another tab on screen stays behind.
+            let anchor = other == kind
+                ? group(containing: kind)?.modules.first { $0 != kind && !absent.contains($0) }
+                : other
             guard let anchor, rest.contains(anchor) else { return nil }
             let area = rest.frames(in: size, without: absent).groups.first { $0.modules.contains(anchor) }
             result = rest.replacingGroup(containing: anchor) { group in
@@ -155,6 +159,27 @@ extension ModuleLayout {
     /// nil when `kind` is the only module.
     private func removing(_ kind: ModuleKind) -> Self? {
         dropping(kind)?.tidied
+    }
+
+    /// How the modules on screen are arranged, whatever their sizes. nil when
+    /// none are.
+    func outline(without absent: Set<ModuleKind>) -> Self? {
+        switch self {
+        case .tabs(let group):
+            guard let front = group.front(without: absent) else { return nil }
+            return .group(group.modules.filter { !absent.contains($0) }, front: front)
+        case .split(var split):
+            split.children = split.children.compactMap { child in
+                child.node.outline(without: absent).map { Child(share: 1, node: $0) }
+            }
+            return Self.split(split).tidied?.withEqualShares
+        }
+    }
+
+    private var withEqualShares: Self {
+        guard case .split(var split) = self else { return self }
+        split.children = split.children.map { Child(share: 1, node: $0.node.withEqualShares) }
+        return .split(split)
     }
 
     func bringingToFront(_ kind: ModuleKind) -> Self {

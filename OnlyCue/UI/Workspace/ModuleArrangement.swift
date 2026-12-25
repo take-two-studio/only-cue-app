@@ -21,9 +21,12 @@ struct ModuleArrangement: Codable, Equatable {
 
     var visible: [ModuleKind] { layout.modules.filter { !hidden.contains($0) } }
 
-    /// Whether the module is on screen, rather than hidden or behind a tab.
-    func isInFront(_ kind: ModuleKind) -> Bool {
-        layout.frames(in: Self.largestMinimum, without: hidden).groups.contains { $0.front == kind }
+    /// Whether the module is on screen, rather than hidden or behind a tab. For a
+    /// module that is itself `absent`, whether it would be if it had something to
+    /// show.
+    func isInFront(_ kind: ModuleKind, without absent: Set<ModuleKind> = []) -> Bool {
+        let offScreen = hidden.union(absent.subtracting([kind]))
+        return layout.frames(in: Self.largestMinimum, without: offScreen).groups.contains { $0.front == kind }
     }
 
     /// The smallest size every visible module fits in.
@@ -57,10 +60,8 @@ struct ModuleArrangement: Codable, Equatable {
         let offScreen = hidden.union(absent)
         guard let placed = layout.placing(kind, at: destination, in: size, without: offScreen) else { return nil }
         let result = Self(placed, hidden: hidden.subtracting([kind]))
-        guard result.fitsEveryMac, result.frames(in: size, without: absent) != frames(in: size, without: absent) else {
-            return nil
-        }
-        return result
+        let movesSomething = placed.outline(without: result.hidden.union(absent)) != layout.outline(without: offScreen)
+        return result.fitsEveryMac && movesSomething ? result : nil
     }
 
     /// nil when `kind` is the last visible module.
@@ -87,6 +88,6 @@ struct ModuleArrangement: Codable, Equatable {
 
     /// Hides a module that is on screen, and shows one that is not.
     func toggling(_ kind: ModuleKind, in size: CGSize, without absent: Set<ModuleKind> = []) -> Self? {
-        isInFront(kind) ? hiding(kind) : showing(kind, in: size, without: absent)
+        isInFront(kind, without: absent) ? hiding(kind) : showing(kind, in: size, without: absent)
     }
 }
