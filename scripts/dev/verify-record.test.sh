@@ -198,11 +198,22 @@ record finish verify "$before" >/dev/null
 record has verify HEAD >/dev/null
 expect_eq "committed during the run" 1 "$?"
 
-echo "main always needs both"
-fresh; push refs/heads/main
+echo "main always needs the Mac records"
+fresh; git -C "$repo" update-ref refs/remotes/origin/main HEAD; push refs/heads/main
 expect_eq "refused even when equal to dev" 1 "$status"
 pass verify; pass verify-ui; push refs/heads/main
-expect_eq "allowed with both" 0 "$status"
+expect_eq "core is part of the release gate" 1 "$status"
+pass core; push refs/heads/main
+expect_eq "allowed with verify, verify-ui and core" 0 "$status"
+
+echo "main needs verify-windows only when windows/ changed since origin/main"
+commit windows/OnlyCue.App/A.xaml two; push refs/heads/main
+expect_eq "refused" 1 "$status"
+expect_wants "names make verify-windows" "make verify-windows"
+pass windows; push refs/heads/main
+expect_eq "allowed" 0 "$status"
+fresh; pass verify; pass verify-ui; pass core; push refs/heads/main
+expect_eq "without origin/main it is needed" 1 "$status"
 
 echo "without origin/dev both are needed"
 fresh; git -C "$repo" update-ref -d refs/remotes/origin/dev; push refs/heads/issues/1
