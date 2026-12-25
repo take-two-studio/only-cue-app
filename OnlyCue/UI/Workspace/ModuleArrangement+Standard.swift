@@ -7,6 +7,35 @@ extension ModuleArrangement {
     static func standard(for mode: EditorMode) -> Self {
         PaneLayout.default.arrangement(for: mode)
     }
+
+    /// The waveform across the whole window, with media, video and the cue list
+    /// above it. Show mode has a large clock and the notes instead of the picture.
+    static func fullWidthWaveform(for mode: EditorMode) -> Self {
+        let isShow = mode == .show
+        let clock = ModuleLayout.module(.clock)
+        let list = ModuleLayout.group([.cues, .lyrics], front: mode == .lyric ? .lyrics : .cues)
+        let top: ModuleLayout = isShow
+            ? .row(
+                (240, .module(.media)),
+                (400, .module(.video)),
+                (880, .column((240, clock), (200, .module(.notes)))),
+                (394, list)
+            )
+            : .row(
+                (240, .module(.media)),
+                (668, .module(.video)),
+                (360, .column((ModuleKind.clock.minimumSize.height, clock), (300, list), (140, .module(.notes))))
+            )
+        let hidden: Set<ModuleKind> = switch mode {
+        case .cue: [.lyrics, .notes]
+        case .lyric: [.clock, .cues, .notes]
+        case .show: [.media, .video, .lyrics]
+        }
+        return Self(
+            .column((440, top), (228, .module(.waveform)), (ModuleKind.transportHeight, .module(.transport))),
+            hidden: hidden
+        )
+    }
 }
 
 extension PaneLayout {

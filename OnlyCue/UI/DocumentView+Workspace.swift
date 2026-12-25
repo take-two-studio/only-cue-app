@@ -9,8 +9,8 @@ extension DocumentView {
         liveLayoutMemo.layout(from: liveLayoutData) ?? WorkspaceLayoutStore.shared.state.mostRecentLayout
     }
 
-    /// The current mode's arrangement. Setting it never changes a saved
-    /// workspace.
+    /// The current mode's arrangement. The workspace remembers what it is set to,
+    /// next to the version that was saved.
     var currentArrangement: ModuleArrangement {
         get { liveLayout[editorMode] }
         nonmutating set {
@@ -25,6 +25,18 @@ extension DocumentView {
         WorkspaceLayoutStore.shared.recordLiveLayout(workspace)
     }
 
+    /// Saves this window's arrangement as the workspace `name`, which the window
+    /// then uses.
+    fileprivate func saveWorkspace(named name: String) {
+        let workspace = liveLayout.renamed(name)
+        WorkspaceLayoutStore.shared.save(workspace)
+        keepLiveLayout(workspace)
+    }
+
+    fileprivate func followRename(_ rename: WorkspaceRename) {
+        if liveLayout.name == rename.from { keepLiveLayout(liveLayout.renamed(rename.to)) }
+    }
+
     private func keepLiveLayout(_ workspace: WorkspaceLayout) {
         guard let data = try? JSONEncoder().encode(workspace),
               let json = String(data: data, encoding: .utf8)
@@ -35,7 +47,13 @@ extension DocumentView {
     /// Gives a new window a copy of its starting arrangement. Without one, it
     /// would keep following whichever window was changed last.
     fileprivate func adoptStartingLayout() {
-        if liveLayoutMemo.layout(from: liveLayoutData) == nil { keepLiveLayout(liveLayout) }
+        WorkspaceLayoutStore.shared.state.startingLayout(forWindowStoring: liveLayoutData).map(keepLiveLayout)
+    }
+
+    fileprivate func switchWorkspace(to name: String) {
+        let store = WorkspaceLayoutStore.shared
+        store.recordLiveLayout(liveLayout)
+        store.state.latest(name).map(setLiveLayout)
     }
 
     /// Shows or hides a module in the current mode.
@@ -51,13 +69,6 @@ extension DocumentView {
     /// Gives every mode the current one's arrangement.
     func applyArrangementToAllModes() {
         setLiveLayout(liveLayout.usingEverywhere(editorMode))
-    }
-
-    /// Snapshots this window's current arrangement under `name`.
-    func captureCurrentWorkspace(named name: String) -> WorkspaceLayout {
-        var snapshot = liveLayout
-        snapshot.name = name
-        return snapshot
     }
 
     /// The editor mode applies to the whole window, so its switcher is in the
@@ -96,6 +107,10 @@ final class WorkspaceLayoutMemo {
 struct ModuleMenuState: Equatable {
     var mode: EditorMode
     var inFront: Set<ModuleKind>
+    /// The name of the workspace the window is using.
+    var workspace: String
+    /// Whether it was rearranged since it was saved.
+    var isChanged: Bool
 }
 
 struct ModuleMenuFocusKey: FocusedValueKey {
@@ -113,9 +128,13 @@ extension FocusedValues {
 /// `DocumentView.body` gains one modifier rather than eight.
 private struct WorkspaceMenuReceiver: ViewModifier {
 
+    let workspace: WorkspaceLayout
+    let editorMode: EditorMode
+    let inFront: Set<ModuleKind>
     let applyWorkspace: (WorkspaceLayout) -> Void
-    let captureCurrentWorkspace: (String) -> WorkspaceLayout
-    let selectedWorkspaceName: () -> String?
+    let switchWorkspace: (String) -> Void
+    let saveWorkspace: (String) -> Void
+    let followRename: (WorkspaceRename) -> Void
     let toggleModule: (ModuleKind) -> Void
     let applyToAllModes: () -> Void
 
@@ -140,23 +159,29 @@ private struct WorkspaceMenuReceiver: ViewModifier {
     func body(content: Content) -> some View {
         content
             .frontmostWindowGate(isFrontmost: $isFrontmost)
+            // Here and not in `DocumentView`, because saving changes the store
+            // without changing anything the window shows.
+            .focusedSceneValue(\.moduleMenu, ModuleMenuState(
+                mode: editorMode,
+                inFront: inFront,
+                workspace: workspace.name,
+                isChanged: store.state.isChanged(workspace)
+            ))
             .onReceive(NotificationCenter.default.publisher(for: .workspaceSelected)) { note in
                 guard handlesNotifications else { return }
-                guard let name = note.object as? String,
-                      let preset = store.state.presets.first(where: { $0.name == name })
-                else { return }
-                store.select(name)
-                applyWorkspace(preset)
+                (note.object as? String).map(switchWorkspace)
             }
             .onReceive(NotificationCenter.default.publisher(for: .workspaceSaveAsRequested)) { _ in
                 guard handlesNotifications else { return }
                 namePrompt = WorkspaceNamePrompt(kind: .saveAs, initialName: "")
             }
-            .onReceive(NotificationCenter.default.publisher(for: .workspaceOverwriteRequested)) { _ in
-                guard handlesNotifications else { return }
-                guard let name = selectedWorkspaceName(), name != WorkspaceLayout.defaultName
-                else { return }
-                store.overwrite(name: name, with: captureCurrentWorkspace(name))
+            .onReceive(NotificationCenter.default.publisher(for: .workspaceSaveChangesRequested)) { _ in
+                guard handlesNotifications, store.state.saved(workspace.name) != nil else { return }
+                saveWorkspace(workspace.name)
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .workspaceRenamed)) { note in
+                // Every window, not only the frontmost one.
+                (note.object as? WorkspaceRename).map(followRename)
             }
             .onReceive(NotificationCenter.default.publisher(for: .manageWorkspacesRequested)) { _ in
                 guard handlesNotifications else { return }
@@ -164,8 +189,7 @@ private struct WorkspaceMenuReceiver: ViewModifier {
             }
             .onReceive(NotificationCenter.default.publisher(for: .workspaceResetRequested)) { _ in
                 guard handlesNotifications else { return }
-                store.resetToDefault()
-                applyWorkspace(.default)
+                store.state.saved(workspace.name).map(applyWorkspace)
             }
             .onReceive(NotificationCenter.default.publisher(for: .toggleModuleRequested)) { note in
                 guard handlesNotifications, let kind = note.object as? ModuleKind else { return }
@@ -177,11 +201,11 @@ private struct WorkspaceMenuReceiver: ViewModifier {
             }
             .sheet(item: $namePrompt) { prompt in
                 WorkspaceNameSheet(prompt: prompt) { name in
-                    store.save(captureCurrentWorkspace(name))
+                    saveWorkspace(name)
                 }
             }
             .sheet(isPresented: $isManaging) {
-                ManageWorkspacesSheet()
+                ManageWorkspacesSheet(current: workspace.name)
             }
     }
 }
@@ -210,14 +234,14 @@ extension View {
                 }
             }
             .onAppear { view.adoptStartingLayout() }
-            .focusedSceneValue(\.moduleMenu, ModuleMenuState(
-                mode: view.editorMode,
-                inFront: Set(ModuleKind.allCases.filter { arrangement.isInFront($0, without: absent) })
-            ))
             .modifier(WorkspaceMenuReceiver(
+                workspace: view.liveLayout,
+                editorMode: view.editorMode,
+                inFront: Set(ModuleKind.allCases.filter { arrangement.isInFront($0, without: absent) }),
                 applyWorkspace: { view.setLiveLayout($0) },
-                captureCurrentWorkspace: { view.captureCurrentWorkspace(named: $0) },
-                selectedWorkspaceName: { WorkspaceLayoutStore.shared.state.selectedName },
+                switchWorkspace: { view.switchWorkspace(to: $0) },
+                saveWorkspace: { view.saveWorkspace(named: $0) },
+                followRename: { view.followRename($0) },
                 toggleModule: { view.toggleModule($0) },
                 applyToAllModes: { view.applyArrangementToAllModes() }
             ))

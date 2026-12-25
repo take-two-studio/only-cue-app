@@ -6,12 +6,21 @@ import SwiftUI
 struct PlayheadClockHeader: View {
 
     let engine: PlayerEngine
+    var fontSize: CGFloat = Self.standardFontSize
     @Environment(\.projectFramerate) private var framerate
+
+    static let standardFontSize: CGFloat = 34
+
+    /// The largest digits that fit an area of `size`, which the clip's name
+    /// shares, so a module made larger can be read from further away.
+    static func fontSize(fitting size: CGSize) -> CGFloat {
+        max(standardFontSize, min(size.width * 0.094, (size.height - 48) / 1.2))
+    }
 
     var body: some View {
         VStack(spacing: 2) {
             Text(TimeFormat.smpte(engine.currentTime, rate: framerate))
-                .font(.system(size: 34, weight: .semibold, design: .monospaced))
+                .font(.system(size: fontSize, weight: .semibold, design: .monospaced))
                 .monospacedDigit()
                 .foregroundStyle(.primary)
                 // Issue #297: a fixed 30pt monospaced timecode reports a
