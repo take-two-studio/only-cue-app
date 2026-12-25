@@ -6,10 +6,17 @@
 #     verify-record.sh has    <kind> <commit>     # exit 0 if recorded
 #     verify-record.sh same   <kind> <a> <b>      # exit 0 if a and b match
 #
-# Kinds are `verify` and `verify-ui`. A record is keyed on the content of the
-# files that can affect that suite, not on the commit: rewording a commit or
-# editing docs keeps it, touching source drops it. Records live in the git
-# common dir, so every worktree of this clone shares them.
+# Kinds:
+#   verify     everything but docs and windows/ (the Mac: `make verify`)
+#   verify-ui  the macOS app and its UI tests (`make verify-ui`)
+#   core       golden/ and the C# shared by both platforms (`make verify` on
+#              a Mac or `make verify-windows` on Windows)
+#   windows    the rest of windows/: the WinUI app (`make verify-windows`)
+#
+# A record is keyed on the content of the files that can affect that suite,
+# not on the commit: rewording a commit or editing docs keeps it, touching
+# source drops it. Records live in the git common dir, so every worktree of
+# this clone shares them.
 #
 # `begin` prints nothing on stdout when the tree is dirty: the run would be
 # testing something no commit contains.
@@ -25,8 +32,15 @@ usage() {
 action="$1"
 kind="$2"
 
+# Documentation never needs a test run, whatever the kind.
+prose='$2 !~ /^"?docs\// && $2 !~ /\.md"?$/'
+# The projects in windows/OnlyCue.sln, which `make verify` also runs on the Mac.
+shared='$2 ~ /^"?windows\/(OnlyCue\.sln$|OnlyCue\.(Core|Services|App\.ViewModels)(\.Tests)?\/)/'
+
 case "$kind" in
-  verify)    filter='$2 !~ /^"?docs\// && $2 !~ /\.md"?$/' ;;
+  verify)    filter="$prose"' && $2 !~ /^"?windows\//' ;;
+  core)      filter="$prose"' && ($2 ~ /^"?golden\// || '"$shared"')' ;;
+  windows)   filter="$prose"' && $2 ~ /^"?windows\// && !('"$shared"')' ;;
   verify-ui) filter='$2 ~ /^"?(OnlyCue|OnlyCueUITests)\// || $2 == "project.yml" ||
                      $2 ~ /^scripts\/dev\/(verify-ui\.sh|ui-baseline-suites\.txt|covering-windows\.swift)$/ ||
                      $2 == "scripts/ci/run-with-watchdog.sh"' ;;

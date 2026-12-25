@@ -7,6 +7,8 @@ set -uo pipefail
 cd "$(dirname "$0")/../.." || exit 1
 
 tested="$(scripts/dev/verify-record.sh begin verify)"
+# The same run covers the C# shared with Windows (dotnet test below).
+tested_core="$(scripts/dev/verify-record.sh begin core 2>/dev/null)"
 out="$(mktemp -d)"
 clean_build="" # a failed run's result bundle is in the build, so keep it
 cleanup() {
@@ -65,3 +67,4 @@ echo "ok    unit tests"
 clean_build=--build
 
 scripts/dev/verify-record.sh finish verify "$tested"
+scripts/dev/verify-record.sh finish core "$tested_core"

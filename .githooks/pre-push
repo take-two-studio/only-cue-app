@@ -2,6 +2,10 @@
 # Refuses to push source that has not passed the local suites (#865).
 # Enable with `make setup`. It checks records and runs no tests itself.
 # Rules: docs/superpowers/specs/2026-12-23-local-first-ci-design.md
+#
+# Records are split by platform (#870): `verify` and `verify-ui` come from the
+# Mac, `windows` from Windows, and `core` (the C# both platforms share) from
+# either. Each is required only when its own files changed.
 
 set -uo pipefail
 
@@ -13,16 +17,25 @@ need() { # kind commit
   case " $missing " in *" $1 "*) ;; *) missing="$missing $1" ;; esac
 }
 
+lacks() { # kind
+  case " $missing " in *" $1 "*) return 0 ;; esac
+  return 1
+}
+
 while read -r _ local_oid remote_ref _; do
   case "$local_oid" in *[!0]*) ;; *) continue ;; esac   # deletion
   case "$remote_ref" in refs/heads/*) ;; *) continue ;; esac
 
-  base=""
-  if [ "$remote_ref" != refs/heads/main ]; then
-    base="$(git merge-base "$local_oid" refs/remotes/origin/dev 2>/dev/null)"
-  fi
+  for kind in verify verify-ui core windows; do
+    base=""
+    if [ "$remote_ref" != refs/heads/main ]; then
+      base="$(git merge-base "$local_oid" refs/remotes/origin/dev 2>/dev/null)"
+    elif [ "$kind" = windows ]; then
+      # The release gate re-tests everything, except that a Mac release whose
+      # Windows files match the last release does not need a Windows machine.
+      base="$(git rev-parse --verify --quiet refs/remotes/origin/main)"
+    fi
 
-  for kind in verify verify-ui; do
     if [ -n "$base" ] && "$record" same "$kind" "$base" "$local_oid"; then
       continue
     fi
@@ -34,6 +47,11 @@ done
 
 {
   echo "pre-push: this source has not passed the local tests. Commit, then run:"
-  for kind in $missing; do echo "    make $kind"; done
+  lacks verify && echo "    make verify"
+  lacks verify-ui && echo "    make verify-ui"
+  lacks windows && echo "    make verify-windows"
+  if lacks core && ! lacks verify && ! lacks windows; then
+    echo "    make verify (on a Mac) or make verify-windows (on Windows)"
+  fi
 } >&2
 exit 1

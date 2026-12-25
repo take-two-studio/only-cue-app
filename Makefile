@@ -1,4 +1,4 @@
-.PHONY: setup generate open xcode verify verify-ui ui-baseline clean-tests
+.PHONY: setup generate open xcode verify verify-ui verify-windows ui-baseline clean-tests
 
 # Once per clone: enables the pre-push hook.
 setup:
@@ -29,3 +29,8 @@ ui-baseline:
 clean-tests:
 	rm -f logs/keep-ui-build
 	scripts/dev/clean-test-artifacts.sh --build
+
+# On Windows (Git Bash): the WinUI app, its headless and UI tests. Takes over the
+# screen for about three minutes. Required before pushing windows/ changes.
+verify-windows:
+	bash scripts/dev/verify-windows.sh
