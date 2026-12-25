@@ -53,13 +53,7 @@ cleanup() {
   # Only copies launched from a build folder, never an installed one.
   pkill -9 -f 'Build/Products/Debug/OnlyCue.app/Contents/MacOS/OnlyCue' 2>/dev/null
   restore_preferences
-  # A failed run's result bundle is in the build, and so are the screenshots
-  # of a baseline run.
-  if [ "$passed" -eq 1 ] && [ "$baseline" -eq 0 ]; then
-    scripts/dev/clean-test-artifacts.sh --build
-  else
-    scripts/dev/clean-test-artifacts.sh
-  fi
+  scripts/dev/clean-test-artifacts.sh "$clean_build"
 }
 
 # A window that floats above other apps, such as a drop-down terminal, takes the
@@ -78,7 +72,9 @@ done
 # the user's own. A leftover backup means an earlier run was killed outright.
 restore_preferences
 defaults export "$bundle_id" "$backup" || exit 1
-passed=0
+# Stays empty after a failure, whose result bundle is in the build, and after a
+# baseline run, whose screenshots are.
+clean_build=""
 trap cleanup EXIT
 # An earlier run that was killed outright never got to clean up.
 scripts/dev/clean-test-artifacts.sh
@@ -101,8 +97,8 @@ if [ "$status" -ne 0 ]; then
   echo "verify-ui: failed. Raw log: $log" >&2
   blockers="$(sed -n "s/.*Window at .* from Application '\([^']*\)'.*/\1/p" "$log" | sort -u | paste -sd, -)"
   [ -z "$blockers" ] || echo "Covered during the run by: $blockers. Hide it and rerun." >&2
-else
-  passed=1
-  [ "$baseline" -eq 1 ] || scripts/dev/verify-record.sh finish verify-ui "$tested"
+elif [ "$baseline" -eq 0 ]; then
+  clean_build=--build
+  scripts/dev/verify-record.sh finish verify-ui "$tested"
 fi
 exit "$status"

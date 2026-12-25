@@ -43,6 +43,10 @@ build() { # folder name, project path
   mkdir -p "$derived/$1/Build"
   /usr/libexec/PlistBuddy -c "Add :WorkspacePath string $2" "$derived/$1/info.plist" >/dev/null
 }
+clean() { # [args]
+  out="$(cd / && HOME="$home" PATH="$bin:$PATH" "$repo/scripts/dev/clean-test-artifacts.sh" "$@" 2>&1)"
+  status=$?
+}
 run() { # xcode-open? [args]
   rm -rf "$home" "$temp"
   mkdir -p "$prefs" "$temp/seed-$uuid" "$temp/swift-generated-sources"
@@ -57,8 +61,7 @@ run() { # xcode-open? [args]
   build Runner-abc "$tmp/runner/Runner.xcodeproj"
   if [ "$1" = yes ]; then fake pgrep 'exit 0'; else fake pgrep 'exit 1'; fi
   shift
-  out="$(cd / && HOME="$home" PATH="$bin:$PATH" "$repo/scripts/dev/clean-test-artifacts.sh" "$@" 2>&1)"
-  status=$?
+  clean "$@"
 }
 
 echo "test files"
@@ -94,16 +97,16 @@ check "still removes test files" gone "$temp/seed-$uuid.cuelist"
 
 echo "nothing to clean"
 rm -rf "$home" "${temp:?}"/*
-out="$(HOME="$home" PATH="$bin:$PATH" "$repo/scripts/dev/clean-test-artifacts.sh" --build 2>&1)"; status=$?
+clean --build
 check "exits 0" exits 0
 
 echo "no temp folder to look in"
 fake getconf "exit 1"
-out="$(HOME="$home" PATH="$bin:$PATH" "$repo/scripts/dev/clean-test-artifacts.sh" 2>&1)"; status=$?
+clean
 check "refuses to guess" exits 1
 
 echo "an unknown option"
-out="$(HOME="$home" PATH="$bin:$PATH" "$repo/scripts/dev/clean-test-artifacts.sh" --all 2>&1)"; status=$?
+clean --all
 check "exits 2" exits 2
 
 printf '\n%s passed, %s failed\n' "$passed" "$failed"
