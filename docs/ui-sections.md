@@ -23,6 +23,8 @@ A **Module** (`ModuleKind`, ID `module-<kind>`) is a **Module Header** (`ModuleH
 
 A module the editor mode has made read-only ends in the **Read-only Footer** (`ReadOnlyFooter`, ID `readOnlyFooter`).
 
+A **Workspace Preset** (`WorkspaceLayout`) is a named set of arrangements, one per editor mode, chosen from View → Workspace. **Default** and **Full-Width Waveform** are built in. A preset remembers changes made while it is in use until Reset to Saved Layout, and Save Changes to Workspace makes them the saved version. **Manage Workspaces** (`ManageWorkspacesSheet`, ID `manageWorkspacesSheet`) renames and deletes presets.
+
 **Preview Overlays** (`PreviewOverlays`) sit on the video, or on the waveform while no video is on screen: the **Notes Overlay** (`NotesOverlayView`) when `⇧⌘N` is on, the **Lyrics Overlay** (`LyricsOverlayView`), and the **LTC Badge** (ID `ltcDetectedBadge`).
 
 ## Auxiliary surfaces
