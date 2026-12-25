@@ -124,7 +124,10 @@ internal sealed class AudioDeviceFactAttribute : FactAttribute
     }
 }
 
-/// <summary>A fact that needs a MIDI output device; skipped without one.</summary>
+/// <summary>A fact that needs a MIDI output device it can open; skipped without
+/// one. Hosted CI runners list a MIDI output that midiOutOpen refuses, so a device
+/// that is listed but cannot be opened (by NAudio, not by our code) also skips;
+/// a device that opens still runs the test, so our own failures still fail it.</summary>
 internal sealed class MidiOutputFactAttribute : FactAttribute
 {
     public MidiOutputFactAttribute()
@@ -132,6 +135,23 @@ internal sealed class MidiOutputFactAttribute : FactAttribute
         if (MidiOut.NumberOfDevices == 0)
         {
             Skip = "requires a MIDI output device";
+        }
+        else if (!CanOpenFirstDevice())
+        {
+            Skip = "the first MIDI output device cannot be opened";
+        }
+    }
+
+    private static bool CanOpenFirstDevice()
+    {
+        try
+        {
+            using var probe = new MidiOut(0);
+            return true;
+        }
+        catch (NAudio.MmException)
+        {
+            return false;
         }
     }
 }
