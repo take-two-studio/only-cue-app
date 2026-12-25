@@ -26,151 +26,195 @@ final class WorkspaceLayoutStoreTests: XCTestCase {
         WorkspaceLayoutStore(defaults: defaults)
     }
 
+    /// Saves a workspace called "Focus" that has no media module in Cue mode.
+    private func saveFocus(in store: WorkspaceLayoutStore) -> WorkspaceLayout {
+        let focus = WorkspaceLayout(name: "Focus", arrangements: [.cue: withoutMedia])
+        store.save(focus)
+        return focus
+    }
+
+    private func rearranged(_ workspace: WorkspaceLayout) -> WorkspaceLayout {
+        var copy = workspace
+        copy[.show] = withoutMedia
+        return copy
+    }
+
     // MARK: - Fresh state
 
-    func test_freshLaunch_holdsOnlyTheBuiltInDefault() {
+    func test_freshLaunch_holdsOnlyTheBuiltIns() {
         let store = makeStore()
-        XCTAssertEqual(store.state.presets, [.default])
-        XCTAssertNil(store.state.selectedName)
+        XCTAssertEqual(store.state.presets, WorkspaceLayout.builtIns)
         XCTAssertEqual(store.state.mostRecentLayout, .default)
     }
 
     func test_corruptData_fallsBackToDefaultWithNoError() {
         defaults.set(Data("not json".utf8), forKey: WorkspaceLayoutStore.storageKey)
-        let store = makeStore()
-        XCTAssertEqual(store.state.presets, [.default])
-        XCTAssertNil(store.state.selectedName)
+        XCTAssertEqual(makeStore().state, .default)
+    }
+
+    // MARK: - From the previous version
+
+    private func storeFromPreviousVersion(_ json: String) -> WorkspaceLayoutStore {
+        defaults.set(Data(json.utf8), forKey: WorkspaceLayoutStore.legacyStorageKey)
+        return makeStore()
     }
 
     /// The previous version's data stays where it was, so going back still works.
     func test_workspacesFromThePreviousVersion_areReadAndLeftAlone() throws {
-        let old = Data("""
+        let store = storeFromPreviousVersion("""
         {"presets": [{"name": "Default", "layoutsByMode": {}}, {"name": "Focus", "layoutsByMode": {}}],
          "selectedName": "Focus", "mostRecentLayout": {"name": "Focus", "layoutsByMode": {}}}
-        """.utf8)
-        defaults.set(old, forKey: WorkspaceLayoutStore.legacyStorageKey)
-
-        let store = makeStore()
-        XCTAssertEqual(store.state.presets.map(\.name), ["Default", "Focus"])
-        XCTAssertEqual(store.state.selectedName, "Focus")
+        """)
+        let old = defaults.data(forKey: WorkspaceLayoutStore.legacyStorageKey)
+        XCTAssertNotNil(store.state.saved("Focus"))
 
         store.delete("Focus")
-        XCTAssertEqual(makeStore().state.presets.map(\.name), ["Default"], "the new copy wins once there is one")
+        XCTAssertNil(makeStore().state.saved("Focus"), "the new copy wins once there is one")
         XCTAssertEqual(defaults.data(forKey: WorkspaceLayoutStore.legacyStorageKey), old)
     }
 
-    // MARK: - Save / select
-
-    func test_save_addsThePresetAndSelectsIt() {
-        let store = makeStore()
-        var focus = WorkspaceLayout.default
-        focus.name = "Focus"
-        focus[.lyric] = withoutMedia
-        store.save(focus)
-
-        XCTAssertEqual(store.state.presets.map(\.name), ["Default", "Focus"])
-        XCTAssertEqual(store.state.selectedName, "Focus")
+    /// The window could differ from the selected workspace, and nothing kept the
+    /// difference. It becomes that workspace's remembered change.
+    func test_theArrangementFromThePreviousVersion_belongsToItsWorkspace() throws {
+        let state = storeFromPreviousVersion("""
+        {"presets": [{"name": "Focus", "layoutsByMode": {}}], "selectedName": "Focus",
+         "mostRecentLayout": {"name": "Default", "layoutsByMode": {"cue": {
+            "sidebarWidth": 300, "isSidebarCollapsed": true, "inspectorWidth": 360, "isInspectorCollapsed": false}}}}
+        """).state
+        XCTAssertEqual(state.mostRecentLayout.name, "Focus")
+        XCTAssertFalse(state.mostRecentLayout[.cue].visible.contains(.media))
+        XCTAssertEqual(state.latest("Focus"), state.mostRecentLayout)
+        XCTAssertEqual(state.saved("Focus")?[.cue].visible.contains(.media), true)
     }
 
-    func test_save_persistsAcrossStoreInstances() {
-        var focus = WorkspaceLayout.default
-        focus.name = "Focus"
-        focus[.show] = withoutMedia
-        makeStore().save(focus)
+    func test_aWorkspaceNamedLikeTheNewBuiltIn_isKeptUnderAnotherName() {
+        let state = storeFromPreviousVersion("""
+        {"presets": [{"name": "Full-Width Waveform", "layoutsByMode": {}}],
+         "mostRecentLayout": {"name": "Default", "layoutsByMode": {}}}
+        """).state
+        XCTAssertEqual(state.presets.map(\.name), ["Default", "Full-Width Waveform", "Full-Width Waveform 2"])
+    }
 
-        let reloaded = makeStore()
-        XCTAssertEqual(reloaded.state.presets.count, 2)
-        XCTAssertEqual(reloaded.state.presets[1][.show], withoutMedia)
-        XCTAssertEqual(reloaded.state.selectedName, "Focus")
+    // MARK: - Save
+
+    func test_save_addsTheWorkspaceAndMakesItCurrent() {
+        let store = makeStore()
+        let focus = saveFocus(in: store)
+        XCTAssertEqual(store.state.presets, WorkspaceLayout.builtIns + [focus])
+        XCTAssertEqual(store.state.mostRecentLayout, focus)
+        XCTAssertEqual(makeStore().state, store.state, "it is still there after a relaunch")
     }
 
     func test_save_withAnExistingName_replacesRatherThanDuplicates() {
         let store = makeStore()
-        var focus = WorkspaceLayout.default
-        focus.name = "Focus"
-        store.save(focus)
-        focus[.cue] = withoutMedia
-        store.save(focus)
-
-        XCTAssertEqual(store.state.presets.map(\.name), ["Default", "Focus"])
-        XCTAssertEqual(store.state.presets[1][.cue], withoutMedia)
+        let changed = rearranged(saveFocus(in: store))
+        store.save(changed)
+        XCTAssertEqual(store.state.presets, WorkspaceLayout.builtIns + [changed])
     }
 
-    // MARK: - The built-in preset is protected
+    // MARK: - Remembered changes
 
-    func test_delete_refusesTheBuiltInDefault() {
+    /// Scenario: Changes survive switching
+    ///   Given the workspace "Focus" is selected and rearranged
+    ///   When the designer switches to Default and back to "Focus"
+    ///   Then the rearranged version is shown
+    func test_changes_areStillThereAfterSwitchingAwayAndBack() throws {
         let store = makeStore()
-        store.delete(WorkspaceLayout.defaultName)
-        XCTAssertEqual(store.state.presets, [.default])
+        let focus = saveFocus(in: store)
+        let changed = rearranged(focus)
+        store.recordLiveLayout(changed)
+        store.recordLiveLayout(try XCTUnwrap(store.state.latest("Default")))
+
+        XCTAssertEqual(store.state.latest("Focus"), changed)
+        XCTAssertEqual(store.state.saved("Focus"), focus, "the saved version is kept next to it")
+        XCTAssertEqual(makeStore().state.latest("Focus"), changed)
     }
 
-    func test_overwrite_refusesTheBuiltInDefault() {
+    /// Scenario: Going back to the saved version
+    ///   When the designer chooses Reset to Saved Layout
+    ///   Then "Focus" shows the arrangement it was saved with
+    ///   And no other workspace changes
+    func test_reset_forgetsOnlyThatWorkspacesChanges() throws {
         let store = makeStore()
-        var changed = WorkspaceLayout.default
-        changed[.cue] = withoutMedia
-        store.overwrite(name: WorkspaceLayout.defaultName, with: changed)
-        XCTAssertEqual(store.state.presets, [.default])
+        let focus = saveFocus(in: store)
+        store.recordLiveLayout(rearranged(.default))
+        store.recordLiveLayout(rearranged(focus))
+        XCTAssertTrue(store.state.isChanged(rearranged(focus)))
+
+        store.recordLiveLayout(try XCTUnwrap(store.state.saved("Focus")))
+        XCTAssertEqual(store.state.latest("Focus"), focus)
+        XCTAssertFalse(store.state.isChanged(focus))
+        XCTAssertEqual(store.state.latest("Default"), rearranged(.default))
     }
 
-    func test_rename_refusesTheBuiltInDefault() {
+    func test_savingChanges_leavesNothingToReset() {
         let store = makeStore()
-        store.rename(WorkspaceLayout.defaultName, to: "Mine")
-        XCTAssertEqual(store.state.presets.map(\.name), ["Default"])
+        let changed = rearranged(saveFocus(in: store))
+        store.recordLiveLayout(changed)
+        store.save(changed)
+        XCTAssertEqual(store.state.saved("Focus"), changed)
+        XCTAssertTrue(store.state.changed.isEmpty)
+    }
+
+    func test_aWindowWhoseWorkspaceWasDeleted_doesNotBringItBack() {
+        let store = makeStore()
+        let focus = saveFocus(in: store)
+        store.delete("Focus")
+        store.recordLiveLayout(rearranged(focus))
+        XCTAssertNil(store.state.latest("Focus"))
+        XCTAssertTrue(store.state.changed.isEmpty)
+        XCTAssertFalse(store.state.isChanged(rearranged(focus)), "there is nothing to go back to")
+    }
+
+    // MARK: - The built-ins are protected
+
+    func test_builtIns_canNotBeDeletedRenamedOrSavedOver() {
+        for builtIn in WorkspaceLayout.builtIns {
+            let store = makeStore()
+            store.delete(builtIn.name)
+            store.rename(builtIn.name, to: "Mine")
+            store.save(rearranged(builtIn))
+            XCTAssertEqual(store.state.presets, WorkspaceLayout.builtIns)
+        }
     }
 
     // MARK: - Rename / delete
 
-    func test_rename_movesThePresetAndFollowsTheSelection() {
+    func test_rename_takesTheChangesAlongAndTellsOpenWindows() {
         let store = makeStore()
-        var focus = WorkspaceLayout.default
-        focus.name = "Focus"
-        store.save(focus)
-        store.rename("Focus", to: "Tight")
+        let changed = rearranged(saveFocus(in: store))
+        store.recordLiveLayout(changed)
 
-        XCTAssertEqual(store.state.presets.map(\.name), ["Default", "Tight"])
-        XCTAssertEqual(store.state.selectedName, "Tight")
+        let told = expectation(forNotification: .workspaceRenamed, object: nil) { note in
+            let rename = note.object as? WorkspaceRename
+            return rename?.from == "Focus" && rename?.to == "Tight"
+        }
+        store.rename("Focus", to: "Tight")
+        wait(for: [told], timeout: 1)
+
+        XCTAssertNil(store.state.saved("Focus"))
+        XCTAssertEqual(store.state.latest("Tight"), changed.renamed("Tight"))
+        XCTAssertEqual(store.state.mostRecentLayout.name, "Tight")
     }
 
     func test_rename_toAnExistingName_isRefused() {
         let store = makeStore()
-        var focus = WorkspaceLayout.default
-        focus.name = "Focus"
-        store.save(focus)
-        var wide = WorkspaceLayout.default
-        wide.name = "Wide"
-        store.save(wide)
-
+        let focus = saveFocus(in: store)
+        store.save(focus.renamed("Wide"))
         store.rename("Focus", to: "Wide")
-        XCTAssertEqual(store.state.presets.map(\.name), ["Default", "Focus", "Wide"])
+        store.rename("Focus", to: WorkspaceLayout.fullWidthWaveform.name)
+        XCTAssertEqual(store.state.presets, WorkspaceLayout.builtIns + [focus, focus.renamed("Wide")])
     }
 
-    func test_delete_removesThePresetAndClearsTheSelection() {
+    func test_delete_removesTheWorkspaceAndItsChanges() {
         let store = makeStore()
-        var focus = WorkspaceLayout.default
-        focus.name = "Focus"
-        store.save(focus)
+        store.recordLiveLayout(rearranged(saveFocus(in: store)))
         store.delete("Focus")
-
-        XCTAssertEqual(store.state.presets, [.default])
-        XCTAssertNil(store.state.selectedName)
+        XCTAssertEqual(store.state.presets, WorkspaceLayout.builtIns)
+        XCTAssertTrue(store.state.changed.isEmpty)
     }
 
-    // MARK: - Live layout
-
-    func test_recordLiveLayout_doesNotTouchTheSelectedPreset() {
-        let store = makeStore()
-        var focus = WorkspaceLayout.default
-        focus.name = "Focus"
-        store.save(focus)
-
-        var dragged = focus
-        dragged[.cue] = withoutMedia
-        store.recordLiveLayout(dragged)
-
-        XCTAssertEqual(store.state.mostRecentLayout[.cue], withoutMedia)
-        XCTAssertEqual(store.state.presets[1], focus, "changing the window must not rewrite the workspace")
-        XCTAssertEqual(store.state.selectedName, "Focus")
-    }
+    // MARK: - New windows
 
     func test_recordLiveLayout_survivesRelaunchSoNewWindowsInheritIt() {
         var dragged = WorkspaceLayout.default
@@ -197,34 +241,6 @@ final class WorkspaceLayoutStoreTests: XCTestCase {
             writesAfterFirst,
             "a redundant recordLiveLayout must not repersist (apply's equality guard)"
         )
-    }
-
-    // MARK: - Reset
-
-    /// Resetting is about the window's arrangement. Deleting a saved workspace
-    /// has its own command, so a reset must never do it (#873).
-    func test_resetToDefault_keepsSavedPresets() {
-        let store = makeStore()
-        var focus = WorkspaceLayout.default
-        focus.name = "Focus"
-        focus[.cue] = withoutMedia
-        store.save(focus)
-        store.resetToDefault()
-
-        XCTAssertEqual(store.state.presets, [.default, focus])
-        XCTAssertEqual(makeStore().state.presets, [.default, focus], "the saved copy must survive too")
-    }
-
-    func test_resetToDefault_selectsDefaultAndItsArrangement() {
-        let store = makeStore()
-        var focus = WorkspaceLayout.default
-        focus.name = "Focus"
-        focus[.cue] = withoutMedia
-        store.save(focus)
-        store.resetToDefault()
-
-        XCTAssertEqual(store.state.selectedName, WorkspaceLayout.defaultName)
-        XCTAssertEqual(store.state.mostRecentLayout, .default)
     }
 }
 
