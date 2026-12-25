@@ -15,6 +15,15 @@ ADR template:
 
 ---
 
+## ADR-033 — The document window is a layout of modules, drawn flat
+
+**Date**: 2026-12-25
+**Status**: Accepted (replaces the `NavigationSplitView` + inspector layout of #714)
+**Decision**: Every region of the document window is one of eight modules. Where they sit is a value, `ModuleArrangement`, one per editor mode: a tree of splits and tab groups plus the set of hidden modules. `WorkspaceView` turns it into rectangles and draws every module as a sibling. Nothing window-wide (shortcuts, menu commands, drops, alerts) lives in a module.
+**Why**: Designers need different things on screen for placing cues, timing lyrics and running a show, and fixed columns cannot give a full-width waveform. Drawing flat means moving a module only changes its frame, so SwiftUI keeps the view: the waveform is not decoded again and the video does not reload. Nested split views would rebuild both. It also removes `NSSplitView` from the window, which had inflated its minimum width past 1280 pt (#617).
+**Consequences**: No arrangement may need more than 1280 x 700 pt, so any saved workspace opens on any Mac. A module can be off screen at any time, so code that must always run belongs to `DocumentView`. The system sidebar's look and behavior are gone.
+**Reversal cost**: Medium. Module views don't know how they are placed, but saved workspaces would need converting back.
+
 ## ADR-032 — OnlyCue generates MIDI Timecode itself; `fps30drop` rides the 29.97-DF rate slot
 
 **Date**: 2026-09-05
@@ -72,6 +81,8 @@ ADR template:
 **Decision**: In Lyric mode the right inspector pane shows a dedicated **Lyrics inspector** — not the cue list. Its structure, aligned to the Figma reference (`318:1369` / inspector node `318:1469`), is: an uppercase `LYRICS` caption with a right-aligned total-line count; a `Sync Offset` row; an `UNPLACED · NEXT TO PLACE` section with the cursor-highlighted queue; and a `PLACED` section whose rows carry a read-only timecode plus editable text. The mode-swapped inspector (`ModeAwareInspector`: cue list in Cue/Show, Lyrics inspector in Lyric) stays as-is.
 **Why**: Issue #413 was filed on the premise that Figma's Lyric mode kept the *cue list* in the right pane while the app swapped to a Lyrics inspector, and asked which should win. Re-reading the live Figma file once the Figma MCP was connected showed the premise was stale: Figma's Lyric mode (`318:1369`) itself shows a Lyrics inspector (`Sync Offset` / `Unplaced · Next to place` / `Placed`), so app and design already agree on the architecture. Lyric authoring needs a paste box, an unplaced queue with a placement cursor, and per-line offset/timecode editing — surfaces the cue list cannot host — so a dedicated inspector is the right call regardless. The remaining work was cosmetic: aligning the inspector's captions and the line-count badge to Figma's section-label treatment (shared `dsSectionHeader()` + a unit-tested `lineCountText(for:)`, mirroring `CueListSectionHeader`).
 **Reversal cost**: Low. The pane is one `case .lyric` arm of `ModeAwareInspector`; the captions are local strings backed by a pure helper. Moving lyric editing to an overlay later (to free the right pane for the cue list) would touch only `LyricsInspectorPane` and that one switch arm.
+
+**Amendment (2026-12-25, ADR-033)**: `ModeAwareInspector` is gone. The lyrics pane is now the Lyrics module, and Lyric mode shows it by default instead of the cue list. Its content is unchanged.
 
 **Amendment (2026-06-15, #551)**: The `Sync Offset` row keeps its inline **Set from Playhead** button, which the original Figma frame (`318:1469`) did not depict. This is a deliberate feature-over-fidelity call (same spirit as ADR-028's SMPTE divergence): setting the offset from the live playhead is the natural authoring gesture and is cheaper than typing SMPTE. Rather than drop the affordance to match the mock, the **Figma component was reconciled to the app** — a Secondary `Button` instance labelled "Set from Playhead" now sits between the label and the offset field in `318:1473`, so design and app agree. The placed-row timestamp column is a fixed width so all lyric text shares one left edge (`318:1490`).
 

@@ -20,17 +20,14 @@ OnlyCue is a **document-based SwiftUI app** following MVVM. Each open `.cuelist`
                 └──────────────┬───────────────┘
                                │
                 ┌──────────────▼───────────────────────────────┐
-                │            DocumentView                      │  NavigationSplitView (3-pane)
-                │ ┌────────────┬────────────┬───────────────┐  │
-                │ │ItemListPane│ PreviewPane│ CueListPane   │  │
-                │ │ ┌────────┐ │ ┌────────┐ │ ┌───────────┐ │  │
-                │ │ │ Items  │ │ │ Video  │ │ │ Cue rows  │ │  │
-                │ │ │ sidebar│ │ │ or     │ │ │ (active   │ │  │
-                │ │ │        │ │ │Waveform│ │ │  item)    │ │  │
-                │ │ └────────┘ │ └────────┘ │ └───────────┘ │  │
-                │ │            ├────────────┴───────────────┤  │
-                │ │            │       TransportBar         │  │
-                │ └────────────┴────────────────────────────┘  │
+                │            DocumentView                      │  WorkspaceView: modules, any layout
+                │ ┌────────┬───────────────────┬────────────┐  │
+                │ │ Media  │ Video             │ Clock      │  │
+                │ │        ├───────────────────┼────────────┤  │
+                │ │        │ Waveform          │ Cue List   │  │
+                │ │        ├───────────────────┤ or Lyrics  │  │
+                │ │        │ Transport         │            │  │
+                │ └────────┴───────────────────┴────────────┘  │
                 └──────────────┬───────────────────────────────┘
                                │ binds to
                 ┌──────────────▼───────────────┐
@@ -66,10 +63,14 @@ OnlyCue/
 │   ├── WaveformGenerator.swift   # Async peak extraction
 │   └── WaveformCache.swift       # On-disk peak cache
 ├── UI/
-│   ├── DocumentView.swift        # Three-pane NavigationSplitView (items | preview | cues)
-│   ├── ItemListPane.swift        # Sidebar list of MediaItems; drag-reorder, multi-URL drop
+│   ├── DocumentView.swift        # The window: shortcuts, menu commands, drops, alerts
+│   ├── DocumentView+Modules.swift # What each module shows
+│   ├── Workspace/                # Module layout: tree, sizing, saved workspaces, drawing (ADR-033)
+│   ├── ItemListPane.swift        # List of MediaItems; drag-reorder, multi-URL drop
 │   ├── ItemRowView.swift         # Single sidebar row (kind icon + name + duration)
-│   ├── PreviewPane.swift         # Video stacks waveform below; audio fills with waveform (active item)
+│   ├── VideoPane.swift           # The picture
+│   ├── TimelinePane.swift        # Waveform or per-type breakdown (active item)
+│   ├── PreviewOverlays.swift     # Notes, lyrics and LTC overlays on the video or waveform
 │   ├── WaveformContainer.swift   # ScrollView host: pinch + ⌘=/⌘-/⌘0 zoom (1×–16×), auto-follow
 │   ├── WaveformZoomController.swift # Anchored-zoom + auto-follow math (pure, unit-tested)
 │   ├── WaveformView.swift        # Canvas waveform + markers + playhead
@@ -138,12 +139,12 @@ Tap on a cue row's leading colour stripe (`CueRowView.typeStripe` — the three 
 
 ## Notes overlay
 
-Toggleable HUD layer rendering the active cue's notes on top of `PreviewPane` so a show caller can read them during a run-through. UI surface, no schema impact.
+Toggleable HUD layer rendering the active cue's notes on top of the video or waveform (`PreviewOverlays`) so a show caller can read them during a run-through. UI surface, no schema impact.
 
 | Aspect | Rule |
 |---|---|
 | Active-cue resolution | `MediaItem.activeCue(at: TimeInterval) -> Cue?` — the cue with the largest `time <= playhead`. Inclusive on `currentTime` (boundary cue IS active). Returns `nil` when the playhead is before the first cue or `cues` is empty; returns the last cue when the playhead is past it (notes persist until show end). |
-| Toggle | `View > Show Notes Overlay`, persisted via `@AppStorage("showNotesOverlay")`. Default OFF. Both `AppCommands` and `PreviewPane` bind to the same UserDefaults key — SwiftUI keeps them in sync. |
+| Toggle | `View > Show Notes Overlay`, persisted via `@AppStorage("showNotesOverlay")`. Default OFF. Both `AppCommands` and `PreviewOverlays` bind to the same UserDefaults key — SwiftUI keeps them in sync. |
 | Render contract | When the toggle is ON and the active cue has non-empty notes, the overlay renders a centered `Text(cue.notes)` card on `.ultraThinMaterial` background. When the active cue is `nil` or its notes are empty, the layer renders nothing — the toggle stays on but the card disappears (no placeholder text). |
 | Default visual | Bottom-center alignment, `.title` font, `.primary` foreground on `.ultraThinMaterial` rounded card, max-width 600pt, multi-line wrap, 12pt bottom padding inside the preview clip rect. |
 | Customisation | Deferred. The customisation sheet (font scaling, position, color, optional cue-ID prefix) and restore-defaults button are separate leaves of [#38](https://github.com/chienchuanw/only-cue/issues/38). When that leaf lands, an ADR will lock the persistence shape (per-app vs per-document tuning). |
@@ -228,7 +229,7 @@ A toggleable alternative to the waveform timeline (epic #37) that splits the cue
 | Layout (pure) | `TimelineBreakdownLayout.lanes(cues:types:)` / `.hiddenCount(types:)` | `OnlyCue/UI/TimelineBreakdownLayout.swift` |
 | View | `TimelineBreakdownView` (+ private `BreakdownPlayheadLine`) | `OnlyCue/UI/TimelineBreakdownView.swift` |
 | Visibility mutation | `CueCommands.setCuePointTypeVisibility(...)` / `.showAllCuePointTypes(...)` | `OnlyCue/Commands/CueCommands+Types.swift` |
-| Toggle | `View → Show Timeline Breakdown` (`⇧⌘B`) → `@AppStorage("showTimelineBreakdown")` | `OnlyCue/App/AppCommands.swift`, read in `PreviewPane` |
+| Toggle | `View → Show Timeline Breakdown` (`⇧⌘B`) → `@AppStorage("showTimelineBreakdown")` | `OnlyCue/App/AppCommands.swift`, read in `TimelinePane` |
 
 `TimelineBreakdownLayout` is pure: it filters Types by `isVisible`, keeps model order (no reordering in v1), and partitions cues into a `Lane` per Type (Types with no cues still get an empty lane; stray-typed cues are dropped). `TimelineBreakdownView` renders each lane as `[colour swatch + name + hide button] | [track with that Type's markers]`, markers positioned by `CueMarkersGeometry.position` (the same time→x mapping the waveform overlay uses, so a cue sits at the same horizontal spot in either view). A single playhead line spans all lanes — drawn by `BreakdownPlayheadLine`, its own view so only it re-renders on each `engine.currentTime` tick, not the lanes. Lanes scroll vertically if they overflow; hidden Types collapse into a "+N hidden lanes" button (`showAllCuePointTypes` — one undo step). There's no horizontal zoom in the breakdown view in v1.
 
@@ -236,7 +237,7 @@ A toggleable alternative to the waveform timeline (epic #37) that splits the cue
 
 ## Cue selection
 
-The cue selection is a `Set<Cue.ID>` (`DocumentView.cueSelection`, not undoable, cleared on item switch) — `CueListPane` binds it to `List(selection:)`, and `CueMarkersOverlay` / `PreviewPane` / `TimelineBreakdownView` highlight every cue whose id is in the set (`selectedCueIDs`). A plain marker click *replaces* the selection (`cueSelection = [id]`); a ⌘- (or ⇧-) marker click *toggles* that cue in/out (`onToggleCue` → `formSymmetricDifference`; the modifier state is read via `NSEvent.modifierFlags` in the tap handler). Since #786 the cue **rows** work the same way rather than relying on `List`'s native hit-testing: a row's own tap gestures claim the click, so a plain click replaces the selection (and either starts an edit or seeks, depending on where it lands) while a held modifier means "I am selecting, not typing". #786 read ⌘ and ⇧ as one `isExtending` flag, which made a ⇧-click a toggle and left the list with no contiguous range selection at all; #790 split them into `CueRowTapModifier` (`plain` / `toggle` / `range`, read from `NSEvent.modifierFlags`, ⇧ winning when both are held). A ⌘-click still toggles the one row; a ⇧-click resolves `CueRangeSelection.range(in:from:to:)` from the anchor — the last row selected *without* ⇧, which a ⇧-click deliberately does not move, so repeated ⇧-clicks re-range from the same origin — and replaces the selection with that run. The range walks the **displayed** id order, not ids or times, so a future row-hiding filter needs no change here, only a shorter list; an anchor that is no longer displayed degrades to selecting just the clicked row. `CueRowTap.intent` and `CueRangeSelection` are both pinned in `golden/cue-presentation-v1.json` with a C# mirror (epic #728). `S` snap-to-playhead and Option+←/→ nudge act on the **whole** selection in one undo step (`CueCommands.snapCues(_:to:…)` / `CueCommands.nudgeCues(_:by:…)`, both built on `mutateCues`); duplicate-at-playhead stays single (`CueListPane.soleSelectedID`) — duplicating N cues at one point would just stack them, as would snapping them, but the latter is the literal meaning of the command. While the set isn't exactly one cue the inspector shows its empty state and scroll-to-row is suppressed; the row scrolls into view for selections made *elsewhere* (a timeline marker tap, pause-at-each-cue) but not for a click on the row itself, which is already under the pointer (`CueListPane.lastRowTapSelection`). Selecting a cue does not seek — only the row's colour stripe does (#786). Delete (`⌫` / `onDeleteCommand`) removes every selected cue. The waveform's transient inspect-magnifier and horizontal pinch-zoom are unrelated view gestures (epic #36, shipped; the magnifier's vertical-zoom axis was removed in #622 — on normalized peaks it only clipped the envelope flat). With this, epic #36's leaves are all done (the gain-control leaf was dropped by the owner — the existing pinch + magnifier zoom cover it).
+The cue selection is a `Set<Cue.ID>` (`DocumentView.cueSelection`, not undoable, cleared on item switch) — `CueListPane` binds it to `List(selection:)`, and `CueMarkersOverlay` / `TimelinePane` / `TimelineBreakdownView` highlight every cue whose id is in the set (`selectedCueIDs`). A plain marker click *replaces* the selection (`cueSelection = [id]`); a ⌘- (or ⇧-) marker click *toggles* that cue in/out (`onToggleCue` → `formSymmetricDifference`; the modifier state is read via `NSEvent.modifierFlags` in the tap handler). Since #786 the cue **rows** work the same way rather than relying on `List`'s native hit-testing: a row's own tap gestures claim the click, so a plain click replaces the selection (and either starts an edit or seeks, depending on where it lands) while a held modifier means "I am selecting, not typing". #786 read ⌘ and ⇧ as one `isExtending` flag, which made a ⇧-click a toggle and left the list with no contiguous range selection at all; #790 split them into `CueRowTapModifier` (`plain` / `toggle` / `range`, read from `NSEvent.modifierFlags`, ⇧ winning when both are held). A ⌘-click still toggles the one row; a ⇧-click resolves `CueRangeSelection.range(in:from:to:)` from the anchor — the last row selected *without* ⇧, which a ⇧-click deliberately does not move, so repeated ⇧-clicks re-range from the same origin — and replaces the selection with that run. The range walks the **displayed** id order, not ids or times, so a future row-hiding filter needs no change here, only a shorter list; an anchor that is no longer displayed degrades to selecting just the clicked row. `CueRowTap.intent` and `CueRangeSelection` are both pinned in `golden/cue-presentation-v1.json` with a C# mirror (epic #728). `S` snap-to-playhead and Option+←/→ nudge act on the **whole** selection in one undo step (`CueCommands.snapCues(_:to:…)` / `CueCommands.nudgeCues(_:by:…)`, both built on `mutateCues`); duplicate-at-playhead stays single (`CueListPane.soleSelectedID`) — duplicating N cues at one point would just stack them, as would snapping them, but the latter is the literal meaning of the command. While the set isn't exactly one cue the inspector shows its empty state and scroll-to-row is suppressed; the row scrolls into view for selections made *elsewhere* (a timeline marker tap, pause-at-each-cue) but not for a click on the row itself, which is already under the pointer (`CueListPane.lastRowTapSelection`). Selecting a cue does not seek — only the row's colour stripe does (#786). Delete (`⌫` / `onDeleteCommand`) removes every selected cue. The waveform's transient inspect-magnifier and horizontal pinch-zoom are unrelated view gestures (epic #36, shipped; the magnifier's vertical-zoom axis was removed in #622 — on normalized peaks it only clipped the envelope flat). With this, epic #36's leaves are all done (the gain-control leaf was dropped by the owner — the existing pinch + magnifier zoom cover it).
 
 ## Custom keyboard shortcuts
 
@@ -330,9 +331,9 @@ The document window is in one of three **editor modes** — Cue, Lyric, Show —
 | Piece | API | Where it lives |
 |---|---|---|
 | Mode | `EditorMode` (`cue`/`lyric`/`show`; `cueMarkersEditable` / `lyricsEditable` / `isReadOnly`). Held in `DocumentView`'s `@SceneStorage`; the View menu's Cue/Lyric/Show Mode items + `⌘1/2/3` post `.editorModeChangeRequested`. | `OnlyCue/UI/EditorMode.swift` |
-| Switcher | `EditorModeSwitcher` — a `Cue \| Lyric \| Show` segmented control at the top of `PreviewPane`, per-mode tint. | `OnlyCue/UI/EditorModeSwitcher.swift` |
+| Switcher | `EditorModeSwitcher` — a `Cue \| Lyric \| Show` segmented control in the title bar. | `OnlyCue/UI/EditorModeSwitcher.swift` |
 | Cue-marker gating | `CueMarkersOverlay.isEditable` — dimmed + non-hit-testing outside Cue mode, so clicks fall through to the seek surface. | `OnlyCue/UI/CueMarkersOverlay.swift` |
-| Mode-aware inspector | `ModeAwareInspector` swaps `CueListPane` / `LyricsInspectorPane` / read-only `CueListPane` by mode. | `OnlyCue/UI/ModeAwareInspector.swift` |
+| Modules per mode | Each mode has its own `ModuleArrangement`. The cue list is read-only outside Cue mode, the lyrics outside Lyric mode. | `OnlyCue/UI/Workspace/ModuleArrangement.swift` |
 
 ## Lyrics
 
@@ -346,7 +347,7 @@ Timestamped lyrics attached per `MediaItem` (epic #307 / schema v13 / ADR-022; e
 | Lyric lane | `LyricsLaneView` — a tall editing strip in Lyric mode (place / drag / right-click unplace-or-delete; a ghost chip rides the cursor for click-to-drop), a compact read-only click-to-seek strip otherwise (`LyricsLaneLayout` density-collapse). `LyricsLaneInteraction` is the pure x↔time math. | `OnlyCue/UI/LyricsLaneView.swift`, `LyricsLaneLayout.swift`, `LyricsLaneInteraction.swift`, `WaveformContainer+Overlays.swift` |
 | Placement | `LyricsAuthoringCursor` — the unplaced-queue cursor (tracked by `LyricLine.ID`). Click-to-drop on the lane and the `T` tap-along key both place the cursor line and advance. | `OnlyCue/UI/LyricsAuthoringCursor.swift`, `DocumentView.swift` |
 | Inspector | `LyricsInspectorPane` — the Lyric-mode inspector: paste box, unplaced queue (cursor-highlighted), editable placed-line rows, offset control (`LyricsOffsetControl`) | `OnlyCue/UI/LyricsInspectorPane.swift` |
-| Playback HUD | `LyricsOverlayView` (`LyricsHUDContent` projection) — `View → Show Lyrics Overlay`; current + next line, stacked with the Notes Overlay | `OnlyCue/UI/LyricsOverlayView.swift`, mounted in `PreviewPane` |
+| Playback HUD | `LyricsOverlayView` (`LyricsHUDContent` projection) — `View → Show Lyrics Overlay`; current + next line, stacked with the Notes Overlay | `OnlyCue/UI/LyricsOverlayView.swift`, mounted by `PreviewOverlays` |
 | Time format | `LyricsTimeFormat` — `M:SS.mmm` parse/format for the line and offset fields | `OnlyCue/Utilities/LyricsTimeFormat.swift` |
 
 All mutation routes through `CueCommands+Lyrics`. Lyrics never become cues and never move cues (ADR-022).
