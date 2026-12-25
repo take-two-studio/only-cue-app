@@ -207,6 +207,35 @@ extension WorkspaceLayoutUITests {
         XCTAssertTrue(media.waitForExistence(timeout: 5))
     }
 
+    /// Scenario: Saving changes
+    ///   Given the workspace "Focus" is rearranged
+    ///   When the designer chooses Save Changes to Workspace
+    ///   Then there is nothing left to save or reset
+    func test_saveChanges_makesThemTheSavedVersion() throws {
+        let app = launchApp(seed: .threeCuesAt1And3And6)
+        let media = element(app, "module-media")
+        XCTAssertTrue(media.waitForExistence(timeout: 15))
+        chooseWorkspaceItem("Save Current Layout As…", in: app)
+        let field = element(app, "workspaceNameField")
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.click()
+        field.typeText("Focus")
+        element(app, "workspaceNameCommitButton").click()
+        XCTAssertTrue(waitForDisappearance(of: field, timeout: 5))
+
+        app.typeKey("s", modifierFlags: [.command, .control])
+        XCTAssertTrue(waitForDisappearance(of: media, timeout: 5))
+        chooseWorkspaceItem("Save Changes to Workspace", in: app)
+
+        app.menuBars.menuBarItems["View"].click()
+        app.menuBars.menuItems["Workspace"].hover()
+        let reset = app.menuBars.menuItems["Reset to Saved Layout"]
+        XCTAssertTrue(reset.waitForExistence(timeout: 5))
+        XCTAssertFalse(reset.isEnabled)
+        XCTAssertFalse(app.menuBars.menuItems["Save Changes to Workspace"].isEnabled)
+        app.typeKey(.escape, modifierFlags: [])
+    }
+
     private func chooseWorkspaceItem(_ title: String, in app: XCUIApplication) {
         app.menuBars.menuBarItems["View"].click()
         app.menuBars.menuItems["Workspace"].hover()
