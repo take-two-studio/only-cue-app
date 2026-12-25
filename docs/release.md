@@ -13,7 +13,7 @@ This page covers **macOS**. Windows has its own version, tags and releases (ADR-
 | Package | `scripts/make-dmg.sh` | `windows/scripts/publish.ps1` |
 | GitHub "Latest" | always | never (`gh release create --latest=false`) |
 
-Installed macOS versions check `releases/latest`, so a Windows release marked Latest would break their update check. Don't publish a Windows release before #890 is done.
+Installed macOS versions check `releases/latest`, so a Windows release marked Latest would break their update check. The Windows app looks for the highest `windows-v*` tag that is not a draft or prerelease (#890), so the tag must follow that form.
 
 The repo supports two distribution modes:
 
