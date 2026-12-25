@@ -34,7 +34,8 @@ extension Notification.Name {
     static let workspaceApplyToAllModesRequested = Notification.Name("OnlyCue.workspaceApplyToAllModesRequested")
     static let workspaceSelected = Notification.Name("OnlyCue.workspaceSelected")
     static let workspaceSaveAsRequested = Notification.Name("OnlyCue.workspaceSaveAsRequested")
-    static let workspaceOverwriteRequested = Notification.Name("OnlyCue.workspaceOverwriteRequested")
+    static let workspaceSaveChangesRequested = Notification.Name("OnlyCue.workspaceSaveChangesRequested")
+    static let workspaceRenamed = Notification.Name("OnlyCue.workspaceRenamed")
     static let manageWorkspacesRequested = Notification.Name("OnlyCue.manageWorkspacesRequested")
     static let workspaceResetRequested = Notification.Name("OnlyCue.workspaceResetRequested")
 

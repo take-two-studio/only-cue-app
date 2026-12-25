@@ -8,11 +8,13 @@ struct PlayheadClockPane: View {
     let engine: PlayerEngine
 
     var body: some View {
-        VStack(spacing: 0) {
-            ActiveMediaNameHeader(name: document.model.activeItem?.resolvedName)
-            PlayheadClockHeader(engine: engine)
+        GeometryReader { proxy in
+            VStack(spacing: 0) {
+                ActiveMediaNameHeader(name: document.model.activeItem?.resolvedName)
+                PlayheadClockHeader(engine: engine, fontSize: PlayheadClockHeader.fontSize(fitting: proxy.size))
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .frame(maxWidth: .infinity)
         .background(DS.Color.panel)
     }
 }

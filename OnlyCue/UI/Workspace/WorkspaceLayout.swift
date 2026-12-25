@@ -13,11 +13,34 @@ struct WorkspaceLayout: Equatable, Identifiable {
     var id: String { name }
 
     static let defaultName = "Default"
-
-    /// The built-in workspace. It can be neither renamed, overwritten nor deleted.
     static let `default` = Self(name: defaultName)
 
-    var isBuiltIn: Bool { name == Self.defaultName }
+    static let fullWidthWaveform = Self(
+        name: "Full-Width Waveform",
+        arrangements: Dictionary(uniqueKeysWithValues: EditorMode.allCases.map { ($0, .fullWidthWaveform(for: $0)) })
+    )
+
+    /// These can be neither renamed, deleted nor saved over.
+    static let builtIns = [`default`, fullWidthWaveform]
+
+    static func isBuiltIn(_ name: String) -> Bool { builtIns.contains { $0.name == name } }
+
+    var isBuiltIn: Bool { Self.isBuiltIn(name) }
+
+    /// The name to show. `name` identifies the workspace, so it stays in English.
+    var title: String {
+        switch name {
+        case Self.defaultName: String(localized: "Default")
+        case Self.fullWidthWaveform.name: String(localized: "Full-Width Waveform")
+        default: name
+        }
+    }
+
+    func renamed(_ name: String) -> Self {
+        var copy = self
+        copy.name = name
+        return copy
+    }
 
     init(name: String, arrangements: [EditorMode: ModuleArrangement] = [:]) {
         self.name = name
@@ -73,6 +96,12 @@ extension WorkspaceLayout: Codable {
         case name, windows
         /// How arrangements were stored before modules could be moved.
         case layoutsByMode
+    }
+
+    /// Whether `data` was stored before modules could be moved.
+    static func isFromPreviousVersion(_ data: Data) -> Bool {
+        let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+        return object?[CodingKeys.layoutsByMode.rawValue] != nil
     }
 
     init(from decoder: Decoder) throws {

@@ -32,7 +32,7 @@ struct ModuleArrangement: Codable, Equatable {
     /// The smallest size every visible module fits in.
     var minimumSize: CGSize { layout.minimumSize(without: hidden) ?? .zero }
 
-    private var fitsEveryMac: Bool {
+    var fitsEveryMac: Bool {
         minimumSize.width <= Self.largestMinimum.width && minimumSize.height <= Self.largestMinimum.height
     }
 

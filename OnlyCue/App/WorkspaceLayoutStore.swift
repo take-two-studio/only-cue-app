@@ -1,18 +1,87 @@
 import Foundation
 
 /// Everything persisted under `WorkspaceLayoutStore.storageKey`.
-struct WorkspaceState: Codable, Equatable {
+struct WorkspaceState: Equatable {
+    /// The built-ins, then the user's own, as they were saved.
     var presets: [WorkspaceLayout]
-    var selectedName: String?
+    /// Workspaces rearranged since they were saved, by name.
+    var changed: [String: WorkspaceLayout] = [:]
     /// The arrangement the frontmost window last had, so a brand-new window
-    /// inherits it rather than the factory default (spec scope item 7).
+    /// inherits it rather than the factory default (spec scope item 7). Its name
+    /// is the workspace that window was using.
     var mostRecentLayout: WorkspaceLayout
 
-    static let `default` = Self(
-        presets: [.default],
-        selectedName: nil,
-        mostRecentLayout: .default
-    )
+    static let `default` = Self(presets: WorkspaceLayout.builtIns, mostRecentLayout: .default)
+
+    func saved(_ name: String) -> WorkspaceLayout? { presets.first { $0.name == name } }
+
+    /// How `name` was last left, or nil if there is no such workspace.
+    func latest(_ name: String) -> WorkspaceLayout? { saved(name).map { changed[name] ?? $0 } }
+
+    /// Whether a window showing `layout` differs from its saved workspace.
+    func isChanged(_ layout: WorkspaceLayout) -> Bool { saved(layout.name).map { $0 != layout } ?? false }
+
+    /// What a window that is opening should show instead of the layout it has
+    /// `stored`, or nil if that is fine. Without a stored one, it looks like the
+    /// last window did. One stored by the previous version may carry an outdated
+    /// name, so it joins the workspace that was selected.
+    func startingLayout(forWindowStoring stored: String) -> WorkspaceLayout? {
+        let data = Data(stored.utf8)
+        guard let layout = try? JSONDecoder().decode(WorkspaceLayout.self, from: data) else { return mostRecentLayout }
+        return WorkspaceLayout.isFromPreviousVersion(data) ? layout.renamed(mostRecentLayout.name) : nil
+    }
+
+    /// Keeps `layout` as the latest state of the workspace it belongs to, unless
+    /// that was deleted.
+    fileprivate mutating func remember(_ layout: WorkspaceLayout) {
+        guard saved(layout.name) != nil else { return }
+        mostRecentLayout = layout
+        changed[layout.name] = isChanged(layout) ? layout : nil
+    }
+}
+
+extension WorkspaceState: Codable {
+
+    private enum CodingKeys: String, CodingKey {
+        case presets, changed, mostRecentLayout
+        /// Stored before workspaces remembered changes.
+        case selectedName
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        var own = try container.decode([WorkspaceLayout].self, forKey: .presets)
+        own.removeAll { $0.name == WorkspaceLayout.defaultName }
+        mostRecentLayout = try container.decode(WorkspaceLayout.self, forKey: .mostRecentLayout)
+
+        if let changed = try container.decodeIfPresent([String: WorkspaceLayout].self, forKey: .changed) {
+            presets = WorkspaceLayout.builtIns + own
+            self.changed = changed.filter { name, _ in own.contains { $0.name == name } || WorkspaceLayout.isBuiltIn(name) }
+        } else {
+            var selected = try container.decodeIfPresent(String.self, forKey: .selectedName)
+            // The user may already have a workspace with a new built-in's name.
+            for index in own.indices where own[index].isBuiltIn {
+                let name = Self.unusedName(basedOn: own[index].name, in: own)
+                if selected == own[index].name { selected = name }
+                own[index].name = name
+            }
+            presets = WorkspaceLayout.builtIns + own
+            remember(mostRecentLayout.renamed(selected.flatMap(saved)?.name ?? WorkspaceLayout.defaultName))
+        }
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(presets.filter { !$0.isBuiltIn }, forKey: .presets)
+        try container.encode(changed, forKey: .changed)
+        try container.encode(mostRecentLayout, forKey: .mostRecentLayout)
+    }
+
+    private static func unusedName(basedOn name: String, in presets: [WorkspaceLayout]) -> String {
+        var number = 2
+        while presets.contains(where: { $0.name == "\(name) \(number)" }) { number += 1 }
+        return "\(name) \(number)"
+    }
 }
 
 /// App-level workspace preset storage. Layout is the person's habit, not the
@@ -45,86 +114,55 @@ final class WorkspaceLayoutStore: ObservableObject {
         decode(defaults.data(forKey: storageKey) ?? defaults.data(forKey: legacyStorageKey))
     }
 
-    /// The preset currently selected, or nil when the live layout has diverged
-    /// from every preset (or none was ever chosen).
-    var selectedPreset: WorkspaceLayout? {
-        guard let name = state.selectedName else { return nil }
-        return state.presets.first { $0.name == name }
-    }
-
     // MARK: - Mutations
 
-    /// Adds `layout` (replacing any preset of the same name) and selects it.
+    /// Saves `layout` as the workspace it is named after, adding it if it is new.
+    /// Refused for a built-in.
     func save(_ layout: WorkspaceLayout) {
+        guard !layout.isBuiltIn else { return }
         var next = state
         if let index = next.presets.firstIndex(where: { $0.name == layout.name }) {
             next.presets[index] = layout
         } else {
             next.presets.append(layout)
         }
-        next.selectedName = layout.name
-        next.mostRecentLayout = layout
+        next.remember(layout)
         apply(next)
     }
 
-    /// Replaces an existing preset's contents in place, keeping its position.
-    /// Refused for the built-in `Default`.
-    func overwrite(name: String, with layout: WorkspaceLayout) {
-        guard name != WorkspaceLayout.defaultName else { return }
-        guard let index = state.presets.firstIndex(where: { $0.name == name }) else { return }
-        var next = state
-        var replacement = layout
-        replacement.name = name
-        next.presets[index] = replacement
-        next.selectedName = name
-        next.mostRecentLayout = replacement
-        apply(next)
-    }
-
-    /// Refused for the built-in `Default` and for a name already in use.
+    /// Refused for a built-in and for a name already in use.
     func rename(_ name: String, to newName: String) {
-        guard name != WorkspaceLayout.defaultName else { return }
         let trimmed = newName.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, trimmed != WorkspaceLayout.defaultName else { return }
-        guard !state.presets.contains(where: { $0.name == trimmed }) else { return }
-        guard let index = state.presets.firstIndex(where: { $0.name == name }) else { return }
+        guard !WorkspaceLayout.isBuiltIn(name), !trimmed.isEmpty, state.saved(trimmed) == nil,
+              let index = state.presets.firstIndex(where: { $0.name == name })
+        else { return }
 
         var next = state
         next.presets[index].name = trimmed
-        if next.selectedName == name { next.selectedName = trimmed }
+        next.changed[trimmed] = next.changed.removeValue(forKey: name)?.renamed(trimmed)
+        if next.mostRecentLayout.name == name { next.mostRecentLayout.name = trimmed }
         apply(next)
+        // Open windows know their workspace by name.
+        NotificationCenter.default.post(name: .workspaceRenamed, object: WorkspaceRename(from: name, to: trimmed))
     }
 
-    /// Refused for the built-in `Default`.
+    /// Refused for a built-in. Windows using it keep their arrangement.
     func delete(_ name: String) {
-        guard name != WorkspaceLayout.defaultName else { return }
+        guard !WorkspaceLayout.isBuiltIn(name) else { return }
         var next = state
         next.presets.removeAll { $0.name == name }
-        if next.selectedName == name { next.selectedName = nil }
+        next.changed[name] = nil
+        if next.mostRecentLayout.name == name {
+            next.mostRecentLayout = next.latest(WorkspaceLayout.defaultName) ?? .default
+        }
         apply(next)
     }
 
-    func select(_ name: String?) {
-        var next = state
-        next.selectedName = name
-        apply(next)
-    }
-
-    /// Records the frontmost window's current arrangement. Deliberately does
-    /// NOT touch `presets` — a preset is a snapshot, so dragging a divider
-    /// after selecting one must leave that preset byte-identical.
+    /// Records a window's arrangement when it changes or is about to switch to
+    /// another workspace, so this one looks the same the next time it is chosen. The saved version is not touched.
     func recordLiveLayout(_ layout: WorkspaceLayout) {
         var next = state
-        next.mostRecentLayout = layout
-        apply(next)
-    }
-
-    /// Selects the built-in Default arrangement. Saved presets stay: deleting
-    /// one is `delete(_:)`'s job (#873).
-    func resetToDefault() {
-        var next = state
-        next.selectedName = WorkspaceLayout.defaultName
-        next.mostRecentLayout = .default
+        next.remember(layout)
         apply(next)
     }
 
@@ -147,13 +185,12 @@ final class WorkspaceLayoutStore: ObservableObject {
 
     static func decode(_ data: Data?) -> WorkspaceState {
         guard let data else { return .default }
-        guard var decoded = try? JSONDecoder().decode(WorkspaceState.self, from: data) else {
-            return .default
-        }
-        // The built-in Default is guaranteed present and first, even if an
-        // older build or hand-edited defaults dropped it.
-        decoded.presets.removeAll { $0.name == WorkspaceLayout.defaultName }
-        decoded.presets.insert(.default, at: 0)
-        return decoded
+        return (try? JSONDecoder().decode(WorkspaceState.self, from: data)) ?? .default
     }
+}
+
+/// What `.workspaceRenamed` carries.
+struct WorkspaceRename {
+    var from: String
+    var to: String
 }

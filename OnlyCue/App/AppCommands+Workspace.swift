@@ -21,13 +21,25 @@ extension AppCommands {
                     // Waveform (#532) — the macOS-standard affordance for
                     // "this one is active". Note XCUITest cannot read the
                     // checkmark, so the UI test only asserts presence.
-                    if workspaceStore.state.selectedName == preset.name {
-                        Label(preset.name, systemImage: "checkmark")
+                    if moduleMenu?.workspace == preset.name {
+                        Label(preset.title, systemImage: "checkmark")
                     } else {
-                        Text(preset.name)
+                        Text(preset.title)
                     }
                 }
             }
+
+            Divider()
+
+            Button("Reset to Saved Layout") {
+                NotificationCenter.default.post(name: .workspaceResetRequested, object: nil)
+            }
+            .disabled(moduleMenu?.isChanged != true)
+
+            Button("Save Changes to Workspace") {
+                NotificationCenter.default.post(name: .workspaceSaveChangesRequested, object: nil)
+            }
+            .disabled(moduleMenu?.isChanged != true || WorkspaceLayout.isBuiltIn(moduleMenu?.workspace ?? ""))
 
             Divider()
 
@@ -52,19 +64,8 @@ extension AppCommands {
                 NotificationCenter.default.post(name: .workspaceSaveAsRequested, object: nil)
             }
 
-            Button(overwriteTitle) {
-                NotificationCenter.default.post(name: .workspaceOverwriteRequested, object: nil)
-            }
-            .disabled(!canOverwriteSelectedWorkspace)
-
             Button("Manage Workspaces…") {
                 NotificationCenter.default.post(name: .manageWorkspacesRequested, object: nil)
-            }
-
-            Divider()
-
-            Button("Reset to Default") {
-                NotificationCenter.default.post(name: .workspaceResetRequested, object: nil)
             }
         }
         .accessibilityIdentifier("workspaceMenu")
@@ -86,20 +87,5 @@ extension AppCommands {
             NotificationCenter.default.post(name: .toggleModuleRequested, object: kind)
         }
         .disabled(moduleMenu == nil)
-    }
-
-    /// `Overwrite "Focus"` when a user preset is selected; a static title
-    /// otherwise, since a disabled item with a dangling quote reads as a bug.
-    var overwriteTitle: String {
-        guard let name = workspaceStore.state.selectedName,
-              name != WorkspaceLayout.defaultName
-        else { return "Overwrite Workspace" }
-        return "Overwrite \u{201C}\(name)\u{201D}"
-    }
-
-    /// The built-in Default can never be overwritten (spec scope item 6).
-    var canOverwriteSelectedWorkspace: Bool {
-        guard let name = workspaceStore.state.selectedName else { return false }
-        return name != WorkspaceLayout.defaultName
     }
 }

@@ -9,7 +9,7 @@ enum WorkspaceNameProblem: Equatable {
     var message: String {
         switch self {
         case .empty: "Enter a name."
-        case .reserved: "\"\(WorkspaceLayout.defaultName)\" is reserved for the built-in workspace."
+        case .reserved: "That name belongs to a built-in workspace."
         case .duplicate: "A workspace with that name already exists."
         }
     }
@@ -28,7 +28,7 @@ enum WorkspaceNameValidator {
     ) -> WorkspaceNameProblem? {
         let trimmed = candidate.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return .empty }
-        guard trimmed != WorkspaceLayout.defaultName else { return .reserved }
+        guard !WorkspaceLayout.isBuiltIn(trimmed) else { return .reserved }
         if trimmed == currentName { return nil }
         guard !existingNames.contains(trimmed) else { return .duplicate }
         return nil

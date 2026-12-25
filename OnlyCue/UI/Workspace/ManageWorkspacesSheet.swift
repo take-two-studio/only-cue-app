@@ -4,10 +4,12 @@ import SwiftUI
 /// header, a row per preset with a leading checkmark on the selected one and
 /// trailing Rename / Delete actions, a hint line, and a Done footer.
 ///
-/// The built-in Default is listed (so the user can see what they are returning
-/// to) but its actions are disabled — it can be neither renamed nor deleted
-/// (spec scope item 6).
+/// The built-ins are listed (so the user can see what they are returning to) but
+/// their actions are disabled: they can be neither renamed nor deleted.
 struct ManageWorkspacesSheet: View {
+
+    /// The workspace of the window the sheet belongs to.
+    let current: String
 
     @ObservedObject private var store = WorkspaceLayoutStore.shared
     @Environment(\.dismiss) private var dismiss
@@ -69,10 +71,10 @@ struct ManageWorkspacesSheet: View {
     private func row(for preset: WorkspaceLayout) -> some View {
         HStack(spacing: DS.Space.sm) {
             Image(systemName: "checkmark")
-                .opacity(store.state.selectedName == preset.name ? 1 : 0)
+                .opacity(current == preset.name ? 1 : 0)
                 .accessibilityHidden(true)
 
-            Text(preset.name)
+            Text(preset.title)
 
             Spacer()
 
@@ -95,7 +97,7 @@ struct ManageWorkspacesSheet: View {
 
     private var footer: some View {
         HStack {
-            Text("The built-in Default workspace can't be renamed or deleted.")
+            Text("Built-in workspaces can't be renamed or deleted.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
             Spacer()

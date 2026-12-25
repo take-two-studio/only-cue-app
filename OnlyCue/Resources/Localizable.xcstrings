@@ -421,6 +421,16 @@
         }
       }
     },
+    "Built-in workspaces can't be renamed or deleted.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "內建工作區無法重新命名或刪除。"
+          }
+        }
+      }
+    },
     "Bundle Export Failed": {
       "localizations": {
         "zh-Hant": {
@@ -801,6 +811,16 @@
         }
       }
     },
+    "Default": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "預設"
+          }
+        }
+      }
+    },
     "Delete": {
       "localizations": {
         "zh-Hant": {
@@ -1177,6 +1197,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "自 %@ 起"
+          }
+        }
+      }
+    },
+    "Full-Width Waveform": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全寬 Waveform"
           }
         }
       }
@@ -2631,22 +2661,22 @@
         }
       }
     },
-    "Reset to Default": {
-      "localizations": {
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "重設為預設值"
-          }
-        }
-      }
-    },
     "Reset to default (%@)": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
             "value": "重設為預設值（%@）"
+          }
+        }
+      }
+    },
+    "Reset to Saved Layout": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重設為已儲存的版面配置"
           }
         }
       }
@@ -2687,6 +2717,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "儲存"
+          }
+        }
+      }
+    },
+    "Save Changes to Workspace": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "將變更儲存到工作區"
           }
         }
       }
@@ -3187,16 +3227,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "無法匯出 PotPlayer 書籤。"
-          }
-        }
-      }
-    },
-    "The built-in Default workspace can't be renamed or deleted.": {
-      "localizations": {
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "內建的「Default」工作區無法重新命名或刪除。"
           }
         }
       }
