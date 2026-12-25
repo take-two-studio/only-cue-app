@@ -109,8 +109,10 @@ per clone with `make setup`.
   script waits up to a minute for that, then warns and goes ahead. It backs up OnlyCue's preferences and restores them afterwards.
 - Both clean up after themselves (#869): seeded files, test preferences and, after a pass, this
   clone's DerivedData, so the next run builds from scratch. A failed run keeps DerivedData because the
-  result bundle is in it, `make ui-baseline` keeps it for the screenshots, and nothing removes it
-  while Xcode is open. After running tests from Xcode, use `make clean-tests`.
+  result bundle is in it, and `make ui-baseline` keeps it for the screenshots. After either UI run,
+  `make verify` keeps it too, until `make verify-ui` passes or you run `make clean-tests`. Nothing
+  removes it while Xcode is open or OnlyCue is running from it. After running tests from Xcode, use
+  `make clean-tests`.
 - `git push --no-verify` skips the hook, and merging on GitHub never runs it. Nothing tests `dev`
   after a merge, so two PRs that only break together surface at the release gate.
 

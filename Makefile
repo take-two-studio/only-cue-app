@@ -27,4 +27,5 @@ ui-baseline:
 # What tests leave on this Mac, including the build. `verify` and `verify-ui`
 # do this themselves; this is for runs started from Xcode.
 clean-tests:
+	rm -f logs/keep-ui-build
 	scripts/dev/clean-test-artifacts.sh --build
