@@ -1,7 +1,9 @@
 # OnlyCue for Windows
 
 The Windows port of OnlyCue: a WinUI 3 app on .NET 10 that opens, edits and saves
-the same `.cuelist` documents as the macOS app. Design:
+the same `.cuelist` documents as the macOS app. It is versioned with the macOS release it
+matches — currently **0.32.0** — and has that release's feature set (see "Parity with
+macOS 0.32.0" in the spec). Design:
 [`docs/superpowers/specs/2026-12-25-windows-app-design.md`](../docs/superpowers/specs/2026-12-25-windows-app-design.md)
 (parent: [`2026-08-08-windows-port-design.md`](../docs/superpowers/specs/2026-08-08-windows-port-design.md)),
 decisions ADR-033 to ADR-036 in [`docs/decisions.md`](../docs/decisions.md).
@@ -54,7 +56,7 @@ $env:ONLYCUE_UI_TESTS = "1"; dotnet test windows/OnlyCue.App.UITests   # takes o
 ## Package
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File windows/scripts/publish.ps1   # -> windows/dist/OnlyCue-<version>-win-x64.zip
+powershell -ExecutionPolicy Bypass -File windows/scripts/publish.ps1   # -> windows/dist/OnlyCue-0.32.0-win-x64.zip
 ```
 
 The zip is a self-contained folder: unzip and run `OnlyCue.exe`, no install and no
@@ -68,6 +70,9 @@ runtime download. MSIX and code signing wait on a certificate (spec W7).
 - **Playback rate** is varispeed (pitch follows speed), not pitch-preserving.
 - **Video** plays through `MediaPlayer` with its own audio, so music-only filtering
   and LTC detection apply to audio files only.
+- **Mini Player**: one for the app (macOS has one per document); it follows the active
+  window. Show Main Window lives in the document menu, so while every document window
+  is collapsed into the Mini Player, its close button or right-click restores them.
 - **OSC** runs one server for the app that drives the frontmost window, rather than
   one per window (ADR-016's "one document responds", made deterministic).
 - **Keyboard**: ⌘ → Ctrl, ⌥ → Alt. Open is Ctrl+Shift+O because Ctrl+O is
