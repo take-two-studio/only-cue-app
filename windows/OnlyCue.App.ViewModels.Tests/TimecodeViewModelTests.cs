@@ -252,3 +252,29 @@ public sealed class TimecodeReviewRegressionTests
         Assert.Equal(first.Transport.CountdownMode, second.Transport.CountdownMode);
     }
 }
+
+public sealed class EditMediaProbeTests
+{
+    [Fact]
+    public async Task Probe_ScansTheEditedClip_NotTheActiveOne()
+    {
+        var resolver = new FakeStripedTimecodeResolver { ChannelCount = 4 };
+        var document = CueListDocument.CreateNew();
+        var active = new MediaItem { Id = Guid.NewGuid(), Media = new MediaReference { DisplayName = "a.wav", Duration = 60 } };
+        var other = new MediaItem { Id = Guid.NewGuid(), Media = new MediaReference { DisplayName = "b.wav", Duration = 60 } };
+        document.Model.Items.AddRange([active, other]);
+        document.Model.ActiveItemId = active.Id;
+        using var vm = new DocumentViewModel(document, null, new DocumentServices(
+            new FakeDialogService(), new InlineDispatcher(), new ManualTimerFactory(), new FakePlaybackEngine(),
+            new FakeMediaPathResolver(Path.GetTempPath()), new FakeWaveformProvider(), new InMemorySettingsStore(),
+            resolver, new StripedTimecodeCache()));
+        await vm.ReloadActiveAsync();
+        resolver.Track = new StripedTimecodeTrack { AnchorTimecode = Timecode.FromFrameCount(0, SmpteFramerate.Fps25), LtcChannel = 3 };
+
+        var probe = await vm.Timecode.ProbeAsync(other, CancellationToken.None);
+
+        Assert.Equal(4, probe.ChannelCount);
+        Assert.Equal(3, probe.Track!.LtcChannel);
+        Assert.StartsWith("Detected", vm.Timecode.StatusFor(other, probe));
+    }
+}
