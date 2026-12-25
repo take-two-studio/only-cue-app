@@ -71,8 +71,9 @@ It is built for real show-control workflows: SMPTE linear timecode generation an
   ![OSC Monitor](static/osc-monitor.png)
 
 **Workflow**
+- A modular window: drag, stack, resize or hide each of its eight modules per editor mode, and save the result as a workspace.
 - Encrypted `.cuelist` documents (AES-256-GCM) and portable `.occues` cue lists.
-- Cue-type templates, Export Bundle (self-contained project + media), savable workspace presets, a customizable keymap, a HUD notes overlay, and a per-type timeline breakdown.
+- Cue-type templates, Export Bundle (self-contained project + media), a customizable keymap, a HUD notes overlay, and a per-type timeline breakdown.
 - English and Traditional Chinese (Settings → General → Language).
 
 ## Install
