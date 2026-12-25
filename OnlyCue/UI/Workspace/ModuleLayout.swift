@@ -128,9 +128,12 @@ extension ModuleLayout {
         in size: CGSize,
         without absent: Set<ModuleKind> = []
     ) -> Self? {
-        // Measured first: without `kind` the others fill its space, which is not
-        // the size they should keep.
-        guard let rest = measured(in: size, without: absent).removing(kind) else { return nil }
+        // Measured before, for the sizes the others should keep, and after, for
+        // the space there is to split.
+        guard let rest = measured(in: size, without: absent)
+            .removing(kind, without: absent)?
+            .measured(in: size, without: absent)
+        else { return nil }
         let result: Self
         switch destination {
         case .tab(let other):
@@ -153,12 +156,12 @@ extension ModuleLayout {
         case .windowEdge(let edge):
             result = Self.pair(.module(kind), Self.windowEdgeShare, rest, edge, in: size)
         }
-        return result.tidied
+        return result.tidied(without: absent.subtracting([kind]))
     }
 
     /// nil when `kind` is the only module.
-    private func removing(_ kind: ModuleKind) -> Self? {
-        dropping(kind)?.tidied
+    private func removing(_ kind: ModuleKind, without absent: Set<ModuleKind>) -> Self? {
+        dropping(kind)?.tidied(without: absent)
     }
 
     /// How the modules on screen are arranged, whatever their sizes. nil when
@@ -172,7 +175,7 @@ extension ModuleLayout {
             split.children = split.children.compactMap { child in
                 child.node.outline(without: absent).map { Child(share: 1, node: $0) }
             }
-            return Self.split(split).tidied?.withEqualShares
+            return Self.split(split).tidied(without: [])?.withEqualShares
         }
     }
 
@@ -230,15 +233,18 @@ extension ModuleLayout {
     }
 
     /// Unwraps splits with one child and merges a split into a parent running
-    /// the same way, so equal-looking arrangements are equal values.
-    private var tidied: Self? {
+    /// the same way, so equal-looking arrangements are equal values. Only modules
+    /// that are not `absent` take up the merged split's space.
+    private func tidied(without absent: Set<ModuleKind>) -> Self? {
         guard case .split(let split) = self else { return self }
         var children: [Child] = []
         for child in split.children {
-            guard let node = child.node.tidied else { continue }
+            guard let node = child.node.tidied(without: absent) else { continue }
             if case .split(let inner) = node, inner.axis == split.axis {
-                let gaps = Self.gap * CGFloat(inner.children.count - 1)
-                let scale = max(child.share - gaps, 1) / inner.children.map(\.share).reduce(0, +)
+                let onScreen = inner.children.filter { $0.node.minimumSize(without: absent) != nil }
+                let filling = onScreen.isEmpty ? inner.children : onScreen
+                let gaps = Self.gap * CGFloat(filling.count - 1)
+                let scale = max(child.share - gaps, 1) / filling.map(\.share).reduce(0, +)
                 children += inner.children.map { Child(share: $0.share * scale, node: $0.node) }
             } else {
                 children.append(Child(share: child.share, node: node))

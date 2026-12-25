@@ -65,7 +65,8 @@ extension ModuleLayout {
         return updatingSplit(at: divider.id.path) { $0.adopt(lengths) }
     }
 
-    /// The same arrangement with its shares set to the lengths it has in `size`.
+    /// The same arrangement with its shares brought up to date with the lengths
+    /// it has in `size`.
     func measured(in size: CGSize, without absent: Set<ModuleKind> = []) -> Self {
         var result = self
         var seen: Set<[Int]> = []
@@ -107,12 +108,11 @@ extension ModuleLayout {
         let isRow = split.axis == .row
         let items = split.children.enumerated().compactMap { index, child -> Item? in
             guard let minimum = child.node.minimumSize(without: absent) else { return nil }
-            let isFixed = !isRow && child.node == .module(.transport)
             return Item(
                 index: index,
                 share: child.share,
                 minimum: isRow ? minimum.width : minimum.height,
-                isFixed: isFixed,
+                isFixed: split.isFixed(child),
                 isElastic: child.node.isElastic(along: split.axis, without: absent)
             )
         }
@@ -211,16 +211,31 @@ extension ModuleLayout.TabGroup {
 
 extension ModuleLayout.Split {
 
-    /// Takes the lengths of the children on screen as their shares, in points.
-    /// Elastic ones that are not on screen are scaled by as much, so they come
-    /// back at the proportion they had.
+    /// The transport is always as high as its controls.
+    fileprivate func isFixed(_ child: ModuleLayout.Child) -> Bool {
+        axis == .column && child.node == .module(.transport)
+    }
+
+    /// Takes the lengths of the children on screen as their shares.
+    ///
+    /// With an elastic one among them, the lengths are what the user sees each
+    /// child at, in points. Elastic ones that are not on screen are scaled by as
+    /// much, so they come back at the proportion they had.
+    ///
+    /// Without one, the children are only stretched for now. They keep their
+    /// combined share, so each has its own size again once the rest are back.
     fileprivate mutating func adopt(_ lengths: ModuleLayout.Lengths) {
-        let before = lengths.elastic.map { children[$0].share }.reduce(0, +)
-        let after = lengths.elastic.compactMap { lengths.byIndex[$0] }.reduce(0, +)
+        let isStretched = lengths.elastic.isEmpty
+        let measured = isStretched
+            ? lengths.byIndex.keys.filter { !isFixed(children[$0]) }
+            : Array(lengths.elastic)
+        let before = measured.map { children[$0].share }.reduce(0, +)
+        let after = measured.compactMap { lengths.byIndex[$0] }.reduce(0, +)
+        guard before > 0, after > 0 else { return }
         for index in children.indices {
             if let length = lengths.byIndex[index] {
-                children[index].share = length
-            } else if before > 0, after > 0, children[index].node.modules.contains(where: { $0.isElastic(along: axis) }) {
+                children[index].share = isStretched ? length * before / after : length
+            } else if !isStretched, children[index].node.modules.contains(where: { $0.isElastic(along: axis) }) {
                 children[index].share *= after / before
             }
         }
