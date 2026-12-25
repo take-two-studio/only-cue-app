@@ -17,6 +17,7 @@ struct AppCommands: Commands {
     /// under SwiftLint's `file_length` cap. `private` can't reach across files.
     @ObservedObject var workspaceStore = WorkspaceLayoutStore.shared
     @FocusedValue(\.currentPlaybackMode) private var currentPlaybackMode
+    @FocusedValue(\.moduleMenu) var moduleMenu
 
     private func shortcut(_ action: KeymapAction) -> KeyboardShortcut {
         keymapStore.keymap.chord(for: action).keyboardShortcut
@@ -153,11 +154,7 @@ struct AppCommands: Commands {
 
             Divider()
 
-            Button("Hide Inspector") {
-                NotificationCenter.default.post(name: .toggleInspectorRequested, object: nil)
-            }
-            .keyboardShortcut("i", modifiers: [.command, .option])
-            .accessibilityIdentifier("toggleInspectorMenuItem")
+            moduleShortcutItems
 
             Button("Mini Player") {
                 NotificationCenter.default.post(name: .toggleMiniPlayerRequested, object: nil)

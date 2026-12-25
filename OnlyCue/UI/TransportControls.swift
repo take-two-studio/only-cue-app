@@ -60,9 +60,8 @@ struct TransportControls: View {
     }
 
     var body: some View {
-        // Flat bottom bar (Figma 318:1309/1310): panel background with a single
-        // top hairline — no rounded card, no side/bottom borders. A single
-        // container padding (px-16 / py-10) and a uniform 16pt gap separate the
+        // Flat bar (Figma 318:1309/1310) on the panel background. The module
+        // header above it draws the hairline. A single container padding (px-16 / py-10) and a uniform 16pt gap separate the
         // zones (and their dividers); the trailing Spacer left-groups them.
         HStack(spacing: Metrics.zoneGap) {
             controlZone
@@ -75,7 +74,6 @@ struct TransportControls: View {
         .padding(.horizontal, Metrics.containerHPadding)
         .padding(.vertical, Metrics.containerVPadding)
         .background(DS.Color.panel)
-        .overlay(alignment: .top) { DS.Color.border.frame(height: 1) }
         // `.contain` keeps the bar itself queryable AND lets XCUITest walk to
         // the child controls/readouts — without it, the container identifier
         // collapses the subtree (same pattern as EditorModeSwitcher).

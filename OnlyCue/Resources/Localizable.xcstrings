@@ -611,6 +611,16 @@
         }
       }
     },
+    "Clock": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "時鐘"
+          }
+        }
+      }
+    },
     "Close": {
       "localizations": {
         "zh-Hant": {
@@ -721,6 +731,16 @@
         }
       }
     },
+    "Cue List": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cue List"
+          }
+        }
+      }
+    },
     "Cue List Import Failed": {
       "localizations": {
         "zh-Hant": {
@@ -767,16 +787,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cue 名稱"
-          }
-        }
-      }
-    },
-    "Cues": {
-      "localizations": {
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cue"
           }
         }
       }
@@ -1271,12 +1281,12 @@
         }
       }
     },
-    "Hide Inspector": {
+    "Hide %@": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "隱藏檢閱器"
+            "value": "隱藏%@"
           }
         }
       }
@@ -1391,16 +1401,6 @@
         }
       }
     },
-    "Import audio or video to preview": {
-      "localizations": {
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "匯入音訊或影片以預覽"
-          }
-        }
-      }
-    },
     "Info": {
       "localizations": {
         "zh-Hant": {
@@ -1417,16 +1417,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "輸入裝置"
-          }
-        }
-      }
-    },
-    "Inspector width": {
-      "localizations": {
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "檢閱器寬度"
           }
         }
       }
@@ -1721,6 +1711,26 @@
         }
       }
     },
+    "Module height": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "模組高度"
+          }
+        }
+      }
+    },
+    "Module width": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "模組寬度"
+          }
+        }
+      }
+    },
     "Move a control…": {
       "localizations": {
         "zh-Hant": {
@@ -1881,6 +1891,16 @@
         }
       }
     },
+    "No notes for this cue": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此 Cue 沒有備註"
+          }
+        }
+      }
+    },
     "No readable timecode": {
       "localizations": {
         "zh-Hant": {
@@ -1937,6 +1957,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "備註疊層外觀"
+          }
+        }
+      }
+    },
+    "Notes": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "備註"
           }
         }
       }
@@ -2307,6 +2337,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "在 GitHub 上閱讀文件 ↗"
+          }
+        }
+      }
+    },
+    "Read-only — Cue Mode": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "唯讀 — Cue 模式"
+          }
+        }
+      }
+    },
+    "Read-only — Lyric Mode": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "唯讀 — 歌詞模式"
           }
         }
       }
@@ -2747,6 +2797,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "獨立於音樂設定 LTC 訊號電平 — 若解碼器掉格可調高。它無法超過 Mac 的系統輸出音量；若要完全獨立，請將 LTC 路由到音訊介面的聲道。"
+          }
+        }
+      }
+    },
+    "Show %@": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "顯示%@"
           }
         }
       }
@@ -3211,6 +3271,16 @@
         }
       }
     },
+    "This item has no video": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此項目沒有影片"
+          }
+        }
+      }
+    },
     "This song already has cues": {
       "localizations": {
         "zh-Hant": {
@@ -3281,6 +3351,16 @@
         }
       }
     },
+    "Transport": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "播放控制"
+          }
+        }
+      }
+    },
     "Type name": {
       "localizations": {
         "zh-Hant": {
@@ -3337,6 +3417,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "有可用更新"
+          }
+        }
+      }
+    },
+    "Video": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "影片"
+          }
+        }
+      }
+    },
+    "Waveform": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waveform"
           }
         }
       }

@@ -9,12 +9,8 @@ import Foundation
 /// walked. That invariant was previously carried by a comment asking a human to
 /// notice; now there is one function (#837).
 ///
-/// The two call sites spell the mode differently: `CueListPane` knows only
-/// `isReadOnly`, `DocumentView` knows `editorMode == .show`. They agree today
-/// because `isReadOnly` is passed `true` only from the `.show` case of
-/// `ModeAwareInspector`. The parameter is named for the *meaning* rather than
-/// either spelling, so a future mode that renders a read-only cue list has to
-/// decide deliberately rather than inherit the filter by accident.
+/// The filter follows Show mode, not whether the list is read-only: the list is
+/// read-only in Lyric mode too, where GO does nothing.
 enum CueListGoFilter {
 
     /// - Parameters:

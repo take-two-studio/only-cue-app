@@ -1,10 +1,8 @@
 import SwiftUI
 
-/// The currently-active media item's filename, shown as a quiet centered line
-/// at the top of the `CueListPane` content, above the SMPTE playhead clock, on
-/// the plain panel background (#575; #585 keeps it as content rather than a
-/// toolbar item so it can be centered over the inspector and sit on the app
-/// background instead of toolbar material).
+/// The active media item's name, a quiet centered line above the playhead clock
+/// (#575). It is content rather than a toolbar item, so it is centered over the
+/// clock and sits on the app background instead of toolbar material (#585).
 ///
 /// Matches the LTC strip's clip-name treatment (`DS.Text.small`, sans 11pt —
 /// #553) so the two clip-name labels read consistently. A muted placeholder is

@@ -15,13 +15,13 @@ extension PaneLayout {
     /// pane becomes hidden modules, which come back at the width they had.
     func arrangement(for mode: EditorMode) -> ModuleArrangement {
         let layout = ModuleLayout.row(
-            (sidebarWidth, .module(.media)),
+            (max(sidebarWidth, ModuleKind.media.minimumSize.width), .module(.media)),
             (668, .column(
                 (480, .module(.video)),
                 (200, .module(.waveform)),
                 (ModuleKind.transportHeight, .module(.transport))
             )),
-            (inspectorWidth, .column(
+            (max(inspectorWidth, ModuleKind.cues.minimumSize.width), .column(
                 (ModuleKind.clock.minimumSize.height, .module(.clock)),
                 (460, .group([.cues, .lyrics], front: mode == .lyric ? .lyrics : .cues)),
                 (160, .module(.notes))

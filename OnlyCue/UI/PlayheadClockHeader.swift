@@ -1,12 +1,8 @@
 import SwiftUI
 
-/// Large, always-visible playhead readout pinned at the top of the
-/// `CueListPane`. Reads `PlayerEngine.currentTime` (Observation-tracked)
-/// so it ticks in lock-step with the transport, and renders as SMPTE
-/// timecode at the project's configured framerate.
-///
-/// Previously named `InspectorClockHeader` and lived inside
-/// `CueInspectorView`; now sits above the cue list directly (issue #293).
+/// The clock module's large playhead readout. Reads `PlayerEngine.currentTime`
+/// (Observation-tracked) so it ticks in lock-step with the transport, and renders
+/// as SMPTE timecode at the project's configured framerate.
 struct PlayheadClockHeader: View {
 
     let engine: PlayerEngine
@@ -47,8 +43,6 @@ struct PlayheadClockHeader: View {
                     }
                     .padding(.leading, DS.Space.sm)
                 }
-            Divider()
-                .padding(.top, 6)
         }
         .padding(.top, 4)
         .accessibilityElement(children: .contain)

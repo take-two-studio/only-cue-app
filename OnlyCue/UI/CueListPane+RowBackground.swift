@@ -16,14 +16,12 @@ extension CueListPane {
     /// The resolved Show-mode GO-by-type filter (#657): nil = All cues. Shared
     /// with `DocumentView` via the per-window
     /// `@SceneStorage("onlycue.showGoTypeID")` — and now via the same function,
-    /// so the two cannot drift (#837). `isReadOnly` is passed `true` only from
-    /// the `.show` case of `ModeAwareInspector`, which is what makes it the
-    /// right argument for `isShowMode`.
+    /// so the two cannot drift (#837).
     var showGoTypeID: CuePointType.ID? {
         CueListGoFilter.resolve(
             rawID: showGoTypeIDRaw,
             types: document.model.cuePointTypes,
-            isShowMode: isReadOnly
+            isShowMode: editorMode == .show
         )
     }
 

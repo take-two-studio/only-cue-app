@@ -1,11 +1,11 @@
 import SwiftUI
 
-/// The `Cue | Lyric | Show` segmented control shown at the top of the preview
-/// pane. Always visible — the mode changes what waveform clicks do. Achromatic
-/// under Quiet Pro (ADR-024): the active segment uses the `ink` treatment, and
-/// a leading SF Symbol carries mode identity by shape, not hue (ADR-023 amended).
-/// Built as an `HStack` of plain buttons (rather than a segmented `Picker`) so
-/// each segment carries a stable accessibility identifier.
+/// The `Cue | Lyric | Show` segmented control in the title bar. Always visible,
+/// because the mode changes what waveform clicks do. Achromatic under Quiet Pro
+/// (ADR-024): the active segment uses the `ink` treatment, and a leading SF
+/// Symbol carries mode identity by shape, not hue (ADR-023 amended). Built as an
+/// `HStack` of plain buttons (rather than a segmented `Picker`) so each segment
+/// carries a stable accessibility identifier.
 struct EditorModeSwitcher: View {
 
     /// Switcher-bar spacing, pinned to Figma (#552, audit `## switcher-bar`).

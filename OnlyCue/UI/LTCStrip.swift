@@ -4,7 +4,7 @@ import SwiftUI
 /// Ruler shown directly below the waveform when LTC routing is enabled. It draws
 /// `LTCTickGenerator` ticks + labels edge-to-edge across its width with a moving
 /// playhead line (#653) that tracks playback. The strip carries no header now —
-/// it shares the waveform's horizontal inset (`PreviewLayout.trackHorizontalInset`)
+/// it shares the waveform's horizontal inset (`PreviewLayout.trackContentInset`)
 /// so its playhead stays collinear with the waveform's (#663). Non-interactive
 /// (no hit testing, so clicks pass through to the click-to-seek surface above;
 /// the playhead is display-only). The per-clip LTC mute lives in the media

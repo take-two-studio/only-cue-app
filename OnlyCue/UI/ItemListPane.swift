@@ -14,27 +14,13 @@ struct ItemListPane: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            // Audit §6.1: pin the `MEDIA` caption above the sidebar's content
-            // (or its empty-state affordance) so the section identity is
-            // visible whether or not media has been imported.
-            Text("Media")
-                .dsSectionHeader()
-                // Align the caption to the row content gutter (~16pt) per Figma
-                // 318:1239, not the pane edge.
-                .padding(.leading, DS.Space.lg)
-                .padding(.trailing, DS.Space.sm)
-                .padding(.vertical, DS.Space.sm)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityIdentifier("itemListSectionCaption")
             if document.model.items.isEmpty {
                 emptyState
             } else {
                 itemList
             }
         }
-        // Figma 318:1238: the sidebar is a fixed 240pt column (was minWidth 200,
-        // which let it collapse below the design width).
-        .frame(minWidth: 240)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(DS.Color.panel)
         .accessibilityIdentifier("itemListPane")
         .dropDestination(for: URL.self) { urls, _ in
