@@ -15,9 +15,10 @@ final class ModuleArrangementTests: XCTestCase {
     private func frame(
         of kind: ModuleKind,
         in arrangement: ModuleArrangement,
+        size: CGSize? = nil,
         without absent: Set<ModuleKind> = []
     ) throws -> CGRect {
-        try XCTUnwrap(arrangement.frames(in: window, without: absent).groups.first { $0.modules.contains(kind) }).frame
+        try XCTUnwrap(arrangement.frames(in: size ?? window, without: absent).groups.first { $0.modules.contains(kind) }).frame
     }
 
     // MARK: - Placing
@@ -78,6 +79,53 @@ final class ModuleArrangementTests: XCTestCase {
         XCTAssertNil(standard.placing(.media, at: .windowEdge(.left), in: window))
     }
 
+    /// Alone in its column the clock fills it, which is not the size it should keep.
+    func test_movingAModule_whileTheCueListIsHidden_keepsTheClocksSize() throws {
+        let hidden = try XCTUnwrap(ModuleArrangement.standard(for: .cue).hiding(.cues))
+        XCTAssertEqual(try frame(of: .clock, in: hidden).height, 760)
+        let moved = try XCTUnwrap(hidden.placing(.media, at: .beside(.video, .right), in: window))
+        let result = try XCTUnwrap(moved.showing(.cues, in: window))
+        XCTAssertEqual(try frame(of: .clock, in: result).height, 116, accuracy: 0.01)
+        XCTAssertEqual(try frame(of: .cues, in: result).height, 638, accuracy: 0.01)
+    }
+
+    func test_swappingTheCueListAndClock_keepsTheirSizes() throws {
+        let result = try XCTUnwrap(
+            ModuleArrangement.standard(for: .cue).placing(.cues, at: .beside(.clock, .top), in: window)
+        )
+        XCTAssertEqual(try frame(of: .clock, in: result), CGRect(x: 920, y: 644, width: 360, height: 116))
+    }
+
+    /// The space the notes leave goes to the waveform first, and is split with it.
+    func test_placingBesideANeighbour_splitsTheSpaceLeftBehindToo() throws {
+        let start = ModuleArrangement(
+            .column((300, .module(.notes)), (368, .module(.waveform)), (80, .module(.transport)))
+        )
+        let result = try XCTUnwrap(start.placing(.notes, at: .beside(.waveform, .bottom), in: window))
+        XCTAssertEqual(try frame(of: .notes, in: result).height, 334, accuracy: 0.01)
+    }
+
+    /// In a wide window the middle column is wider than what is stored for it.
+    /// Without the waveform it no longer stretches, so its real width counts.
+    func test_movingTheModuleThatStretchesAColumn_keepsTheOtherColumnsWidths() throws {
+        let wide = CGSize(width: 1728, height: 1000)
+        let start = try XCTUnwrap(arrangement.hiding(.video))
+        let result = try XCTUnwrap(start.placing(.waveform, at: .windowEdge(.bottom), in: wide))
+        XCTAssertEqual(try frame(of: .media, in: result, size: wide).width, 240, accuracy: 0.01)
+        XCTAssertEqual(try frame(of: .cues, in: result, size: wide).width, 360, accuracy: 0.01)
+    }
+
+    func test_placingOnTheWindowEdge_ignoresHiddenModulesWhenMakingRoom() throws {
+        let size = CGSize(width: 2406, height: 760)
+        let start = ModuleArrangement(
+            .row((240, .module(.media)), (1600, .module(.video)), (800, .module(.cues))),
+            hidden: [.media]
+        )
+        let result = try XCTUnwrap(start.placing(.notes, at: .windowEdge(.right), in: size))
+        XCTAssertEqual(try frame(of: .notes, in: result, size: size).width, 600, accuracy: 0.01)
+        XCTAssertEqual(try frame(of: .cues, in: result, size: size).width, 598, accuracy: 0.01)
+    }
+
     func test_theTransportNeverSharesAnArea() {
         XCTAssertNil(arrangement.placing(.transport, at: .tab(with: .cues), in: window))
         XCTAssertNil(arrangement.placing(.notes, at: .tab(with: .transport), in: window))
@@ -129,6 +177,19 @@ final class ModuleArrangementTests: XCTestCase {
         let result = try XCTUnwrap(crowded.showing(.notes, in: window))
         XCTAssertEqual(result.layout.group(containing: .notes)?.modules, [.video, .notes])
         XCTAssertTrue(result.isValid)
+    }
+
+    // MARK: - Storage
+
+    /// Saved workspaces have to stay readable, so these names can't change.
+    func test_storage_readsWhatEarlierVersionsWrote() throws {
+        let json = """
+        {"layout": {"tabs": {"modules": ["cues", "notes"], "front": "cues"}}, "hidden": ["notes"]}
+        """
+        XCTAssertEqual(
+            try JSONDecoder().decode(ModuleArrangement.self, from: Data(json.utf8)),
+            ModuleArrangement(.group([.cues, .notes], front: .cues), hidden: [.notes])
+        )
     }
 
     // MARK: - Long sessions
