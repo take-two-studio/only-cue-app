@@ -3,11 +3,15 @@ import SwiftUI
 /// Settings → grandMA2 pane (#683, simplified in #690): the console host and
 /// telnet port that `File → Send to grandMA2…` pushes to. Credentials are not
 /// shown — OnlyCue signs in with grandMA2's fixed default `administrator`
-/// account, so there is nothing for the user to type or store.
+/// account, so there is nothing for the user to type or store. The second
+/// section turns on `MSCReceiver` (#897).
 struct MA2SettingsView: View {
 
     @AppStorage(MA2ConnectionSettings.hostKey) private var host = ""
     @AppStorage(MA2ConnectionSettings.portKey) private var port = MA2ConnectionSettings.defaultPort
+
+    @AppStorage(MSCReceiverSettings.enabledKey) private var receivesMSC = false
+    @AppStorage(MSCReceiverSettings.portKey) private var mscPort = MSCReceiverSettings.defaultPort
 
     @State private var discovered: [MA2Console] = []
     @State private var isScanning = false
@@ -43,6 +47,8 @@ struct MA2SettingsView: View {
                 TextField("Telnet port", value: $port, format: .number.grouping(.never))
                     .frame(maxWidth: 120)
                     .accessibilityIdentifier("ma2PortField")
+            } header: {
+                Text("Send to grandMA2")
             } footer: {
                 Text(
                     "The console (or onPC) must have Telnet set to \"Login Enabled\" in "
@@ -52,10 +58,43 @@ struct MA2SettingsView: View {
                 .font(.caption)
                 .foregroundStyle(DS.Color.textSecondary)
             }
+
+            receiveSection
         }
         .formStyle(.grouped)
-        .frame(width: 600, height: 300)
+        .frame(width: 600, height: 480)
         .accessibilityIdentifier("ma2Settings")
+    }
+
+    private var receiveSection: some View {
+        Section {
+            Toggle("Receive MSC from grandMA2", isOn: $receivesMSC)
+                .accessibilityIdentifier("mscEnableToggle")
+            TextField("MSC port", value: $mscPort, format: .number.grouping(.never))
+                .accessibilityIdentifier("mscPortField")
+            HStack {
+                MSCStatusLabel(status: MSCReceiver.shared.status)
+                Spacer()
+                Button("MSC Monitor…") { MSCMonitorWindow.show() }
+                    .accessibilityIdentifier("mscMonitorButton")
+            }
+        } header: {
+            Text("Receive from grandMA2")
+        } footer: {
+            // One literal: joining strings with `+` would skip the String Catalog.
+            Text("""
+                On the console, open Setup → Console → MIDI Show Control. Set MSC Out to Ethernet \
+                with the same port, and Exec to Exec.Page. macOS may ask to allow incoming connections.
+                """)
+            .font(.caption)
+            .foregroundStyle(DS.Color.textSecondary)
+        }
+        .onChange(of: receivesMSC) { _, _ in updateReceiver() }
+        .onChange(of: mscPort) { _, _ in updateReceiver() }
+    }
+
+    private func updateReceiver() {
+        MSCReceiver.shared.update(enabled: receivesMSC, port: mscPort)
     }
 
     private func scan() {

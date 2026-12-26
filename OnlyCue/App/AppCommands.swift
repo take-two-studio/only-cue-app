@@ -333,6 +333,9 @@ struct AppCommands: Commands {
                 NotificationCenter.default.post(name: .midiMonitorRequested, object: nil)
             }
 
+            // App-wide, so it needs no open document.
+            Button("MSC Monitor…") { MSCMonitorWindow.show() }
+
             Button("Timecode Settings…") {
                 NotificationCenter.default.post(name: .timecodeSettingsRequested, object: nil)
             }
