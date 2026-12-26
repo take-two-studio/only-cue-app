@@ -23,6 +23,12 @@ struct MSCMonitorView: View {
                     .font(.callout)
                     .foregroundStyle(DS.Color.textSecondary)
                     .accessibilityIdentifier("mscMonitorEmpty")
+                if case .listening = receiver.status {
+                    // Without the permission the socket still opens, and nothing arrives.
+                    Text("If this stays empty, allow OnlyCue in System Settings → Privacy & Security → Local Network.")
+                        .font(.caption)
+                        .foregroundStyle(DS.Color.textSecondary)
+                }
                 Spacer(minLength: 0)
             } else {
                 entryList

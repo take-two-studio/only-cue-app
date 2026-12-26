@@ -37,6 +37,8 @@
 	<string>51</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>14.0</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>OnlyCue receives cues from grandMA2 and OSC controllers, and sends cues to grandMA2 consoles.</string>
 	<key>NSHumanReadableCopyright</key>
 	<string>Copyright © 2026 chienchuanw. All rights reserved.</string>
 	<key>UTExportedTypeDeclarations</key>
