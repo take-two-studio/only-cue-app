@@ -92,7 +92,11 @@ public sealed class WorkspaceTests
 
         OpenWorkspaceMenu(app);
         Assert.NotNull(FindAnywhere(app, "workspacePreset.Focus"));
-        FindAnywhere(app, "workspaceResetMenuItem")!.Click();
+        // Invoked, not clicked: a simulated click highlights this item but does not
+        // trigger it, though a real mouse does (checked by hand, #894).
+        FindAnywhere(app, "workspaceResetMenuItem")!.AsMenuItem().Invoke();
+        Assert.True(app.WaitUntil(() => app.Automation.GetDesktop().FindFirstDescendant(
+            cf => cf.ByAutomationId("workspaceMenu").And(cf.ByProcessId(app.ProcessId))) is null));
 
         OpenWorkspaceMenu(app);
         Assert.NotNull(FindAnywhere(app, "workspacePreset.Focus"));
