@@ -15,6 +15,15 @@ ADR template:
 
 ---
 
+## ADR-039 — One MSC receiver for the whole app, on a BSD socket
+
+**Date**: 2026-12-26
+**Status**: Accepted
+**Decision**: `MSCReceiver` belongs to the app, not to a document, and reads grandMA2's MSC through a BSD UDP socket on the main queue.
+**Why**: The console broadcasts, and a broadcast reaches every socket on the port, so per-document receivers like OSC's (ADR-016) would all act on the same Go. `NWListener` is out because it delivered only the first of five datagrams the console broadcast; two BSD sockets each received all five. Reading one datagram per main-queue event keeps messages in order and lets the kernel drop a flood.
+**Consequences**: The MSC monitor is a window, not a document sheet. Following the console needs a rule for which document acts (#898).
+**Reversal cost**: Low. The socket is behind `MSCReceiver.update(enabled:port:)`.
+
 ## ADR-038 — macOS and Windows are released separately
 
 **Date**: 2026-12-25

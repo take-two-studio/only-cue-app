@@ -220,6 +220,20 @@ A receive-only OSC server (epic #35) lets external controllers — Bitfocus Comp
 
 **Scope.** Receive-only (no state broadcast — that's Phase 3). Manual IP configuration (no Bonjour). Per-document ownership: each open window has its own `OSCServer` binding the same port with `allowLocalEndpointReuse`. On Darwin a unicast datagram is delivered to exactly one of the bound sockets (kernel-chosen), so with two document windows open one unpredictable document responds — fine for the single-document workflow OSC control implies. macOS shows a one-time firewall prompt on first bind; no App Sandbox entitlement is needed (the app isn't sandboxed — ADR-007). See ADR-016.
 
+## MSC from grandMA2
+
+The console broadcasts MIDI Show Control over Ethernet when a cue runs. OnlyCue receives it and lists it; moving the playhead comes with #898. Design: [`2026-12-26-ma2-follow-design.md`](superpowers/specs/2026-12-26-ma2-follow-design.md), ADR-039.
+
+| Stage | API | Where it lives |
+|---|---|---|
+| Wire format | `MSCParser.parse(_:) -> MSCMessage?` (pure) | `OnlyCue/MA2/MSCParser.swift`, `MSCMessage.swift` |
+| Decision | `MA2FollowDecision.decide(_:in:)` (pure; not wired up yet) | `OnlyCue/MA2/MA2FollowDecision.swift` |
+| Receiver | `MSCReceiver.shared`: `@Observable @MainActor`, one per app, over `UDPSocket` | `OnlyCue/MA2/MSCReceiver.swift`, `UDPSocket.swift` |
+| Settings | `Settings → grandMA2`: switch (off by default), port (6004), status | `OnlyCue/UI/MA2SettingsView.swift` |
+| Monitor | `Tools → MSC Monitor…`: a window with the newest 50 messages | `OnlyCue/UI/MSCMonitorView.swift`, `OnlyCue/MA2/MSCMonitorEntry.swift` |
+
+The parser and the decision are pinned by `golden/ma2-msc-v1.json` for the Windows app (#899).
+
 ## Timeline breakdown view
 
 A toggleable alternative to the waveform timeline (epic #37) that splits the cues into one lane per visible `CuePointType`, so a programmer can read "lighting only" or "sound only" at a glance.
