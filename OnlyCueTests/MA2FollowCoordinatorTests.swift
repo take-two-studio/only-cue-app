@@ -12,7 +12,7 @@ final class MA2FollowCoordinatorTests: XCTestCase {
 
     override func setUp() async throws {
         for player in [first, second] {
-            player.connect(document: CueListDocument(), engine: PlayerEngine()) { _ in }
+            player.connect(document: CueListDocument(), engine: PlayerEngine()) { _ in false }
         }
     }
 
@@ -69,11 +69,11 @@ final class MA2FollowCoordinatorTests: XCTestCase {
         let console = try LoopbackUDP()
 
         console.send(MSCCapture.goCue6, to: port)
-        try await wait(for: 1, in: receiver)
+        try await wait(until: receiver.entries.count == 1, "the first message")
         coordinator.toggle(first)
         console.send(MSCCapture.goCue6, to: port)
         console.send(MSCCapture.pause, to: port)
-        try await wait(for: 3, in: receiver)
+        try await wait(until: receiver.entries.count == 3, "all three messages")
         XCTAssertEqual(receiver.entries.map(\.decision), [.ignore(.notGo), .ignore(.noSong), nil])
         XCTAssertEqual(receiver.entries.map(\.resultText.isEmpty), [true, false, false])
     }
@@ -86,11 +86,5 @@ final class MA2FollowCoordinatorTests: XCTestCase {
         }
         XCTAssertFalse(texts.contains(""))
         XCTAssertEqual(Set(texts).count, texts.count)
-    }
-
-    private func wait(for count: Int, in receiver: MSCReceiver) async throws {
-        let deadline = Date().addingTimeInterval(3)
-        while receiver.entries.count < count, Date() < deadline { try await Task.sleep(for: .milliseconds(5)) }
-        XCTAssertEqual(receiver.entries.count, count)
     }
 }

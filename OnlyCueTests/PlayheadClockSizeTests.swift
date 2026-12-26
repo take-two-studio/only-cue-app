@@ -17,20 +17,18 @@ final class PlayheadClockSizeTests: XCTestCase {
         )
     }
 
-    /// The Follow MA2 button (#898) has to fit the module at its smallest.
+    /// The name and the Follow MA2 button (#898) share the module with the digits.
     @MainActor
-    func test_theClockAndItsButton_fitTheSmallestModule() {
-        let content = VStack(spacing: 0) {
-            ActiveMediaNameHeader(name: "Song")
-            PlayheadClockHeader(engine: PlayerEngine())
+    func test_theClockAndItsButton_fitTheModule() {
+        let smallest = ModuleKind.clock.minimumSize.height - ModuleKind.headerHeight
+        for size in [CGSize(width: 240, height: smallest), CGSize(width: 2000, height: 212)] {
+            let content = VStack(spacing: 0) {
+                ActiveMediaNameHeader(name: "Song")
+                PlayheadClockHeader(engine: PlayerEngine(), fontSize: PlayheadClockHeader.fontSize(fitting: size))
+            }
+            .environment(\.ma2FollowPlayer, MA2FollowPlayer())
+            let height = NSHostingView(rootView: content.frame(width: size.width)).fittingSize.height
+            XCTAssertLessThanOrEqual(height, size.height)
         }
-        .environment(\.ma2FollowPlayer, MA2FollowPlayer())
-        let height = NSHostingView(rootView: content.frame(width: 240)).fittingSize.height
-        XCTAssertLessThanOrEqual(height, ModuleKind.clock.minimumSize.height - ModuleKind.headerHeight)
-    }
-
-    func test_enlargedDigits_leaveRoomForTheNameAndTheButton() {
-        let size = CGSize(width: 2000, height: 212)
-        XCTAssertLessThanOrEqual(PlayheadClockHeader.fontSize(fitting: size) * 1.2 + 68, size.height)
     }
 }

@@ -11,8 +11,8 @@ import Foundation
 final class MA2FollowPlayer {
 
     /// Loads the document's active song. Asks `isWanted` before touching the
-    /// player, and reports a missing file itself.
-    typealias Load = (_ isWanted: @escaping @MainActor () -> Bool) async -> Void
+    /// player. Reports a missing file to the user itself, and returns false.
+    typealias Load = @MainActor (_ isWanted: @escaping @MainActor () -> Bool) async -> Bool
 
     private struct Connection {
         let document: CueListDocument
@@ -29,7 +29,7 @@ final class MA2FollowPlayer {
     private var connection: Connection?
     /// The jump in progress. Until it lands, the player still reports where it was.
     private var jump: Jump?
-    /// Bumped to call off a jump, or every load that started before one.
+    /// Bumped to drop every load that started before.
     private var generation = 0
     /// Loads the window started and has not finished.
     private var windowLoads = 0
@@ -43,14 +43,14 @@ final class MA2FollowPlayer {
     }
 
     func disconnect() {
+        generation += 1
         cancel()
         connection = nil
     }
 
-    /// Calls off a jump still in progress.
+    /// Calls off a jump still in progress. A song switch goes on, so that the
+    /// player holds the song on screen.
     func cancel() {
-        guard jump != nil else { return }
-        generation += 1
         jump = nil
         landing = nil
     }
@@ -67,7 +67,7 @@ final class MA2FollowPlayer {
             framerate: model.timecodeSettings.framerate
         ))
         if case .seekAndPlay(let itemID, let time) = decision {
-            start(Jump(itemID: itemID, time: time, isLoading: false), on: connection)
+            start(itemID, at: time, on: connection)
         }
         return decision
     }
@@ -78,18 +78,22 @@ final class MA2FollowPlayer {
     func reload(_ itemID: MediaItem.ID?, load: Load) async {
         let isLoadedByJump = itemID != nil && itemID == songLoadedByJump
         songLoadedByJump = nil
-        if !isLoadedByJump { _ = await loadForWindow(load) }
+        if !isLoadedByJump { await loadForWindow(load) }
     }
 
     /// Runs a load the user or the playback mode asked for, which replaces a jump.
-    /// Returns false if a later jump replaced it in turn.
+    /// Returns false if it failed, or if a later jump replaced it in turn.
+    @discardableResult
     func loadForWindow(_ load: Load) async -> Bool {
-        cancel()
+        if jump != nil {
+            generation += 1
+            cancel()
+        }
         windowLoads += 1
         defer { windowLoads -= 1 }
         let current = generation
-        await load { self.generation == current }
-        return generation == current
+        let isLoaded = await load { self.generation == current }
+        return isLoaded && generation == current
     }
 
     // MARK: - Pause at each cue
@@ -104,38 +108,35 @@ final class MA2FollowPlayer {
 
     // MARK: - Jumping
 
-    private func start(_ new: Jump, on connection: Connection) {
+    private func start(_ itemID: MediaItem.ID, at time: TimeInterval, on connection: Connection) {
         let (document, engine) = (connection.document, connection.engine)
-        let isActive = document.model.activeItemID == new.itemID
-        if let jump, jump.isLoading, jump.itemID == new.itemID, isActive {
-            self.jump?.time = new.time
+        let isActive = document.model.activeItemID == itemID
+        if let jump, jump.isLoading, jump.itemID == itemID, isActive {
+            self.jump?.time = time
             return
         }
         generation += 1
         landing = nil
         let current = generation
-        let needsLoad = !isActive || engine.loadedClipID != new.itemID || windowLoads > 0 || jump?.isLoading == true
-        jump = Jump(itemID: new.itemID, time: new.time, isLoading: needsLoad)
+        let needsLoad = !isActive || engine.loadedClipID != itemID || windowLoads > 0 || jump?.isLoading == true
+        jump = Jump(itemID: itemID, time: time, isLoading: needsLoad)
         if needsLoad {
             // A playing player starts a new item at once, from zero.
             engine.pause()
-            songLoadedByJump = new.itemID
-            CueCommands.setActiveItem(id: new.itemID, in: document)
+            songLoadedByJump = itemID
+            CueCommands.setActiveItem(id: itemID, in: document)
         }
         Task {
-            if needsLoad {
-                await connection.load { self.generation == current }
-                guard generation == current else { return }
-                guard engine.loadedClipID == new.itemID, document.model.activeItemID == new.itemID else {
-                    jump = nil
-                    return
-                }
-                jump?.isLoading = false
-            }
+            if needsLoad { _ = await connection.load { self.generation == current } }
             guard generation == current, let time = jump?.time else { return }
+            guard engine.loadedClipID == itemID, document.model.activeItemID == itemID else {
+                jump = nil
+                return
+            }
+            jump?.isLoading = false
             landing = time
             await engine.seek(to: time)
-            guard generation == current else { return }
+            guard generation == current, jump != nil else { return }
             jump = nil
             engine.play()
         }

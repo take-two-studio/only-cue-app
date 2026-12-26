@@ -5,8 +5,8 @@ import SwiftUI
 /// window closes.
 private struct MA2FollowHost: ViewModifier {
 
-    let follower: MA2FollowPlayer
     let view: DocumentView
+    private var follower: MA2FollowPlayer { view.follower }
 
     func body(content: Content) -> some View {
         content
@@ -26,9 +26,8 @@ private struct MA2FollowHost: ViewModifier {
     }
 
     private func connect() {
-        follower.connect(document: view.document, engine: view.engine) { isWanted in
-            _ = await view.loadActiveItem(isWanted: isWanted)
-        }
+        // Holds on to the window until `close` disconnects it.
+        follower.connect(document: view.document, engine: view.engine, load: view.loadActiveItem)
     }
 
     private func close() {
@@ -39,7 +38,7 @@ private struct MA2FollowHost: ViewModifier {
 
 extension View {
     func ma2FollowHosted(for view: DocumentView) -> some View {
-        modifier(MA2FollowHost(follower: view.follower, view: view))
+        modifier(MA2FollowHost(view: view))
     }
 }
 

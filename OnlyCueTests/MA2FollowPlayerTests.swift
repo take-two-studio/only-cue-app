@@ -30,7 +30,7 @@ final class MA2FollowPlayerTests: XCTestCase {
         document.model.activeItemID = id("A")
         try await MediaImporter.loadActive(into: document, engine: engine)
         follower.connect(document: document, engine: engine) { [weak self] isWanted in
-            await self?.load(isWanted)
+            await self?.load(isWanted) ?? false
         }
         // `play()` sets the rate twice, so only a change from stopped counts.
         rateObserver = engine.player.publisher(for: \.rate).map { $0 > 0 }.removeDuplicates().sink { [weak self] isRunning in
@@ -147,7 +147,7 @@ final class MA2FollowPlayerTests: XCTestCase {
         let reload = Task {
             await self.follower.reload(self.id("B")) { isWanted in
                 await slow.wait()
-                await self.load(isWanted)
+                return await self.load(isWanted)
             }
         }
         await settle()
@@ -221,10 +221,15 @@ final class MA2FollowPlayerTests: XCTestCase {
         follower.follow(.go(cueThousandths: cue * 1000, executor: MSCExecutor(page: page, number: 1)))
     }
 
-    private func load(_ isWanted: @escaping @MainActor () -> Bool) async {
+    private func load(_ isWanted: @escaping @MainActor () -> Bool) async -> Bool {
         loads.append(document.model.activeItem?.media.displayName ?? "none")
         await gate?.wait()
-        try? await MediaImporter.loadActive(into: document, engine: engine, isWanted: isWanted)
+        do {
+            try await MediaImporter.loadActive(into: document, engine: engine, isWanted: isWanted)
+            return true
+        } catch {
+            return false
+        }
     }
 
     private func id(_ name: String) -> MediaItem.ID {
@@ -245,26 +250,19 @@ final class MA2FollowPlayerTests: XCTestCase {
             }
         )
         item.ma2PushTarget = exec.map {
-            MA2PushTarget(
-                sequenceSlot: 1,
-                timecodeSlot: 1,
-                executorPage: $0.page,
-                executorNumber: $0.number,
-                timecodeCommand: .goto,
-                includedTypeIDs: []
-            )
+            UITestSeedHandler.pushTarget(page: $0.page, number: $0.number)
         }
         return item
     }
 
     private func waitUntilPlaying(from time: TimeInterval, file: StaticString = #filePath, line: UInt = #line) async throws {
-        let deadline = Date().addingTimeInterval(5)
-        while !(engine.isPlaying && engine.currentTime >= time && engine.currentTime < time + 2), Date() < deadline {
-            try await Task.sleep(for: .milliseconds(5))
-        }
-        XCTAssertTrue(engine.isPlaying, "not playing", file: file, line: line)
-        XCTAssertEqual(engine.currentTime, time, accuracy: 2, file: file, line: line)
-        XCTAssertGreaterThanOrEqual(engine.currentTime, time, file: file, line: line)
+        try await wait(
+            until: engine.isPlaying && (time..<time + 2).contains(engine.currentTime),
+            "playback from \(time) s",
+            timeout: 5,
+            file: file,
+            line: line
+        )
     }
 
     /// Long enough for a load, a seek and a few player ticks.

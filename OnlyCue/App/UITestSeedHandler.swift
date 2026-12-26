@@ -120,7 +120,8 @@ enum UITestSeedHandler {
         )
     }
 
-    private static func pushTarget(page: Int, number: Int) -> MA2PushTarget {
+    /// A push target that only says which executor. Also used by unit tests.
+    static func pushTarget(page: Int, number: Int) -> MA2PushTarget {
         MA2PushTarget(
             sequenceSlot: 1,
             timecodeSlot: 1,

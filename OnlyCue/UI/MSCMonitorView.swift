@@ -45,7 +45,7 @@ struct MSCMonitorView: View {
             }
         }
         .padding()
-        .frame(minWidth: 760, minHeight: 340)
+        .frame(minWidth: 860, minHeight: 340)
     }
 
     private var entryList: some View {
