@@ -48,6 +48,21 @@ final class MA2FollowCoordinatorTests: XCTestCase {
         XCTAssertTrue(coordinator.isFollowing(first))
     }
 
+    /// The button shows only the error then, so nothing would say it is still on.
+    func test_aReceiverThatStopsListening_stopsFollowing() {
+        for status in [MSCReceiver.Status.off, .failed(.portInUse(6004))] {
+            coordinator.toggle(first)
+            coordinator.receiverChanged(to: status)
+            XCTAssertFalse(coordinator.isFollowing(first), "\(status)")
+        }
+    }
+
+    func test_anotherPort_keepsFollowing() {
+        coordinator.toggle(first)
+        coordinator.receiverChanged(to: .listening(port: 6005))
+        XCTAssertTrue(coordinator.isFollowing(first))
+    }
+
     // MARK: - Button
 
     func test_buttonState() {

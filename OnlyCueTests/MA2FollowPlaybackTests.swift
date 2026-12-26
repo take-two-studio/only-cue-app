@@ -18,6 +18,76 @@ final class MA2FollowPlaybackTests: MA2FollowPlayerTestCase {
         XCTAssertFalse(engine.isPlaying)
     }
 
+    /// Space, the transport button, the Mini Player and MIDI all toggle.
+    func test_togglingWhileLoading_landsOnTheCueWithoutPlaying() async throws {
+        gate = Gate()
+        go(1, 104)
+        engine.toggle()
+        gate?.open()
+        try await wait(until: engine.loadedClipID == id("B") && engine.currentTime == 5, "the cue in song B")
+        await settle()
+        XCTAssertEqual(starts, [])
+    }
+
+    func test_togglingTwiceWhileLoading_plays() async throws {
+        gate = Gate()
+        go(1, 104)
+        engine.toggle()
+        engine.toggle()
+        gate?.open()
+        try await waitUntilPlaying(from: 5)
+    }
+
+    func test_movingWhileLoading_replacesTheLanding() async throws {
+        gate = Gate()
+        go(1, 104)
+        await engine.seek(to: 9)
+        gate?.open()
+        try await waitUntilPlaying(from: 9)
+        XCTAssertEqual(engine.loadedClipID, id("B"))
+        XCTAssertEqual(try XCTUnwrap(starts.first), 9, accuracy: 0.05)
+    }
+
+    func test_stoppingWhileLoading_staysAtTheStart() async throws {
+        gate = Gate()
+        go(1, 104)
+        engine.pause()
+        await engine.seek(to: 0)
+        gate?.open()
+        try await wait(until: engine.loadedClipID == id("B"), "song B")
+        await settle()
+        XCTAssertEqual(engine.currentTime, 0)
+        XCTAssertEqual(starts, [])
+    }
+
+    func test_movingBeforeAJumpInTheSameSongLands_replacesTheLanding() async throws {
+        go(3, 108)
+        await engine.seek(to: 8)
+        try await waitUntilPlaying(from: 8)
+        XCTAssertLessThan(engine.currentTime, 10)
+    }
+
+    /// Next Cue and the timecode outputs read the position with the new song.
+    func test_whileLoading_thePositionIsTheLanding() async throws {
+        await engine.seek(to: 20)
+        gate = Gate()
+        go(1, 104)
+        XCTAssertEqual(engine.currentTime, 5)
+        await settle()
+        XCTAssertEqual(engine.currentTime, 5)
+    }
+
+    func test_aMissingFile_putsThePositionBack() async throws {
+        await engine.seek(to: 20)
+        try FileManager.default.removeItem(at: urls[1])
+        gate = Gate()
+        go(1, 104)
+        XCTAssertEqual(engine.currentTime, 5)
+        gate?.open()
+        try await wait(until: engine.currentTime == 20, "the position in the song still loaded")
+        XCTAssertEqual(starts, [])
+    }
+
     func test_playingWhileLoading_doesNotStartTheOldSong() async throws {
         await engine.seek(to: 20)
         gate = Gate()
@@ -49,6 +119,16 @@ final class MA2FollowPlaybackTests: MA2FollowPlayerTestCase {
         document.model.activeItemID = id("B")
         await follower.reload(id("B")) { await self.load($0) }
         XCTAssertEqual(engine.loadedClipID, id("B"))
+    }
+
+    /// The window's load for song B starts after the console has gone back to A.
+    func test_aReloadForASongNoLongerActive_leavesTheJumpAlone() async throws {
+        go(1, 104)
+        go(2, 108)
+        await follower.reload(id("B")) { await self.load($0) }
+        await follower.reload(id("A")) { await self.load($0) }
+        try await waitUntilPlaying(from: 12)
+        XCTAssertEqual(engine.loadedClipID, id("A"))
     }
 
     /// The player still holds song A at a time close to song B's cue.
@@ -98,6 +178,15 @@ final class MA2FollowPlaybackTests: MA2FollowPlayerTestCase {
         XCTAssertEqual(follower.playbackMoved(from: 1, to: 1.1), 1, "a last tick from before the jump")
         XCTAssertEqual(follower.playbackMoved(from: 1.1, to: 20.02), 20)
         XCTAssertEqual(follower.playbackMoved(from: 20.02, to: 20.04), 20.02)
+    }
+
+    /// The old position plays on until the seek lands.
+    func test_cuesPassedBeforeTheLanding_doNotCount() async throws {
+        await engine.seek(to: 11.9)
+        engine.play()
+        go(3, 108)
+        XCTAssertEqual(follower.playbackMoved(from: 11.98, to: 12.01), 12.01)
+        try await waitUntilPlaying(from: 20)
     }
 
     /// `AVPlayer` rounds down to 1/600 s, so it reports a time before the cue.
