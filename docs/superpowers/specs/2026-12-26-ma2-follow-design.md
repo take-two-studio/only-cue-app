@@ -43,12 +43,15 @@ command `All`, send to `All`.
 | Goto 12.5 | `01` Go, cue `12.500` |
 | GoBack | `01` Go, destination cue. **Cannot be told apart from Go** |
 | Pause | `02` Stop, cue `0.000` |
+| Continue after a pause | `03` Resume |
 | Off | `0A` with cue `0.000` |
 | Go on an executor that is off | `01` Go; an extra `06` Set was also seen |
 | Go on an executor that is not selected | `01` Go |
 | Cue fired by timecode | `01` Go, 58–69 ms after its TrigTime, including generator start-up |
 | Timecode starts between two cues | Nothing until the next cue is reached |
 
+- Tested by telnet command, by timecode, and by pressing the executor's buttons
+  in onPC with OnlyCue receiving (#897).
 - Command to packet took 15–38 ms.
 - Packets are broadcast from `<console>:6004` to the subnet broadcast address
   (`2.255.255.255:6004`).
@@ -205,8 +208,6 @@ Scenario: Follow is off
 
 ## Not yet verified
 
-- A physical or on-screen button press, after the adapter fix. Go was tested by
-  telnet command and by timecode.
 - OnlyCue's own LTC driving the console, which settles the 0.5 s window. The test
   used the console's internal generator.
 - A continuous timecode jump. It was simulated by stopping and restarting the generator.
