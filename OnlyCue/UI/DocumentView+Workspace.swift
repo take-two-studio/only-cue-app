@@ -141,16 +141,10 @@ private struct WorkspaceMenuReceiver: ViewModifier {
     @State private var isManaging = false
     @State private var isFrontmost = false
 
-    /// Document windows currently open. `NSApp.windows` includes panels and
-    /// the menu-bar window, so filter to those that can be a document.
-    private var openDocumentWindowCount: Int {
-        NSApp.windows.filter { $0.isVisible && $0.canBecomeMain }.count
-    }
-
     private var handlesNotifications: Bool {
         WindowScope.shouldHandle(
             isFrontmost: isFrontmost,
-            openWindowCount: openDocumentWindowCount
+            openWindowCount: WindowScope.openDocumentCount
         )
     }
 
