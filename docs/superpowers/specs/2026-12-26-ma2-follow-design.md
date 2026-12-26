@@ -130,7 +130,10 @@ song crosses midnight, another song's echo can still switch to it.
   Playback must not start at the old or default position first.
 - A newer Go replaces one still in progress.
 - Pausing before the landing keeps it paused at the cue. Play pressed before the
-  landing does not start the old song.
+  landing does not start the old song. A seek before the landing replaces it.
+- Cues that the old position still passes before the landing do not trigger Pause
+  at Each Cue.
+- MTC sends nothing until the active song is the one loaded.
 - A missing media file shows the existing relink alert.
 
 ## Architecture
@@ -167,7 +170,7 @@ its own ADR when implemented.
 | Off | Not following |
 | On | Following |
 | Unavailable | Receiving is disabled in Settings; clicking opens Settings |
-| Error | The port could not be opened; the reason is shown |
+| Error | The port could not be opened; the reason is shown. Following has stopped |
 
 ## Setup and troubleshooting documentation
 

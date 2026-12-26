@@ -37,7 +37,7 @@ Follow MA2 is off every time a document opens, so a console on the network canno
 
 The last row keeps playback smooth when OnlyCue's own timecode drives the console: every cue the console fires comes back as a Go, and following it would pull playback back a little each time. The same goes for a cue that playback passed less than half a second before you paused or moved away.
 
-While paused, a Go on the cue under the playhead starts playback. Pausing while OnlyCue is still opening the other song keeps it paused at the cue.
+While paused, a Go on the cue under the playhead starts playback. You can also act while OnlyCue is still opening the other song: pausing keeps it paused at the cue, and moving the playhead changes where it starts.
 
 ## The button
 
@@ -46,7 +46,7 @@ While paused, a Go on the cue under the playhead starts playback. Pausing while 
 | Dim, no outline | Receiving is off. Click to open Settings. |
 | Outlined | Not following. Click to start. |
 | Filled | Following. Click to stop. |
-| Red | The port could not be opened. Point at it for the reason; click to open Settings. |
+| Red | The port could not be opened, and following is off. Point at it for the reason; click to open Settings. Once it is fixed, turn Follow MA2 on again. |
 
 ## When nothing moves
 
