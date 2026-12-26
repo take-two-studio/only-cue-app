@@ -40,13 +40,13 @@ struct MSCMonitorEntry: Identifiable, Equatable {
         guard case .go = message else { return "" }
         return switch decision {
         case nil: String(localized: "Follow MA2 is off")
-        case .seekAndPlay: String(localized: "Jumped to the cue")
+        case .seekAndPlay: String(localized: "Jumping to the Cue")
         case .ignore(.notGo): ""
         case .ignore(.noExecutor): String(localized: "Set MSC Out Exec to Exec.Page on the console")
         case .ignore(.noSong): String(localized: "No song on this Executor")
         case .ignore(.ambiguousSong): String(localized: "Several songs on this Executor")
         case .ignore(.noCue): String(localized: "No such Cue in the song")
-        case .ignore(.echo): String(localized: "Already at this Cue")
+        case .ignore(.echo): String(localized: "Ignored: close to the current timecode")
         }
     }
 

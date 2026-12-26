@@ -49,9 +49,8 @@ private struct LTCOutputHost: ViewModifier {
     /// still audible and must keep its own filter (#864).
     @State private var filteredChannel: Int?
 
-    /// A `currentTime` jump larger than this between observations is treated as a
-    /// seek (normal playback advances ~0.1 s per tick).
-    private let seekThreshold: TimeInterval = 1.0
+    /// `engine.jumpCount` as of the last `currentTime` change.
+    @State private var seenJumps = 0
 
     private var timecodeSettings: ProjectTimecodeSettings { document.model.timecodeSettings }
 
@@ -73,8 +72,10 @@ private struct LTCOutputHost: ViewModifier {
                 refresh(playing: playing)
             }
             .onChange(of: engine.currentTime) { oldValue, newValue in
+                let isJump = engine.jumpCount != seenJumps
+                if isJump { seenJumps = engine.jumpCount }
                 guard output.isRunning,
-                      abs(newValue - oldValue) > seekThreshold,
+                      LTCRecueGate.needsRecue(from: oldValue, to: newValue, isJump: isJump),
                       let item = document.model.activeItem else { return }
                 output.update(at: timecodeSettings.timecode(atPlaybackSeconds: newValue, forItem: item))
             }

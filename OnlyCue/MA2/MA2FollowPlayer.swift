@@ -26,6 +26,19 @@ final class MA2FollowPlayer {
         var isLoading: Bool
     }
 
+    private struct Landing {
+        let time: TimeInterval
+        var expiry = Date.distantFuture
+    }
+
+    private struct Moment {
+        let itemID: MediaItem.ID
+        let time: TimeInterval
+        let date = Date.now
+
+        var isRecent: Bool { Date.now.timeIntervalSince(date) <= MA2FollowDecision.echoWindow }
+    }
+
     private var connection: Connection?
     /// The jump in progress. Until it lands, the player still reports where it was.
     private var jump: Jump?
@@ -35,8 +48,12 @@ final class MA2FollowPlayer {
     private var windowLoads = 0
     /// The song a jump is loading itself, so the window must not.
     private var songLoadedByJump: MediaItem.ID?
-    /// Where the last jump landed, until playback is seen to go on from there.
-    private var landing: TimeInterval?
+    /// Where the last jump landed, for a moment after it.
+    private var landing: Landing?
+    /// The latest position seen while playing, and the one playback last left by
+    /// moving elsewhere. The console may still answer for either.
+    private var lastPlayed: Moment?
+    private var lastLeft: Moment?
 
     func connect(document: CueListDocument, engine: PlayerEngine, load: @escaping Load) {
         connection = Connection(document: document, engine: engine, load: load)
@@ -51,25 +68,54 @@ final class MA2FollowPlayer {
     /// Calls off a jump still in progress. A song switch goes on, so that the
     /// player holds the song on screen.
     func cancel() {
+        guard jump != nil else { return }
         jump = nil
         landing = nil
+        connection?.engine.cancelHold()
     }
 
     /// Acts on a console message. `nil` when no document is connected.
     func follow(_ message: MSCMessage) -> MA2FollowDecision? {
         guard let connection else { return nil }
         let (model, engine) = (connection.document.model, connection.engine)
-        let decision = MA2FollowDecision.decide(message, in: .init(
-            items: model.items,
+        // While the window loads a song, the player still plays the one before.
+        let isPlaying = engine.isPlaying && engine.loadedClipID == model.activeItemID
+        let decision = decide(
+            message,
+            in: model,
             activeItemID: jump?.itemID ?? model.activeItemID,
-            isPlaying: jump != nil || engine.isPlaying,
-            position: jump?.time ?? engine.currentTime,
+            isPlaying: jump == nil ? isPlaying : engine.playsWhenReleased,
+            position: jump?.time ?? engine.currentTime
+        )
+        guard case .seekAndPlay(let itemID, let time) = decision else { return decision }
+        if isLateEcho(message, in: model) { return .ignore(.echo) }
+        start(itemID, at: time, on: connection)
+        return decision
+    }
+
+    /// Whether the console is answering for a cue that playback passed just before
+    /// it paused or moved away.
+    private func isLateEcho(_ message: MSCMessage, in model: ProjectModel) -> Bool {
+        [lastPlayed, lastLeft].compactMap { $0 }.filter(\.isRecent).contains { moment in
+            let decision = decide(message, in: model, activeItemID: moment.itemID, isPlaying: true, position: moment.time)
+            return decision == .ignore(.echo)
+        }
+    }
+
+    private func decide(
+        _ message: MSCMessage,
+        in model: ProjectModel,
+        activeItemID: MediaItem.ID?,
+        isPlaying: Bool,
+        position: TimeInterval
+    ) -> MA2FollowDecision {
+        .decide(message, in: .init(
+            items: model.items,
+            activeItemID: activeItemID,
+            isPlaying: isPlaying,
+            position: position,
             framerate: model.timecodeSettings.framerate
         ))
-        if case .seekAndPlay(let itemID, let time) = decision {
-            start(itemID, at: time, on: connection)
-        }
-        return decision
     }
 
     // MARK: - The window's own loads
@@ -89,6 +135,8 @@ final class MA2FollowPlayer {
             generation += 1
             cancel()
         }
+        // SwiftUI may never ask for that song, if the active one changed back at once.
+        songLoadedByJump = nil
         windowLoads += 1
         defer { windowLoads -= 1 }
         let current = generation
@@ -96,14 +144,22 @@ final class MA2FollowPlayer {
         return isLoaded && generation == current
     }
 
-    // MARK: - Pause at each cue
+    // MARK: - Watching playback
 
-    /// Where playback came from when the position moves from `old` to `new`. A
-    /// jump passes over cues without playing them, so it counts from its landing.
-    func crossingStart(from old: TimeInterval, to new: TimeInterval) -> TimeInterval {
-        guard let landing, new >= landing else { return old }
-        self.landing = nil
-        return max(old, landing)
+    /// Notes that the position moved from `old` to `new`, and returns where
+    /// playback came from, for Pause at Each Cue. A jump passes over cues without
+    /// playing them, so it counts from its landing.
+    func playbackMoved(from old: TimeInterval, to new: TimeInterval) -> TimeInterval {
+        if let engine = connection?.engine, let itemID = engine.loadedClipID {
+            if let last = lastPlayed, last.itemID != itemID || abs(new - last.time) > MA2FollowDecision.echoWindow {
+                lastLeft = last
+                lastPlayed = nil
+            }
+            if engine.isPlaying { lastPlayed = Moment(itemID: itemID, time: new) }
+        }
+        // `AVPlayer` rounds the landing down by up to 1/600 s.
+        guard let landing, landing.expiry > .now, new > landing.time - 0.01 else { return old }
+        return max(old, landing.time)
     }
 
     // MARK: - Jumping
@@ -113,6 +169,7 @@ final class MA2FollowPlayer {
         let isActive = document.model.activeItemID == itemID
         if let jump, jump.isLoading, jump.itemID == itemID, isActive {
             self.jump?.time = time
+            engine.play()
             return
         }
         generation += 1
@@ -126,19 +183,23 @@ final class MA2FollowPlayer {
             songLoadedByJump = itemID
             CueCommands.setActiveItem(id: itemID, in: document)
         }
+        // Plays at the landing, unless the operator pauses before that.
+        engine.hold()
+        engine.play()
         Task {
             if needsLoad { _ = await connection.load { self.generation == current } }
             guard generation == current, let time = jump?.time else { return }
             guard engine.loadedClipID == itemID, document.model.activeItemID == itemID else {
-                jump = nil
+                cancel()
                 return
             }
             jump?.isLoading = false
-            landing = time
-            await engine.seek(to: time)
+            landing = Landing(time: time)
+            await engine.seek(to: time, isJump: true)
             guard generation == current, jump != nil else { return }
+            landing?.expiry = .now + 1
             jump = nil
-            engine.play()
+            engine.release()
         }
     }
 }

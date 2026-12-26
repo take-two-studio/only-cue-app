@@ -40,6 +40,17 @@ final class PlayerEngine {
     @ObservationIgnored
     private var playsWhenPrepared = false
 
+    /// Counts the seeks made with `isJump`, for `LTCOutputHost`: it leaves its
+    /// generator running through short moves unless one of these caused them.
+    @ObservationIgnored
+    private(set) var jumpCount = 0
+
+    /// True between `hold()` and `release()` (#898).
+    @ObservationIgnored
+    private var isHeld = false
+    /// Whether playback starts at `release()`.
+    var playsWhenReleased: Bool { isHeld && playsWhenPrepared }
+
     /// User-facing playback rate. Range `[0.1, 3.0]`, snapped to 0.1.
     /// Distinct from `rate`, which reflects `AVPlayer.rate` (0 when paused).
     /// `playbackRate` is the rate `play()` will apply to the player.
@@ -147,7 +158,7 @@ final class PlayerEngine {
 
     func play() {
         wantsToPlay = true
-        guard !isPreparing else {
+        guard !isPreparing, !isHeld else {
             playsWhenPrepared = true
             return
         }
@@ -172,6 +183,29 @@ final class PlayerEngine {
         rate = player.rate
     }
 
+    /// Puts off every `play()` until `release()`, whoever calls it, while the
+    /// player is on its way to a new position. `pause()` meanwhile takes a
+    /// `play()` back. Does not stop playback that is already running.
+    func hold() {
+        isHeld = true
+    }
+
+    func release() {
+        guard isHeld else { return }
+        isHeld = false
+        guard playsWhenPrepared, !isPreparing else { return }
+        playsWhenPrepared = false
+        play()
+    }
+
+    /// Ends the hold without starting playback.
+    func cancelHold() {
+        guard isHeld else { return }
+        isHeld = false
+        playsWhenPrepared = false
+        wantsToPlay = player.rate > 0
+    }
+
     func toggle() {
         if rate > 0 { pause() } else { play() }
     }
@@ -183,9 +217,10 @@ final class PlayerEngine {
         player.volume = muted ? 0 : 1
     }
 
-    func seek(to seconds: TimeInterval) async {
+    func seek(to seconds: TimeInterval, isJump: Bool = false) async {
         let target = CMTime(seconds: seconds, preferredTimescale: 600)
         await player.seek(to: target, toleranceBefore: .zero, toleranceAfter: .zero)
+        if isJump { jumpCount += 1 }
         currentTime = seconds
         currentTimeObservedAt = CACurrentMediaTime()
     }
@@ -213,7 +248,8 @@ final class PlayerEngine {
         // Push to AVPlayer whenever the user has called play() — checking
         // `player.rate > 0` is unreliable because rate lags intent on slow hosts
         // (AVPlayer.rate stays at 0 while the item is still buffering).
-        if wantsToPlay {
+        // Not while `play()` is put off: setting the rate would start the player.
+        if wantsToPlay, !playsWhenPrepared {
             player.rate = playbackRate
         }
     }

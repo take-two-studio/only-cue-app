@@ -3891,12 +3891,12 @@
         }
       }
     },
-    "Jumped to the cue": {
+    "Jumping to the Cue": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "已跳到 Cue"
+            "value": "跳到 Cue"
           }
         }
       }
@@ -3941,12 +3941,12 @@
         }
       }
     },
-    "Already at this Cue": {
+    "Ignored: close to the current timecode": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "已在這個 Cue"
+            "value": "已忽略：與目前時間碼太接近"
           }
         }
       }
