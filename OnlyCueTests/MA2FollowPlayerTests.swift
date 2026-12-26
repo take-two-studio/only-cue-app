@@ -183,13 +183,16 @@ final class MA2FollowPlayerTests: XCTestCase {
         try await waitUntilPlaying(from: 12)
     }
 
-    func test_cancel_stopsAJumpInProgress() async throws {
+    func test_cancel_stopsTheJumpButFinishesTheSongSwitch() async throws {
         gate = Gate()
         go(1, 104)
         follower.cancel()
+        await follower.reload(id("B")) { await self.load($0) }
         gate?.open()
         await settle()
         XCTAssertEqual(starts, [])
+        XCTAssertEqual(engine.loadedClipID, id("B"), "the song on screen is the one in the player")
+        XCTAssertEqual(engine.currentTime, 0)
     }
 
     func test_afterDisconnect_messagesDoNothing() async throws {
