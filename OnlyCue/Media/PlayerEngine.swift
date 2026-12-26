@@ -37,7 +37,7 @@ final class PlayerEngine {
     /// outgoing one, so `play()` waits rather than starting that.
     @ObservationIgnored
     private var isPreparing = false
-    @ObservationIgnored
+    /// A `play()` that waits for the next item, or for `release()`.
     private var playsWhenPrepared = false
 
     /// Counts the seeks made with `isJump`, for `LTCOutputHost`: it leaves its
@@ -48,6 +48,9 @@ final class PlayerEngine {
     /// Where the player is going, between `hold(at:)` and `release()` (#898).
     @ObservationIgnored
     private(set) var heldPosition: TimeInterval?
+    /// Whether someone moved or started the player since `hold(at:)`.
+    @ObservationIgnored
+    private(set) var isHoldTakenOver = false
     /// Whether playback starts at `release()`.
     var playsWhenReleased: Bool { heldPosition != nil && playsWhenPrepared }
 
@@ -57,6 +60,9 @@ final class PlayerEngine {
     private(set) var playbackRate: Float = 1.0
 
     var isPlaying: Bool { rate > 0 }
+    /// Also true while a `play()` waits. What `toggle()` and its buttons go by, or
+    /// playback that is about to start could not be stopped.
+    var isPlayingOrStarting: Bool { isPlaying || playsWhenPrepared }
 
     /// Audio-output pipeline latency (seconds) of the current default output
     /// device, refreshed on each `play()`. `PlayheadInterpolator` subtracts it
@@ -132,7 +138,7 @@ final class PlayerEngine {
         rebindEndOfMediaObserver(to: item)
         rate = 0
         currentTime = heldPosition ?? 0
-        if playsWhenPrepared {
+        if playsWhenPrepared, heldPosition == nil {
             playsWhenPrepared = false
             play()
         }
@@ -160,6 +166,7 @@ final class PlayerEngine {
         wantsToPlay = true
         guard !isPreparing, heldPosition == nil else {
             playsWhenPrepared = true
+            isHoldTakenOver = heldPosition != nil
             return
         }
         outputLatency = outputLatencyProvider()
@@ -183,14 +190,25 @@ final class PlayerEngine {
         rate = player.rate
     }
 
-    /// Puts off every `play()` until `release()`, whoever calls it, while the
-    /// player is on its way to `seconds`, possibly in a song not loaded yet.
-    /// `pause()` meanwhile takes a `play()` back, and `seek(to:)` only changes
-    /// where to go: the caller takes the player to `heldPosition`.
+    /// Announces that the player is on its way to `seconds`, to play from there at
+    /// `release()`. Until then `pause()` and `play()` only decide whether it will,
+    /// and `seek(to:)` only changes where: the caller takes the player to
+    /// `heldPosition`.
     ///
     /// A stopped player reports that position at once. Playback that is running
     /// goes on, and reports where it is.
-    func hold(at seconds: TimeInterval) {
+    ///
+    /// - Parameter newDuration: the length of the song it goes to, if that is not
+    ///   loaded yet.
+    func hold(at seconds: TimeInterval, newDuration: TimeInterval? = nil) {
+        isHoldTakenOver = false
+        wantsToPlay = true
+        playsWhenPrepared = true
+        if let newDuration { duration = newDuration }
+        moveHold(to: seconds)
+    }
+
+    private func moveHold(to seconds: TimeInterval) {
         heldPosition = seconds
         if rate == 0 { report(seconds) }
     }
@@ -203,13 +221,14 @@ final class PlayerEngine {
         play()
     }
 
-    /// Ends the hold without starting playback.
+    /// Ends the hold without starting playback, and reports what is loaded again.
     func cancelHold() {
         guard heldPosition != nil else { return }
         heldPosition = nil
         playsWhenPrepared = false
         wantsToPlay = player.rate > 0
         report(player.currentTime().seconds)
+        if let loaded = player.currentItem?.duration, loaded.isNumeric { duration = loaded.seconds }
     }
 
     private func report(_ seconds: TimeInterval) {
@@ -218,8 +237,7 @@ final class PlayerEngine {
     }
 
     func toggle() {
-        // A `play()` still put off counts as playing, or it could not be stopped.
-        if rate > 0 || playsWhenPrepared { pause() } else { play() }
+        if isPlayingOrStarting { pause() } else { play() }
     }
 
     /// Mute / unmute the player's own audio output. The LTC output path uses this
@@ -231,10 +249,15 @@ final class PlayerEngine {
 
     /// - Parameter isJump: the seek that ends a `hold(at:)`.
     func seek(to seconds: TimeInterval, isJump: Bool = false) async {
-        if heldPosition != nil, !isJump { return hold(at: seconds) }
+        if heldPosition != nil, !isJump {
+            isHoldTakenOver = true
+            return moveHold(to: seconds)
+        }
         let target = CMTime(seconds: seconds, preferredTimescale: 600)
         await player.seek(to: target, toleranceBefore: .zero, toleranceAfter: .zero)
         if isJump { jumpCount += 1 }
+        // A hold that began or moved meanwhile has another position to report.
+        guard heldPosition == nil || (isJump && heldPosition == seconds) else { return }
         report(seconds)
     }
 

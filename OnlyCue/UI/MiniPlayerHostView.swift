@@ -39,7 +39,7 @@ struct MiniPlayerHostView: View {
         )
         MiniPlayerView(
             model: model,
-            isPlaying: engine.isPlaying,
+            isPlaying: engine.isPlayingOrStarting,
             onPlayPause: { actions.playPause() },
             onPrevCue: { actions.stepCue(.previous) },
             onNextCue: { actions.stepCue(.next) },

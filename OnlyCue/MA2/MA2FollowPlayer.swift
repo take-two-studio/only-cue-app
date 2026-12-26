@@ -60,13 +60,18 @@ final class MA2FollowPlayer {
 
     func disconnect() {
         generation += 1
-        cancel()
+        callOff()
         connection = nil
     }
 
-    /// Calls off a jump still in progress. A song switch goes on, so that the
-    /// player holds the song on screen.
+    /// Calls off a jump still in progress, unless the operator has moved it or
+    /// pressed Play since: then it ends as they left it.
     func cancel() {
+        if connection?.engine.isHoldTakenOver != true { callOff() }
+    }
+
+    /// A song switch goes on, so that the player holds the song on screen.
+    private func callOff() {
         guard jump != nil else { return }
         jump = nil
         landing = nil
@@ -134,7 +139,7 @@ final class MA2FollowPlayer {
     func loadForWindow(_ load: Load) async -> Bool {
         if jump != nil {
             generation += 1
-            cancel()
+            callOff()
         }
         // SwiftUI may never ask for that song, if the active one changed back at once.
         songLoadedByJump = nil
@@ -172,7 +177,6 @@ final class MA2FollowPlayer {
         let isActive = document.model.activeItemID == itemID
         if let jump, jump.isLoading, jump.itemID == itemID, isActive {
             engine.hold(at: time)
-            engine.play()
             return
         }
         generation += 1
@@ -185,8 +189,8 @@ final class MA2FollowPlayer {
             engine.pause()
         }
         // Plays at the landing, unless the operator pauses before that.
-        engine.hold(at: time)
-        engine.play()
+        let song = document.model.items.first { $0.id == itemID }
+        engine.hold(at: time, newDuration: needsLoad ? song?.media.duration : nil)
         if needsLoad {
             songLoadedByJump = itemID
             CueCommands.setActiveItem(id: itemID, in: document)
@@ -195,7 +199,7 @@ final class MA2FollowPlayer {
             if needsLoad { _ = await connection.load { self.generation == current } }
             guard generation == current, jump != nil else { return }
             guard engine.loadedClipID == itemID, document.model.activeItemID == itemID else {
-                cancel()
+                callOff()
                 return
             }
             jump?.isLoading = false

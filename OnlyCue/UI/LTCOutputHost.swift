@@ -49,8 +49,7 @@ private struct LTCOutputHost: ViewModifier {
     /// still audible and must keep its own filter (#864).
     @State private var filteredChannel: Int?
 
-    /// `engine.jumpCount` as of the last `currentTime` change.
-    @State private var seenJumps = 0
+    @State private var recueGate = LTCRecueGate()
 
     private var timecodeSettings: ProjectTimecodeSettings { document.model.timecodeSettings }
 
@@ -72,10 +71,8 @@ private struct LTCOutputHost: ViewModifier {
                 refresh(playing: playing)
             }
             .onChange(of: engine.currentTime) { oldValue, newValue in
-                let isJump = engine.jumpCount != seenJumps
-                if isJump { seenJumps = engine.jumpCount }
-                guard output.isRunning,
-                      LTCRecueGate.needsRecue(from: oldValue, to: newValue, isJump: isJump),
+                let needsRecue = recueGate.needsRecue(from: oldValue, to: newValue, jumpCount: engine.jumpCount)
+                guard output.isRunning, needsRecue,
                       let item = document.model.activeItem else { return }
                 output.update(at: timecodeSettings.timecode(atPlaybackSeconds: newValue, forItem: item))
             }
@@ -136,6 +133,7 @@ private struct LTCOutputHost: ViewModifier {
                 routing: routing,
                 programRing: wantsProgramAudio ? programRing : nil
             )
+            recueGate.started(jumpCount: engine.jumpCount)
             // Honour the active clip's persisted mute on fresh start (handles the
             // case where the clip began muted before play).
             output.setLTCMuted(mediaItem.ltcMuted)
