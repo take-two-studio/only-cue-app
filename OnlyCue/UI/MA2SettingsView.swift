@@ -89,12 +89,8 @@ struct MA2SettingsView: View {
             .font(.caption)
             .foregroundStyle(DS.Color.textSecondary)
         }
-        .onChange(of: receivesMSC) { _, _ in updateReceiver() }
-        .onChange(of: mscPort) { _, _ in updateReceiver() }
-    }
-
-    private func updateReceiver() {
-        MSCReceiver.shared.update(enabled: receivesMSC, port: mscPort)
+        .onChange(of: receivesMSC) { MSCReceiver.shared.applyStoredSettings() }
+        .onChange(of: mscPort) { MSCReceiver.shared.applyStoredSettings() }
     }
 
     private func scan() {
