@@ -37,6 +37,7 @@ Sheets, panels, and overlays that float over (or replace) the Document Window:
 - **Type Management Sheet** (`TypeManagementSheet`) — `CuePointType` editor.
 - **Notes Overlay Appearance Sheet** (`NotesOverlayPreferencesSheet`) — overlay position / font / color.
 - **OSC Monitor Sheet** (`OSCMonitorView`) — `Tools → OSC Monitor…`.
+- **MSC Monitor Window** (`MSCMonitorView`, via `MSCMonitorWindow`) — `Tools → MSC Monitor…`; app-wide, needs no document.
 - **Document Shortcut Hints** (`DocumentShortcutHints`) — on-screen cheat-sheet.
 
 ## Settings tabs
@@ -45,6 +46,7 @@ The app's Settings window (`⌘,`) hosts these tabs as siblings:
 
 - **Audio** (`AudioSettingsView`) — master LTC enable toggle and per-channel role routing.
 - **OSC** (`OSCSettingsView`) — receive-only OSC server enable + listen port.
+- **grandMA2** (`MA2SettingsView`) — console address for Send to grandMA2, and the MSC receiver's switch, port and status.
 - **Keyboard** (`KeyboardSettingsView`) — rebind any command, per-row reset, Reset All.
 
 When adding a new UI surface, give it a canonical name here in the same PR — specs and verification scripts reference these names rather than file paths.
