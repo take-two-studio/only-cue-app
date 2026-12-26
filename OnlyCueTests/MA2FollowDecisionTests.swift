@@ -17,8 +17,12 @@ final class MA2FollowDecisionTests: XCTestCase {
         )
         if let page {
             item.ma2PushTarget = MA2PushTarget(
-                sequenceSlot: 1, timecodeSlot: 1, executorPage: page, executorNumber: 1,
-                timecodeCommand: .goto, includedTypeIDs: []
+                sequenceSlot: 1,
+                timecodeSlot: 1,
+                executorPage: page,
+                executorNumber: 1,
+                timecodeCommand: .goto,
+                includedTypeIDs: []
             )
         }
         return item
@@ -36,8 +40,11 @@ final class MA2FollowDecisionTests: XCTestCase {
         pausedAt pausedPosition: TimeInterval = 0
     ) -> MA2FollowDecision {
         MA2FollowDecision.decide(message, in: .init(
-            items: items, activeItemID: active?.id, isPlaying: position != nil,
-            position: position ?? pausedPosition, framerate: .fps30
+            items: items,
+            activeItemID: active?.id,
+            isPlaying: position != nil,
+            position: position ?? pausedPosition,
+            framerate: .fps30
         ))
     }
 
@@ -48,8 +55,9 @@ final class MA2FollowDecisionTests: XCTestCase {
         let second = song(page: 108, [cue(12, at: 30), cue(12.5, at: 40)])
         XCTAssertEqual(decide(go(12500, page: 108), [first, second], active: second),
                        .seekAndPlay(itemID: second.id, time: 40))
+        // Switches song.
         XCTAssertEqual(decide(go(12500, page: 108), [first, second], active: first),
-                       .seekAndPlay(itemID: second.id, time: 40), "switches song")
+                       .seekAndPlay(itemID: second.id, time: 40))
         XCTAssertEqual(decide(go(12500, page: 108), [first, second], active: nil),
                        .seekAndPlay(itemID: second.id, time: 40))
     }
@@ -95,8 +103,8 @@ final class MA2FollowDecisionTests: XCTestCase {
             XCTAssertEqual(decide(go(1000, page: 108), [item], active: item, playingAt: position), .ignore(.echo), "\(position)")
         }
         for position in [9.49, 10.51, 60] {
-            XCTAssertEqual(decide(go(1000, page: 108), [item], active: item, playingAt: position),
-                           .seekAndPlay(itemID: item.id, time: 10), "\(position)")
+            let decision = decide(go(1000, page: 108), [item], active: item, playingAt: position)
+            XCTAssertEqual(decision, .seekAndPlay(itemID: item.id, time: 10), "\(position)")
         }
     }
 
