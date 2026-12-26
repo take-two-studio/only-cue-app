@@ -32,9 +32,10 @@ final class MA2FollowPlayerTests: XCTestCase {
         follower.connect(document: document, engine: engine) { [weak self] isWanted in
             await self?.load(isWanted)
         }
-        rateObserver = engine.player.publisher(for: \.rate).sink { [weak self] rate in
+        // `play()` sets the rate twice, so only a change from stopped counts.
+        rateObserver = engine.player.publisher(for: \.rate).map { $0 > 0 }.removeDuplicates().sink { [weak self] isRunning in
             MainActor.assumeIsolated {
-                guard let self, rate > 0 else { return }
+                guard let self, isRunning else { return }
                 self.starts.append(self.engine.player.currentTime().seconds)
             }
         }
@@ -66,6 +67,7 @@ final class MA2FollowPlayerTests: XCTestCase {
     func test_songSwitch_neverPlaysFromTheWrongPositionFirst() async throws {
         await engine.seek(to: 20)
         engine.play()
+        try await waitUntilPlaying(from: 20.1)
         starts = []
         go(1, 104)
         try await waitUntilPlaying(from: 5)
@@ -226,7 +228,9 @@ final class MA2FollowPlayerTests: XCTestCase {
         document.model.items.first { $0.media.displayName == name }?.id ?? UUID()
     }
 
-    private func song(_ name: String, exec: (page: Int, number: Int)?, cues: [(number: Double, time: TimeInterval)]) throws -> MediaItem {
+    private func song(
+        _ name: String, exec: (page: Int, number: Int)?, cues: [(number: Double, time: TimeInterval)]
+    ) throws -> MediaItem {
         let url = try SilentAudioFixture.makeWAV(duration: 30)
         urls.append(url)
         let typeID = try XCTUnwrap(document.model.cuePointTypes.first).id
@@ -239,8 +243,12 @@ final class MA2FollowPlayerTests: XCTestCase {
         )
         item.ma2PushTarget = exec.map {
             MA2PushTarget(
-                sequenceSlot: 1, timecodeSlot: 1, executorPage: $0.page, executorNumber: $0.number,
-                timecodeCommand: .goto, includedTypeIDs: []
+                sequenceSlot: 1,
+                timecodeSlot: 1,
+                executorPage: $0.page,
+                executorNumber: $0.number,
+                timecodeCommand: .goto,
+                includedTypeIDs: []
             )
         }
         return item
