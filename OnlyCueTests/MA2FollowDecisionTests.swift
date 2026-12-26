@@ -8,7 +8,7 @@ final class MA2FollowDecisionTests: XCTestCase {
         Cue(id: UUID(), typeID: UUID(), cueNumber: number, name: "c", time: time, notes: "", fadeTime: .zero)
     }
 
-    private func song(page: Int?, startFrames: Int = 0, _ cues: [Cue]) -> MediaItem {
+    private func song(page: Int?, exec: Int = 1, startFrames: Int = 0, _ cues: [Cue]) -> MediaItem {
         var item = MediaItem(
             id: UUID(),
             media: MediaReference(displayName: "x.wav", kind: .audio, duration: 100, bookmarkData: Data([1])),
@@ -20,7 +20,7 @@ final class MA2FollowDecisionTests: XCTestCase {
                 sequenceSlot: 1,
                 timecodeSlot: 1,
                 executorPage: page,
-                executorNumber: 1,
+                executorNumber: exec,
                 timecodeCommand: .goto,
                 includedTypeIDs: []
             )
@@ -28,8 +28,8 @@ final class MA2FollowDecisionTests: XCTestCase {
         return item
     }
 
-    private func go(_ cue: Int, page: Int) -> MSCMessage {
-        .go(cueThousandths: cue, executor: MSCExecutor(page: page, number: 1))
+    private func go(_ cue: Int, page: Int, exec: Int = 1) -> MSCMessage {
+        .go(cueThousandths: cue, executor: MSCExecutor(page: page, number: exec))
     }
 
     private func decide(
@@ -37,14 +37,15 @@ final class MA2FollowDecisionTests: XCTestCase {
         _ items: [MediaItem],
         active: MediaItem?,
         playingAt position: TimeInterval? = nil,
-        pausedAt pausedPosition: TimeInterval = 0
+        pausedAt pausedPosition: TimeInterval = 0,
+        framerate: SMPTEFramerate = .fps30
     ) -> MA2FollowDecision {
         MA2FollowDecision.decide(message, in: .init(
             items: items,
             activeItemID: active?.id,
             isPlaying: position != nil,
             position: position ?? pausedPosition,
-            framerate: .fps30
+            framerate: framerate
         ))
     }
 
@@ -62,11 +63,19 @@ final class MA2FollowDecisionTests: XCTestCase {
                        .seekAndPlay(itemID: second.id, time: 40))
     }
 
-    /// 1.3 * 1000 is not exactly 1300 in binary.
+    func test_songsOnTheSamePage_areToldApartByExecutor() {
+        let first = song(page: 101, exec: 1, [cue(1, at: 10)])
+        let second = song(page: 101, exec: 2, [cue(1, at: 20)])
+        XCTAssertEqual(decide(go(1000, page: 101, exec: 2), [first, second], active: first),
+                       .seekAndPlay(itemID: second.id, time: 20))
+        XCTAssertEqual(decide(go(1000, page: 101, exec: 3), [first, second], active: first), .ignore(.noSong))
+    }
+
+    /// 1.001 * 1000 is 1000.9999999999999 in binary.
     func test_cueNumbers_matchInThousandths() {
-        let item = song(page: 108, [cue(1.3, at: 5), cue(2.001, at: 6)])
-        XCTAssertEqual(decide(go(1300, page: 108), [item], active: item), .seekAndPlay(itemID: item.id, time: 5))
-        XCTAssertEqual(decide(go(2001, page: 108), [item], active: item), .seekAndPlay(itemID: item.id, time: 6))
+        let item = song(page: 108, [cue(1, at: 5), cue(1.001, at: 6)])
+        XCTAssertEqual(decide(go(1000, page: 108), [item], active: item), .seekAndPlay(itemID: item.id, time: 5))
+        XCTAssertEqual(decide(go(1001, page: 108), [item], active: item), .seekAndPlay(itemID: item.id, time: 6))
     }
 
     func test_ignoredWhenNothingMatches() {
@@ -78,10 +87,10 @@ final class MA2FollowDecisionTests: XCTestCase {
         XCTAssertEqual(decide(go(3000, page: 108), [item], active: item), .ignore(.noCue))
     }
 
-    /// `MA2CueNumber` renders a missing number as 0, which must not make cue 0
-    /// match every unnumbered cue.
-    func test_cueZero_neverMatchesAnUnnumberedCue() {
-        let item = song(page: 108, [cue(nil, at: 7)])
+    /// `MA2CueNumber` renders every number outside its domain as 0, which must
+    /// not make cue 0 match them.
+    func test_cueZero_neverMatches() {
+        let item = song(page: 108, [cue(nil, at: 7), cue(0, at: 8), cue(10_000, at: 9)])
         XCTAssertEqual(decide(go(0, page: 108), [item], active: item), .ignore(.noCue))
     }
 
@@ -127,5 +136,30 @@ final class MA2FollowDecisionTests: XCTestCase {
         let other = song(page: 102, startFrames: 30 * 3600, [cue(1, at: 10)])
         XCTAssertEqual(decide(go(1000, page: 102), [playing, other], active: playing, playingAt: 10.07),
                        .seekAndPlay(itemID: other.id, time: 10))
+    }
+
+    /// The playing song's own start timecode counts too.
+    func test_playingSongsStartTimecode_isPartOfTheComparison() {
+        let playing = song(page: 101, startFrames: 30 * 3600, [cue(1, at: 10)])
+        let sameHour = song(page: 102, startFrames: 30 * 3600, [cue(1, at: 10)])
+        let zero = song(page: 103, [cue(1, at: 10)])
+        let items = [playing, sameHour, zero]
+        XCTAssertEqual(decide(go(1000, page: 102), items, active: playing, playingAt: 10.07), .ignore(.echo))
+        XCTAssertEqual(decide(go(1000, page: 103), items, active: playing, playingAt: 10.07),
+                       .seekAndPlay(itemID: zero.id, time: 10))
+    }
+
+    /// A start timecode of one hour, reached by a song that starts at zero.
+    /// `30df` counts 30 nominal frames per second, not 29.97.
+    func test_startTimecode_usesTheNominalFramerate() {
+        for framerate in SMPTEFramerate.allCases {
+            let playing = song(page: 101, [cue(1, at: 10)])
+            let other = song(page: 102, startFrames: framerate.framesPerSecond * 3600, [cue(1, at: 10)])
+            XCTAssertEqual(
+                decide(go(1000, page: 102), [playing, other], active: playing, playingAt: 3610, framerate: framerate),
+                .ignore(.echo),
+                framerate.rawValue
+            )
+        }
     }
 }

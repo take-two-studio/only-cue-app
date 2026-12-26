@@ -12,8 +12,8 @@ enum MSCPack {
         return Data(header + lengthBytes + sysEx)
     }
 
-    static func sysEx(command: UInt8, _ data: [UInt8]) -> [UInt8] {
-        [0xF0, 0x7F, 0x7F, 0x02, 0x7F, command] + data + [0xF7]
+    static func sysEx(device: UInt8 = 0x7F, format: UInt8 = 0x7F, command: UInt8, _ data: [UInt8]) -> [UInt8] {
+        [0xF0, 0x7F, device, 0x02, format, command] + data + [0xF7]
     }
 
     static func command(_ command: UInt8, _ data: [UInt8]) -> Data {
@@ -41,6 +41,7 @@ enum MSCCapture {
     static let pause = MSCPack.hex(
         "47 4d 41 00 4d 53 43 00 1e 00 00 00 f0 7f 7f 02 7f 02 30 2e 30 30 30 00 31 2e 31 30 38 f7"
     )
+    static let set = MSCPack.hex("47 4d 41 00 4d 53 43 00 17 00 00 00 f0 7f 7f 02 7f 06 00 6c 7f 7f f7")
     static let off = MSCPack.hex(
         "47 4d 41 00 4d 53 43 00 1e 00 00 00 f0 7f 7f 02 7f 0a 30 2e 30 30 30 00 31 2e 31 30 38 f7"
     )
