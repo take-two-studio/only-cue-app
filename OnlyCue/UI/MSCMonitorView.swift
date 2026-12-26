@@ -28,7 +28,7 @@ struct MSCMonitorView: View {
                 entryList
             }
             HStack {
-                Text(OSCMonitorView.messageCountText(count: receiver.entries.count))
+                Text(receiver.entries.count == 1 ? "1 message" : "\(receiver.entries.count) messages")
                     .font(.caption)
                     .foregroundStyle(DS.Color.textSecondary)
                 Spacer()

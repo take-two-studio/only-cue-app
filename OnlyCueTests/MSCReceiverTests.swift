@@ -5,14 +5,16 @@ import XCTest
 @MainActor
 final class MSCReceiverTests: XCTestCase {
 
-    private var receiver = MSCReceiver(bindAddress: INADDR_LOOPBACK)
-
-    override func setUp() async throws {
-        receiver = MSCReceiver(bindAddress: INADDR_LOOPBACK)
-    }
+    private let receiver = MSCReceiver(bindAddress: INADDR_LOOPBACK)
 
     override func tearDown() async throws {
         receiver.update(enabled: false, port: 0)
+    }
+
+    private func startReceiving() throws -> (console: LoopbackUDP, port: Int) {
+        let port = try LoopbackUDP.freePort()
+        receiver.update(enabled: true, port: port)
+        return (try LoopbackUDP(), port)
     }
 
     private func go(_ cue: Int) -> Data {
@@ -41,9 +43,7 @@ final class MSCReceiverTests: XCTestCase {
     /// The case `NWListener` failed against the console: it delivered only the
     /// first datagram from a sender.
     func test_everyDatagramFromOneSender_arrivesInOrder() async throws {
-        let port = try LoopbackUDP.freePort()
-        let console = try LoopbackUDP()
-        receiver.update(enabled: true, port: port)
+        let (console, port) = try startReceiving()
         for cue in 1...20 { console.send(go(cue), to: port) }
         try await wait(until: receiver.entries.count >= 20, "20 messages")
         XCTAssertEqual(cues(), Array((1...20).reversed()), "newest first")
@@ -51,9 +51,7 @@ final class MSCReceiverTests: XCTestCase {
     }
 
     func test_unreadableDatagrams_areSkipped() async throws {
-        let port = try LoopbackUDP.freePort()
-        let console = try LoopbackUDP()
-        receiver.update(enabled: true, port: port)
+        let (console, port) = try startReceiving()
         console.send(Data(), to: port)
         console.send(Data("hello".utf8), to: port)
         console.send(Data(repeating: 0xF0, count: 4000), to: port)
@@ -63,9 +61,7 @@ final class MSCReceiverTests: XCTestCase {
     }
 
     func test_onlyTheNewest50_areKept() async throws {
-        let port = try LoopbackUDP.freePort()
-        let console = try LoopbackUDP()
-        receiver.update(enabled: true, port: port)
+        let (console, port) = try startReceiving()
         for cue in 1...60 { console.send(go(cue), to: port) }
         try await wait(until: cues().first == 60, "the last message")
         XCTAssertEqual(cues(), Array((11...60).reversed()))
@@ -73,9 +69,7 @@ final class MSCReceiverTests: XCTestCase {
     }
 
     func test_clear_emptiesTheListAndKeepsReceiving() async throws {
-        let port = try LoopbackUDP.freePort()
-        let console = try LoopbackUDP()
-        receiver.update(enabled: true, port: port)
+        let (console, port) = try startReceiving()
         console.send(go(1), to: port)
         try await wait(until: receiver.entries.count == 1, "the first message")
         receiver.clear()

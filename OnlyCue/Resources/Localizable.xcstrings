@@ -121,6 +121,16 @@
         }
       }
     },
+    "%lld messages": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 則訊息"
+          }
+        }
+      }
+    },
     "%lld points": {
       "localizations": {
         "zh-Hant": {
@@ -187,6 +197,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "1 個媒體檔案無法納入"
+          }
+        }
+      }
+    },
+    "1 message": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 則訊息"
           }
         }
       }
