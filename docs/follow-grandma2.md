@@ -23,6 +23,8 @@ The console reports its cues as MIDI Show Control (MSC) over Ethernet. OnlyCue o
 3. Send each song to the console with **Send to grandMA2**, with an executor filled in. OnlyCue finds the song by that executor, and the cue by its number. The executor is saved with the song only once the push succeeds, or when you export the plugin.
 4. Click **Follow MA2** under the clock.
 
+![OnlyCue playing the second song from its first cue, with Follow MA2 on under the clock](images/follow-ma2.png)
+
 > A push replaces the sequence in the slot you choose. If the show is already programmed, push to an empty sequence slot, or work on a copy of the showfile.
 
 Follow MA2 is off every time a document opens, so a console on the network cannot move anything until you turn it on. It works in Cue, Lyric and Show modes. One document follows at a time: turning it on in a second window turns it off in the first. It keeps working while the main window is collapsed to the Mini Player.
