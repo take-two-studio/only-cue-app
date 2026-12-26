@@ -23,7 +23,7 @@ struct MSCMonitorView: View {
                     .font(.callout)
                     .foregroundStyle(DS.Color.textSecondary)
                     .accessibilityIdentifier("mscMonitorEmpty")
-                if case .listening = receiver.status {
+                if #available(macOS 15, *), case .listening = receiver.status, !receiver.hasReceived {
                     // Without the permission the socket still opens, and nothing arrives.
                     Text("If this stays empty, allow OnlyCue in System Settings → Privacy & Security → Local Network.")
                         .font(.caption)
@@ -113,7 +113,7 @@ struct MSCStatusLabel: View {
 enum MSCMonitorWindow {
 
     private static let window: NSWindow = {
-        let window = NSWindow(
+        let window = MonitorWindow(
             contentViewController: NSHostingController(rootView: MSCMonitorView(receiver: .shared))
         )
         window.title = String(localized: "MSC Monitor")
@@ -125,5 +125,11 @@ enum MSCMonitorWindow {
 
     static func show() {
         window.makeKeyAndOrderFront(nil)
+    }
+
+    /// Never the main window, like the Mini Player panel: document commands count
+    /// the windows that can be main, and with two they ignore the only document.
+    private final class MonitorWindow: NSWindow {
+        override var canBecomeMain: Bool { false }
     }
 }

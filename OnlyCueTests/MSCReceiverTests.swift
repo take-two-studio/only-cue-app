@@ -80,6 +80,23 @@ final class MSCReceiverTests: XCTestCase {
 
     // MARK: - Settings
 
+    func test_hasReceived_staysTrueAfterClear() async throws {
+        let (console, port) = try startReceiving()
+        XCTAssertFalse(receiver.hasReceived)
+        console.send(go(1), to: port)
+        try await wait(until: !receiver.entries.isEmpty, "the first message")
+        receiver.clear()
+        XCTAssertTrue(receiver.hasReceived)
+    }
+
+    func test_onlyFailuresThatCanPass_offerARetry() {
+        XCTAssertTrue(MSCReceiver.Status.failed(.portInUse(6004)).canRetry)
+        XCTAssertTrue(MSCReceiver.Status.failed(.system("")).canRetry)
+        XCTAssertFalse(MSCReceiver.Status.failed(.invalidPort).canRetry)
+        XCTAssertFalse(MSCReceiver.Status.listening(port: 6004).canRetry)
+        XCTAssertFalse(MSCReceiver.Status.off.canRetry)
+    }
+
     func test_changingThePort_movesTheReceiver() async throws {
         let first = try LoopbackUDP.freePort()
         let second = try LoopbackUDP.freePort()
