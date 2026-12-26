@@ -112,6 +112,20 @@ final class MSCReceiverTests: XCTestCase {
         try await wait(until: (try? LoopbackUDP(port: port)) != nil, "port \(port) to be released")
     }
 
+    func test_storedSettings_defaultToOff() throws {
+        let name = "MSCReceiverTests"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        receiver.applyStoredSettings(defaults)
+        XCTAssertEqual(receiver.status, .off)
+
+        let port = try LoopbackUDP.freePort()
+        defaults.set(true, forKey: MSCReceiverSettings.enabledKey)
+        defaults.set(port, forKey: MSCReceiverSettings.portKey)
+        receiver.applyStoredSettings(defaults)
+        XCTAssertEqual(receiver.status, .listening(port: port))
+    }
+
     // MARK: - Errors
 
     func test_portHeldByAnotherApp_isReported_andRetryWorks() throws {

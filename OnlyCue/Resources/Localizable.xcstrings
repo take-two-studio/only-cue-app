@@ -731,6 +731,16 @@
         }
       }
     },
+    "Could not listen: %@": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法監聽：%@"
+          }
+        }
+      }
+    },
     "Couldn't check for updates": {
       "localizations": {
         "zh-Hant": {
@@ -1521,6 +1531,16 @@
         }
       }
     },
+    "Listening on port %@": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在監聽埠 %@"
+          }
+        }
+      }
+    },
     "LTC": {
       "localizations": {
         "zh-Hant": {
@@ -1791,6 +1811,36 @@
         }
       }
     },
+    "MSC Monitor": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MSC 監視器"
+          }
+        }
+      }
+    },
+    "MSC Monitor…": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MSC 監視器…"
+          }
+        }
+      }
+    },
+    "MSC port": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MSC 埠"
+          }
+        }
+      }
+    },
     "Mute LTC": {
       "localizations": {
         "zh-Hant": {
@@ -1847,6 +1897,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "下一個 Cue"
+          }
+        }
+      }
+    },
+    "No Executor": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "沒有 Executor"
           }
         }
       }
@@ -2011,6 +2071,16 @@
         }
       }
     },
+    "Not listening": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未在監聽"
+          }
+        }
+      }
+    },
     "Note Overlay Appearance": {
       "localizations": {
         "zh-Hant": {
@@ -2077,6 +2147,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "好"
+          }
+        }
+      }
+    },
+    "On the console, open Setup → Console → MIDI Show Control. Set MSC Out to Ethernet with the same port, and Exec to Exec.Page. macOS may ask to allow incoming connections.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 console 上開啟 Setup → Console → MIDI Show Control，將 MSC Out 設為 Ethernet 並使用相同的埠，Exec 設為 Exec.Page。macOS 可能會詢問是否允許連入連線。"
           }
         }
       }
@@ -2301,6 +2381,16 @@
         }
       }
     },
+    "Port %@ is in use by another app": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "埠 %@ 正被其他 App 使用"
+          }
+        }
+      }
+    },
     "Position": {
       "localizations": {
         "zh-Hant": {
@@ -2427,6 +2517,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "唯讀 — 演出模式"
+          }
+        }
+      }
+    },
+    "Receive from grandMA2": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "從 grandMA2 接收"
+          }
+        }
+      }
+    },
+    "Receive MSC from grandMA2": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接收來自 grandMA2 的 MSC"
+          }
+        }
+      }
+    },
+    "Receiving is off — enable it in Settings → grandMA2.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接收已關閉 — 請在「設定 → grandMA2」中啟用。"
           }
         }
       }
@@ -3217,6 +3337,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "OSC 伺服器已關閉 — 請在「設定 → OSC」中啟用。"
+          }
+        }
+      }
+    },
+    "The port must be between 1 and 65535": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "埠號必須介於 1 到 65535"
           }
         }
       }

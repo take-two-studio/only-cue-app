@@ -32,6 +32,8 @@ struct OnlyCueApp: App {
             UITestWindowFrameHandler.applyIfRequested()
             UITestSeedHandler.openSeededDocumentIfRequested()
             #endif
+            // After the UI-test reset, so a test never starts with it on.
+            MSCReceiver.shared.applyStoredSettings()
         }
     }
 
