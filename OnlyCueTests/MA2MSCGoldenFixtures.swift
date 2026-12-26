@@ -47,10 +47,21 @@ struct MA2MSCParseCase {
         Self("bytes after the end marker", MSCCapture.goCue6 + Data([0, 0xF7]))
     ]
 
+    /// The captured Go for cue 6 with one byte changed.
+    private static func replacing(_ offset: Int, with byte: UInt8) -> Data {
+        var data = MSCCapture.goCue6
+        data[offset] = byte
+        return data
+    }
+
     private static let rejected: [Self] = [
         Self("empty", Data()),
         Self("header only", Data(MSCPack.header)),
         Self("no end marker", MSCCapture.goCue6.dropLast()),
+        Self("wrong first header byte", replacing(0, with: 0x48)),
+        Self("wrong last header byte", replacing(7, with: 0x01)),
+        Self("no SysEx start", replacing(12, with: 0x70)),
+        Self("not real-time SysEx", replacing(13, with: 0x7E)),
         Self("not MSC", MSCPack.datagram(sysEx: [0xF0, 0x7F, 0x7F, 0x06, 0x7F, 0x01, 0x36, 0xF7])),
         Self("timed go without a cue", MSCPack.command(0x04, [0, 0, 5])),
         go("empty cue", []),

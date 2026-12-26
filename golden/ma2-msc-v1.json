@@ -1354,6 +1354,22 @@
       "name" : "no end marker"
     },
     {
+      "datagram" : "SE1BAE1TQwAeAAAA8H9/An8BNi4wMDAAMS4xMDj3",
+      "name" : "wrong first header byte"
+    },
+    {
+      "datagram" : "R01BAE1TQwEeAAAA8H9/An8BNi4wMDAAMS4xMDj3",
+      "name" : "wrong last header byte"
+    },
+    {
+      "datagram" : "R01BAE1TQwAeAAAAcH9/An8BNi4wMDAAMS4xMDj3",
+      "name" : "no SysEx start"
+    },
+    {
+      "datagram" : "R01BAE1TQwAeAAAA8H5/An8BNi4wMDAAMS4xMDj3",
+      "name" : "not real-time SysEx"
+    },
+    {
       "datagram" : "R01BAE1TQwAUAAAA8H9/Bn8BNvc=",
       "name" : "not MSC"
     },
