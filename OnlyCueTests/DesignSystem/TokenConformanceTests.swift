@@ -21,7 +21,7 @@ final class TokenConformanceTests: XCTestCase {
         // deliberately not listed: it carries pre-existing literals (a 34pt clock
         // face, 4/6pt padding) that predate this gate, and refactoring them belongs
         // to its own change rather than to the timecode-output pills.
-        "MTCStatusPill.swift", "LTCStatusPill.swift"
+        "MTCStatusPill.swift", "LTCStatusPill.swift", "MA2FollowPill.swift"
     ]
 
     /// Patterns that indicate a raw literal where a `DS.*` token belongs.
