@@ -122,7 +122,10 @@ public sealed class WorkspaceLayoutStore
     /// leaves the presets alone — a preset is a snapshot.</summary>
     public void RecordLiveLayout(WorkspaceLayout layout) => Apply(State.WithMostRecentLayout(layout));
 
-    public void ResetToDefault() => Apply(WorkspaceState.Default);
+    /// <summary>Selects the built-in Default arrangement. Saved presets stay:
+    /// removing one is <see cref="Delete"/>'s job (#894).</summary>
+    public void ResetToDefault() =>
+        Apply(new WorkspaceState(State.Presets, WorkspaceLayout.DefaultName, WorkspaceLayout.Default));
 
     public void Reload()
     {

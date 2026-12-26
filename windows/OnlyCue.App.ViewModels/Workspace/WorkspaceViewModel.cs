@@ -167,7 +167,7 @@ public sealed class WorkspaceViewModel : ObservableObject, IDisposable
         ApplyLayout(preset);
     }
 
-    /// <summary>Drops every user preset and restores the Default arrangement.</summary>
+    /// <summary>Restores the Default arrangement; saved workspaces stay (#894).</summary>
     public void ResetToDefault()
     {
         _store.ResetToDefault();
