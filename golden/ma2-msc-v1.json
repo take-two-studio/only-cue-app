@@ -36,7 +36,7 @@
               "time" : "10.0"
             },
             {
-              "number" : "1.3",
+              "number" : "1.001",
               "time" : "20.0"
             },
             {
@@ -86,7 +86,7 @@
               "time" : "10.0"
             },
             {
-              "number" : "1.3",
+              "number" : "1.001",
               "time" : "20.0"
             },
             {
@@ -135,7 +135,7 @@
               "time" : "10.0"
             },
             {
-              "number" : "1.3",
+              "number" : "1.001",
               "time" : "20.0"
             },
             {
@@ -152,7 +152,7 @@
     },
     {
       "active" : "B",
-      "datagram" : "R01BAE1TQwAeAAAA8H9/An8BMS4zMDAAMS4xMDL3",
+      "datagram" : "R01BAE1TQwAeAAAA8H9/An8BMS4wMDEAMS4xMDL3",
       "framerate" : "30",
       "isPlaying" : false,
       "name" : "inexact binary cue number",
@@ -185,7 +185,7 @@
               "time" : "10.0"
             },
             {
-              "number" : "1.3",
+              "number" : "1.001",
               "time" : "20.0"
             },
             {
@@ -196,6 +196,44 @@
           "executor" : 1,
           "id" : "B",
           "page" : 102,
+          "startTimecodeFrames" : 0
+        }
+      ]
+    },
+    {
+      "active" : "A",
+      "datagram" : "R01BAE1TQwAeAAAA8H9/An8BMS4wMDAAMi4xMDH3",
+      "framerate" : "30",
+      "isPlaying" : false,
+      "name" : "same page, another executor",
+      "outcome" : {
+        "song" : "B",
+        "time" : "20.0"
+      },
+      "position" : "0.0",
+      "songs" : [
+        {
+          "cues" : [
+            {
+              "number" : "1.0",
+              "time" : "10.0"
+            }
+          ],
+          "executor" : 1,
+          "id" : "A",
+          "page" : 101,
+          "startTimecodeFrames" : 0
+        },
+        {
+          "cues" : [
+            {
+              "number" : "1.0",
+              "time" : "20.0"
+            }
+          ],
+          "executor" : 2,
+          "id" : "B",
+          "page" : 101,
           "startTimecodeFrames" : 0
         }
       ]
@@ -234,7 +272,7 @@
               "time" : "10.0"
             },
             {
-              "number" : "1.3",
+              "number" : "1.001",
               "time" : "20.0"
             },
             {
@@ -283,7 +321,7 @@
               "time" : "10.0"
             },
             {
-              "number" : "1.3",
+              "number" : "1.001",
               "time" : "20.0"
             },
             {
@@ -332,7 +370,7 @@
               "time" : "10.0"
             },
             {
-              "number" : "1.3",
+              "number" : "1.001",
               "time" : "20.0"
             },
             {
@@ -404,7 +442,7 @@
               "time" : "10.0"
             },
             {
-              "number" : "1.3",
+              "number" : "1.001",
               "time" : "20.0"
             },
             {
@@ -424,7 +462,7 @@
       "datagram" : "R01BAE1TQwAeAAAA8H9/An8BMC4wMDAAMS4xMDH3",
       "framerate" : "30",
       "isPlaying" : false,
-      "name" : "cue zero and an unnumbered cue",
+      "name" : "cue zero never matches",
       "outcome" : {
         "ignored" : "noCue"
       },
@@ -434,6 +472,10 @@
           "cues" : [
             {
               "time" : "5.0"
+            },
+            {
+              "number" : "0.0",
+              "time" : "6.0"
             }
           ],
           "executor" : 1,
@@ -576,7 +618,7 @@
               "time" : "10.0"
             },
             {
-              "number" : "1.3",
+              "number" : "1.001",
               "time" : "20.0"
             },
             {
@@ -625,7 +667,7 @@
               "time" : "10.0"
             },
             {
-              "number" : "1.3",
+              "number" : "1.001",
               "time" : "20.0"
             },
             {
@@ -674,7 +716,7 @@
               "time" : "10.0"
             },
             {
-              "number" : "1.3",
+              "number" : "1.001",
               "time" : "20.0"
             },
             {
@@ -724,7 +766,7 @@
               "time" : "10.0"
             },
             {
-              "number" : "1.3",
+              "number" : "1.001",
               "time" : "20.0"
             },
             {
@@ -774,7 +816,7 @@
               "time" : "10.0"
             },
             {
-              "number" : "1.3",
+              "number" : "1.001",
               "time" : "20.0"
             },
             {
@@ -823,7 +865,7 @@
               "time" : "10.0"
             },
             {
-              "number" : "1.3",
+              "number" : "1.001",
               "time" : "20.0"
             },
             {
@@ -878,6 +920,216 @@
     },
     {
       "active" : "A",
+      "datagram" : "R01BAE1TQwAeAAAA8H9/An8BMS4wMDAAMS4xMDL3",
+      "framerate" : "24",
+      "isPlaying" : true,
+      "name" : "start timecode at 24 fps",
+      "outcome" : {
+        "ignored" : "echo"
+      },
+      "position" : "3610.0",
+      "songs" : [
+        {
+          "cues" : [
+            {
+              "number" : "1.0",
+              "time" : "10.0"
+            }
+          ],
+          "executor" : 1,
+          "id" : "A",
+          "page" : 101,
+          "startTimecodeFrames" : 0
+        },
+        {
+          "cues" : [
+            {
+              "number" : "1.0",
+              "time" : "10.0"
+            }
+          ],
+          "executor" : 1,
+          "id" : "B",
+          "page" : 102,
+          "startTimecodeFrames" : 86400
+        }
+      ]
+    },
+    {
+      "active" : "A",
+      "datagram" : "R01BAE1TQwAeAAAA8H9/An8BMS4wMDAAMS4xMDL3",
+      "framerate" : "25",
+      "isPlaying" : true,
+      "name" : "start timecode at 25 fps",
+      "outcome" : {
+        "ignored" : "echo"
+      },
+      "position" : "3610.0",
+      "songs" : [
+        {
+          "cues" : [
+            {
+              "number" : "1.0",
+              "time" : "10.0"
+            }
+          ],
+          "executor" : 1,
+          "id" : "A",
+          "page" : 101,
+          "startTimecodeFrames" : 0
+        },
+        {
+          "cues" : [
+            {
+              "number" : "1.0",
+              "time" : "10.0"
+            }
+          ],
+          "executor" : 1,
+          "id" : "B",
+          "page" : 102,
+          "startTimecodeFrames" : 90000
+        }
+      ]
+    },
+    {
+      "active" : "A",
+      "datagram" : "R01BAE1TQwAeAAAA8H9/An8BMS4wMDAAMS4xMDL3",
+      "framerate" : "30df",
+      "isPlaying" : true,
+      "name" : "start timecode at 30 fps drop-frame",
+      "outcome" : {
+        "ignored" : "echo"
+      },
+      "position" : "3610.0",
+      "songs" : [
+        {
+          "cues" : [
+            {
+              "number" : "1.0",
+              "time" : "10.0"
+            }
+          ],
+          "executor" : 1,
+          "id" : "A",
+          "page" : 101,
+          "startTimecodeFrames" : 0
+        },
+        {
+          "cues" : [
+            {
+              "number" : "1.0",
+              "time" : "10.0"
+            }
+          ],
+          "executor" : 1,
+          "id" : "B",
+          "page" : 102,
+          "startTimecodeFrames" : 108000
+        }
+      ]
+    },
+    {
+      "active" : "A",
+      "datagram" : "R01BAE1TQwAeAAAA8H9/An8BMS4wMDAAMS4xMDL3",
+      "framerate" : "30",
+      "isPlaying" : true,
+      "name" : "both songs start an hour in",
+      "outcome" : {
+        "ignored" : "echo"
+      },
+      "position" : "10.07",
+      "songs" : [
+        {
+          "cues" : [
+            {
+              "number" : "1.0",
+              "time" : "10.0"
+            }
+          ],
+          "executor" : 1,
+          "id" : "A",
+          "page" : 101,
+          "startTimecodeFrames" : 108000
+        },
+        {
+          "cues" : [
+            {
+              "number" : "1.0",
+              "time" : "10.0"
+            }
+          ],
+          "executor" : 1,
+          "id" : "B",
+          "page" : 102,
+          "startTimecodeFrames" : 108000
+        },
+        {
+          "cues" : [
+            {
+              "number" : "1.0",
+              "time" : "10.0"
+            }
+          ],
+          "executor" : 1,
+          "id" : "C",
+          "page" : 103,
+          "startTimecodeFrames" : 0
+        }
+      ]
+    },
+    {
+      "active" : "A",
+      "datagram" : "R01BAE1TQwAeAAAA8H9/An8BMS4wMDAAMS4xMDP3",
+      "framerate" : "30",
+      "isPlaying" : true,
+      "name" : "only the playing song starts an hour in",
+      "outcome" : {
+        "song" : "C",
+        "time" : "10.0"
+      },
+      "position" : "10.07",
+      "songs" : [
+        {
+          "cues" : [
+            {
+              "number" : "1.0",
+              "time" : "10.0"
+            }
+          ],
+          "executor" : 1,
+          "id" : "A",
+          "page" : 101,
+          "startTimecodeFrames" : 108000
+        },
+        {
+          "cues" : [
+            {
+              "number" : "1.0",
+              "time" : "10.0"
+            }
+          ],
+          "executor" : 1,
+          "id" : "B",
+          "page" : 102,
+          "startTimecodeFrames" : 108000
+        },
+        {
+          "cues" : [
+            {
+              "number" : "1.0",
+              "time" : "10.0"
+            }
+          ],
+          "executor" : 1,
+          "id" : "C",
+          "page" : 103,
+          "startTimecodeFrames" : 0
+        }
+      ]
+    },
+    {
+      "active" : "A",
       "datagram" : "R01BAE1TQwAeAAAA8H9/An8BMS4wMDAAMS4xMDH3",
       "framerate" : "30",
       "isPlaying" : false,
@@ -911,7 +1163,7 @@
               "time" : "10.0"
             },
             {
-              "number" : "1.3",
+              "number" : "1.001",
               "time" : "20.0"
             },
             {
@@ -958,6 +1210,14 @@
       "name" : "captured pause"
     },
     {
+      "datagram" : "R01BAE1TQwAXAAAA8H9/An8GAGx/f/c=",
+      "message" : {
+        "command" : 6,
+        "kind" : "other"
+      },
+      "name" : "captured set"
+    },
+    {
       "datagram" : "R01BAE1TQwAeAAAA8H9/An8KMC4wMDAAMS4xMDj3",
       "message" : {
         "command" : 10,
@@ -966,15 +1226,7 @@
       "name" : "captured off"
     },
     {
-      "datagram" : "R01BAE1TQwAXAAAA8H9/An8GAQB/f/c=",
-      "message" : {
-        "command" : 6,
-        "kind" : "other"
-      },
-      "name" : "set carries binary data"
-    },
-    {
-      "datagram" : "R01BAE1TQwAjAAAA8H9/An8EAAAFAAA3LjAwMAAxLjEwOPc=",
+      "datagram" : "R01BAE1TQwAjAAAA8H9/An8EAAAFADE3LjAwMAAxLjEwOPc=",
       "message" : {
         "cueThousandths" : 7000,
         "executor" : 1,
@@ -1058,6 +1310,16 @@
         "page" : 108
       },
       "name" : "cue zero"
+    },
+    {
+      "datagram" : "R01BAE1TQwAeAAAA8H8FAgEBNi4wMDAAMS4xMDj3",
+      "message" : {
+        "cueThousandths" : 6000,
+        "executor" : 1,
+        "kind" : "go",
+        "page" : 108
+      },
+      "name" : "another device and format"
     },
     {
       "datagram" : "R01BAE1TQwAfAAAA8H9/An8BNi4wMDAAMS4xMDj3",

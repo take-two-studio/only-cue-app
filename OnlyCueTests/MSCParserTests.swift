@@ -17,13 +17,14 @@ final class MSCParserTests: XCTestCase {
         XCTAssertEqual(MSCParser.parse(MSCCapture.pause), .other(command: 0x02))
         XCTAssertEqual(MSCParser.parse(MSCCapture.off), .other(command: 0x0A))
         // Set carries binary data, which must not be read as a cue.
-        XCTAssertEqual(MSCParser.parse(MSCPack.command(0x06, [1, 0, 0x7F, 0x7F])), .other(command: 0x06))
+        XCTAssertEqual(MSCParser.parse(MSCCapture.set), .other(command: 0x06))
     }
 
     // MARK: - Variants from the manual
 
     func test_timedGo_skipsTheFadeTime() {
-        let data: [UInt8] = [0, 0, 5, 0, 0] + MSCPack.fields("7.000", "1.108")
+        // The last time byte is also the ASCII digit "1".
+        let data: [UInt8] = [0, 0, 5, 0, 0x31] + MSCPack.fields("7.000", "1.108")
         XCTAssertEqual(MSCParser.parse(MSCPack.command(0x04, data)), .go(cueThousandths: 7000, executor: exec108))
     }
 
@@ -51,6 +52,17 @@ final class MSCParserTests: XCTestCase {
     }
 
     // MARK: - Tolerated
+
+    func test_everyDeviceAndFormat_isAccepted() {
+        for (device, format) in [(0x00, 0x01), (0x05, 0x7F), (0x7F, 0x01), (0x70, 0x02)] as [(UInt8, UInt8)] {
+            let sysEx = MSCPack.sysEx(device: device, format: format, command: 0x01, MSCPack.fields("6.000", "1.108"))
+            XCTAssertEqual(
+                MSCParser.parse(MSCPack.datagram(sysEx: sysEx)),
+                .go(cueThousandths: 6000, executor: exec108),
+                "device \(device), format \(format)"
+            )
+        }
+    }
 
     /// The manual's own examples are one byte off.
     func test_wrongLengthField_isIgnored() {
