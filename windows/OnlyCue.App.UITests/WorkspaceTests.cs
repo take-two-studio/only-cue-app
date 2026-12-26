@@ -71,7 +71,7 @@ public sealed class WorkspaceTests
     }
 
     [UiFact]
-    public void ViewMenu_HasTheWorkspaceSubmenu_AndSaveAsAddsAPreset()
+    public void ViewMenu_SaveAsAddsAWorkspace_AndResetKeepsIt()
     {
         using var app = LaunchNewDocument();
 
@@ -89,6 +89,10 @@ public sealed class WorkspaceTests
         field!.AsTextBox().Text = "Focus";
         FindAnywhere(app, "PrimaryButton")!.Click();
         Assert.True(app.WaitUntil(() => app.TryFind("workspaceNameSheet", TimeSpan.FromMilliseconds(300)) is null));
+
+        OpenWorkspaceMenu(app);
+        Assert.NotNull(FindAnywhere(app, "workspacePreset.Focus"));
+        FindAnywhere(app, "workspaceResetMenuItem")!.Click();
 
         OpenWorkspaceMenu(app);
         Assert.NotNull(FindAnywhere(app, "workspacePreset.Focus"));
