@@ -18,6 +18,14 @@ final class MSCReceiver {
         case off
         case listening(port: Int)
         case failed(Failure)
+
+        /// Whether applying the same settings again could work.
+        var canRetry: Bool {
+            switch self {
+            case .failed(.portInUse), .failed(.system): true
+            case .failed(.invalidPort), .off, .listening: false
+            }
+        }
     }
 
     enum Failure: Equatable {
@@ -33,6 +41,9 @@ final class MSCReceiver {
     private(set) var status = Status.off
     /// Newest first.
     private(set) var entries: [MSCMonitorEntry] = []
+
+    /// Whether anything has arrived since launch, so the network lets messages in.
+    var hasReceived: Bool { nextEntryID > 0 }
 
     @ObservationIgnored private let bindAddress: in_addr_t
     @ObservationIgnored private var source: DispatchSourceRead?
