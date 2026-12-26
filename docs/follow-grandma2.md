@@ -20,10 +20,12 @@ The console reports its cues as MIDI Show Control (MSC) over Ethernet. OnlyCue o
 
 1. Connect the Mac to the console's network, in the same subnet.
 2. Open **Settings → grandMA2** and turn on receiving. The port must match the console's.
-3. Give each song an executor in **Send to grandMA2**. OnlyCue finds the song by that executor, and the cue by its number.
+3. Send each song to the console with **Send to grandMA2**, with an executor filled in. OnlyCue finds the song by that executor, and the cue by its number. The executor is saved with the song only once the push succeeds, or when you export the plugin.
 4. Click **Follow MA2** under the clock.
 
-Follow MA2 is off every time a document opens, so a console on the network cannot move anything until you turn it on. It works in Cue, Lyric and Show modes. One document follows at a time: turning it on in a second window turns it off in the first.
+> A push replaces the sequence in the slot you choose. If the show is already programmed, push to an empty sequence slot, or work on a copy of the showfile.
+
+Follow MA2 is off every time a document opens, so a console on the network cannot move anything until you turn it on. It works in Cue, Lyric and Show modes. One document follows at a time: turning it on in a second window turns it off in the first. It keeps working while the main window is collapsed to the Mini Player.
 
 ## What the console does to OnlyCue
 
@@ -33,7 +35,9 @@ Follow MA2 is off every time a document opens, so a console on the network canno
 | Pause, Continue, Off | Nothing |
 | A cue within half a second of the current timecode, while playing | Nothing |
 
-The last row keeps playback smooth when OnlyCue's own timecode drives the console: every cue the console fires comes back as a Go, and following it would pull playback back a little each time. While paused, a Go on the cue under the playhead starts playback.
+The last row keeps playback smooth when OnlyCue's own timecode drives the console: every cue the console fires comes back as a Go, and following it would pull playback back a little each time. The same goes for a cue that playback passed less than half a second before you paused or moved away.
+
+While paused, a Go on the cue under the playhead starts playback. Pausing while OnlyCue is still opening the other song keeps it paused at the cue.
 
 ## The button
 
@@ -52,10 +56,10 @@ Open **Tools → MSC Monitor…** and run a cue on the console. The monitor list
 |---|---|
 | Follow MA2 is off | Click **Follow MA2** under the clock. |
 | Set MSC Out Exec to Exec.Page on the console | Change **Exec** in the console's MSC settings. |
-| No song on this Executor | Set the song's executor in Send to grandMA2. |
+| No song on this Executor | Send the song to the console again with this executor. The executor is saved only when the push succeeds. |
 | Several songs on this Executor | Give each song its own executor, or select the right song first. |
 | No such Cue in the song | Check the cue number. Cues without a number are never matched. |
-| Already at this Cue | Nothing is wrong: playback is already there. |
+| Ignored: close to the current timecode | Normal when it is the cue that is playing. If it is a cue of another song, the two songs' timecodes overlap: give each song its own start timecode. |
 
 If the monitor stays empty:
 

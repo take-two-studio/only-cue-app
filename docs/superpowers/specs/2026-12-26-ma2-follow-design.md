@@ -112,7 +112,13 @@ current timecode, where timecode is the clip's start timecode plus position.
 - While a song load or seek is in progress, the pending target is used as the
   current position.
 
-Cost: a deliberate Go to a cue within 0.5 s of the current timecode does nothing.
+- The console answers after the cue, so playback may have paused (Pause at Each
+  Cue) or moved away by then. For 0.5 s, the position it left counts as well.
+- While the window is loading another song, the player's position does not count:
+  it still belongs to the song before.
+
+Cost: a deliberate Go to a cue within 0.5 s of the current timecode, or of the
+position playback left in the last 0.5 s, does nothing.
 
 Limit: the comparison does not wrap at 24 hours, but LTC output does. After a
 song crosses midnight, another song's echo can still switch to it.
@@ -123,6 +129,8 @@ song crosses midnight, another song's echo can still switch to it.
 - Other song: set the active item through `CueCommands`, load it, seek, then play.
   Playback must not start at the old or default position first.
 - A newer Go replaces one still in progress.
+- Pausing before the landing keeps it paused at the cue. Play pressed before the
+  landing does not start the old song.
 - A missing media file shows the existing relink alert.
 
 ## Architecture

@@ -238,7 +238,7 @@ The console broadcasts MIDI Show Control over Ethernet when a cue runs. OnlyCue 
 
 The parser and the decision are pinned by `golden/ma2-msc-v1.json` for the Windows app (#899).
 
-While a jump is in progress the player still reports the old song and position, so the jump's target stands in for both in the echo guard. A newer Go for the same song only changes the target; one for another song calls the first off.
+While a jump is in progress the player still reports the old song and position, so the jump's target stands in for both in the echo guard. A newer Go for the same song only changes the target; one for another song calls the first off. `PlayerEngine.hold()` / `release()` put off `play()` until the landing, and `seek(to:isJump:)` makes the LTC output re-cue however short the move.
 
 ## Timeline breakdown view
 
