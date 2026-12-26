@@ -135,7 +135,7 @@ song crosses midnight, another song's echo can still switch to it.
 | Follow owner | `MA2/MA2FollowCoordinator.swift` | Which document follows; not saved |
 | Host | `UI/MA2FollowHost.swift` | Runs the decision, drives the player |
 | Settings | `UI/MA2SettingsView.swift` | Enable + port, in the existing grandMA2 pane |
-| Button | `UI/MA2FollowPill.swift` | Beside the LTC / MTC pills in `PlayheadClockHeader` |
+| Button | `UI/MA2FollowPill.swift` | Under the clock in `PlayheadClockHeader`; beside the LTC / MTC pills it would cover the digits at the usual width |
 | Monitor | `UI/MSCMonitorView.swift` | Tools menu; last 50 messages with the action or ignore reason |
 
 An app-level receiver differs from the per-document OSC server (ADR-016) because
