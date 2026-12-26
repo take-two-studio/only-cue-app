@@ -42,6 +42,8 @@ enum SeedKey: String {
     case digitLeadingMediaTypeSelect = "digit-media-typeselect"
     /// A single active stereo clip, a distinct tone per channel and no LTC.
     case splitChannels = "split-channels"
+    /// Two songs sent to different grandMA2 executors (#898).
+    case followMA2 = "follow-ma2"
 
     var launchArgument: String { "--ui-test-seed=\(rawValue)" }
 }

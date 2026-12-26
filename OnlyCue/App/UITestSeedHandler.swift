@@ -105,6 +105,7 @@ enum UITestSeedHandler {
                     ),
                     cues: seed.cues.map { cue($0, types: types) },
                     lyrics: seed.lyrics,
+                    ma2PushTarget: seed.executor.map(pushTarget),
                     colorHex: seed.colorHex
                 )
             )
@@ -116,6 +117,17 @@ enum UITestSeedHandler {
             cuePointTypes: types,
             items: items,
             activeItemID: activeID ?? items.first?.id
+        )
+    }
+
+    private static func pushTarget(page: Int, number: Int) -> MA2PushTarget {
+        MA2PushTarget(
+            sequenceSlot: 1,
+            timecodeSlot: 1,
+            executorPage: page,
+            executorNumber: number,
+            timecodeCommand: .goto,
+            includedTypeIDs: []
         )
     }
 

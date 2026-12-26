@@ -55,6 +55,8 @@ extension UITestSeedHandler {
         var lyrics: Lyrics = .empty
         /// The user's colour tag (#782); `nil` leaves the clip untagged.
         var colorHex: String?
+        /// The grandMA2 executor the song was sent to (#898).
+        var executor: (page: Int, number: Int)?
     }
 
     /// The cue-point-type palette for a seed. The populated `set-list-act-i`
@@ -139,6 +141,20 @@ extension UITestSeedHandler {
                 ItemSeed(displayName: "Interlude.wav", kind: .audio, duration: 30, fixture: clip),
                 ItemSeed(displayName: "Finale.wav", kind: .audio, duration: 30, fixture: clip, colorHex: palette[5])
             ]
+        case "follow-ma2":
+            // Two songs on different executors, for following the console (#898).
+            let cues = [CueSpec(time: 5, cueNumber: 1), CueSpec(time: 15, cueNumber: 2)]
+            return [("Song A", 108), ("Song B", 104)].map { name, page in
+                ItemSeed(
+                    displayName: name,
+                    kind: .audio,
+                    duration: 30,
+                    fixture: .silentAudioShort,
+                    isActive: name == "Song A",
+                    cues: cues,
+                    executor: (page, 1)
+                )
+            }
         case "split-channels":
             // A single active stereo clip so the preview pane can render the
             // per-channel waveform lanes (#720) for the Figma split-channel
