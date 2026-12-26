@@ -7,6 +7,8 @@ struct MSCMonitorEntry: Identifiable, Equatable {
     /// The console's IP address.
     let sender: String
     let message: MSCMessage
+    /// What Follow MA2 did with it. `nil` when no document was following.
+    var decision: MA2FollowDecision?
 
     var timeText: String { Self.timeFormatter.string(from: date) }
 
@@ -27,6 +29,25 @@ struct MSCMonitorEntry: Identifiable, Equatable {
         guard case .go(_, let executor) = message else { return "" }
         guard let executor else { return String(localized: "No Executor") }
         return "Exec \(executor.page).\(executor.number)"
+    }
+
+    var isJump: Bool {
+        if case .seekAndPlay = decision { true } else { false }
+    }
+
+    /// Empty for commands other than Go, which are never followed.
+    var resultText: String {
+        guard case .go = message else { return "" }
+        return switch decision {
+        case nil: String(localized: "Follow MA2 is off")
+        case .seekAndPlay: String(localized: "Jumping to the Cue")
+        case .ignore(.notGo): ""
+        case .ignore(.noExecutor): String(localized: "Set MSC Out Exec to Exec.Page on the console")
+        case .ignore(.noSong): String(localized: "No song on this Executor")
+        case .ignore(.ambiguousSong): String(localized: "Several songs on this Executor")
+        case .ignore(.noCue): String(localized: "No such Cue in the song")
+        case .ignore(.echo): String(localized: "Ignored: close to the current timecode")
+        }
     }
 
     /// MSC names, except `0A`: the standard calls it Reset, but grandMA2 sends it for Off.

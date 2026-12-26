@@ -112,7 +112,13 @@ current timecode, where timecode is the clip's start timecode plus position.
 - While a song load or seek is in progress, the pending target is used as the
   current position.
 
-Cost: a deliberate Go to a cue within 0.5 s of the current timecode does nothing.
+- The console answers after the cue, so playback may have paused (Pause at Each
+  Cue) or moved away by then. For 0.5 s, the position it left counts as well.
+- While the window is loading another song, the player's position does not count:
+  it still belongs to the song before.
+
+Cost: a deliberate Go to a cue within 0.5 s of the current timecode, or of the
+position playback left in the last 0.5 s, does nothing.
 
 Limit: the comparison does not wrap at 24 hours, but LTC output does. After a
 song crosses midnight, another song's echo can still switch to it.
@@ -123,6 +129,12 @@ song crosses midnight, another song's echo can still switch to it.
 - Other song: set the active item through `CueCommands`, load it, seek, then play.
   Playback must not start at the old or default position first.
 - A newer Go replaces one still in progress.
+- Pausing before the landing keeps it paused at the cue. Play pressed before the
+  landing does not start the old song. A seek before the landing replaces it.
+  After such a seek, turning Follow MA2 off does not undo the jump.
+- Cues that the old position still passes before the landing do not trigger Pause
+  at Each Cue.
+- MTC sends nothing until the active song is the one loaded.
 - A missing media file shows the existing relink alert.
 
 ## Architecture
@@ -135,7 +147,7 @@ song crosses midnight, another song's echo can still switch to it.
 | Follow owner | `MA2/MA2FollowCoordinator.swift` | Which document follows; not saved |
 | Host | `UI/MA2FollowHost.swift` | Runs the decision, drives the player |
 | Settings | `UI/MA2SettingsView.swift` | Enable + port, in the existing grandMA2 pane |
-| Button | `UI/MA2FollowPill.swift` | Beside the LTC / MTC pills in `PlayheadClockHeader` |
+| Button | `UI/MA2FollowPill.swift` | Under the clock in `PlayheadClockHeader`; beside the LTC / MTC pills it would cover the digits at the usual width |
 | Monitor | `UI/MSCMonitorView.swift` | Tools menu; last 50 messages with the action or ignore reason |
 
 An app-level receiver differs from the per-document OSC server (ADR-016) because
@@ -159,7 +171,7 @@ its own ADR when implemented.
 | Off | Not following |
 | On | Following |
 | Unavailable | Receiving is disabled in Settings; clicking opens Settings |
-| Error | The port could not be opened; the reason is shown |
+| Error | The port could not be opened; the reason is shown. Following has stopped |
 
 ## Setup and troubleshooting documentation
 

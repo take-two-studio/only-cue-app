@@ -43,20 +43,6 @@ extension DocumentView {
         }
     }
 
-    /// Loads the active media item and plays it, posting a relink alert on
-    /// failure. The production reload-and-play seam shared by Auto-Next
-    /// (`handleMediaDidReachEnd`) and manual song stepping (#753).
-    func reloadActiveAndPlay() async {
-        do {
-            try await MediaImporter.loadActive(into: document, engine: engine, documentDirectory: documentDirectory)
-            engine.play()
-        } catch {
-            if let item = document.model.activeItem {
-                pendingAlert = .relink(itemID: item.id, displayName: item.media.displayName)
-            }
-        }
-    }
-
     /// Whether a previous / next song exists to step to (#753). Drives the
     /// transport's song-button disabled state — list-position only, independent
     /// of the playhead, so it is computed from the model rather than the engine.

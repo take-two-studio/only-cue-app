@@ -17,6 +17,8 @@ struct MiniPlayerHostView: View {
     /// Shared seek-task box — owned by `DocumentView` so the key monitor and
     /// the host buttons use one `SeekTaskBox`, preventing overlapping seeks (#743).
     let seekBox: SeekTaskBox
+    /// Steps to another song and plays it, as the main window does (#753).
+    let onStepSong: (MediaItem.PlayheadStep) -> Void
 
     var body: some View {
         let actions = MiniPlaybackActions(
@@ -37,12 +39,12 @@ struct MiniPlayerHostView: View {
         )
         MiniPlayerView(
             model: model,
-            isPlaying: engine.isPlaying,
+            isPlaying: engine.isPlayingOrStarting,
             onPlayPause: { actions.playPause() },
             onPrevCue: { actions.stepCue(.previous) },
             onNextCue: { actions.stepCue(.next) },
-            onPrevSong: { stepSong(.previous) },
-            onNextSong: { stepSong(.next) },
+            onPrevSong: { onStepSong(.previous) },
+            onNextSong: { onStepSong(.next) },
             onGo: { actions.go() },
             onSeek: { actions.seek(toFraction: $0) },
             canPrevSong: CueCommands.canStepSong(.previous, activeID: document.model.activeItemID, in: document.model.items),
@@ -61,25 +63,4 @@ struct MiniPlayerHostView: View {
             typeID: context.showGoTypeID
         ) != nil
     }
-
-    /// Prev/next-song: switch media item and play immediately (#753) — routes
-    /// through `CueCommands`, mirroring `DocumentView.stepSong`. Relink failures
-    /// surface in the main window; the mini player just stays put.
-    private func stepSong(_ direction: MediaItem.PlayheadStep) {
-        Task {
-            await CueCommands.stepMediaAndPlay(
-                direction,
-                document: document,
-                reloadAndPlay: { _ in
-                    do {
-                        try await MediaImporter.loadActive(into: document, engine: engine)
-                        engine.play()
-                    } catch {
-                        // No relink UI in the mini panel — leave state unchanged.
-                    }
-                }
-            )
-        }
-    }
-
 }

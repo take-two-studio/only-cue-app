@@ -77,4 +77,21 @@ final class PlayerEngineTests: XCTestCase {
 
         XCTAssertEqual(engine.duration, 3.0, accuracy: 0.1)
     }
+
+    // MARK: - Holding (#898)
+
+    /// The length of a song is read after it is put in the player.
+    func test_aLengthReadDuringAHold_doesNotReplaceTheNextSongs() async throws {
+        let url = try SilentAudioFixture.makeWAV(duration: 2)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let engine = PlayerEngine()
+        let clipID = UUID()
+        let load = Task { await engine.load(asset: AVURLAsset(url: url), for: clipID) }
+        while engine.loadedClipID != clipID { await Task.yield() }
+        engine.hold(at: 5, newDuration: 99)
+        await load.value
+        XCTAssertEqual(engine.duration, 99)
+        engine.cancelHold()
+        XCTAssertEqual(engine.duration, 2, accuracy: 0.01)
+    }
 }

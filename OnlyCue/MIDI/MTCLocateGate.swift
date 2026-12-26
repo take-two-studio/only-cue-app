@@ -26,6 +26,14 @@ enum MTCLocateGate {
     /// the port with one Full Frame per pixel. ~10 per second.
     static let minimumLocateInterval: TimeInterval = 0.1
 
+    /// The timecode to send for a player position. `nil` while the active song is
+    /// not the one loaded: the position still belongs to the song before, and the
+    /// two together name a time in neither (#898).
+    static func timecode(at seconds: TimeInterval, loadedClipID: MediaItem.ID?, in model: ProjectModel) -> Timecode? {
+        guard let item = model.activeItem, item.id == loadedClipID else { return nil }
+        return model.timecodeSettings.timecode(atPlaybackSeconds: seconds, forItem: item)
+    }
+
     /// Whether a `currentTime` change during playback is a seek.
     static func isSeekWhilePlaying(from oldValue: TimeInterval, to newValue: TimeInterval) -> Bool {
         abs(newValue - oldValue) > playingSeekEpsilon

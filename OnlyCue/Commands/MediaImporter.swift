@@ -42,14 +42,14 @@ enum MediaImporter {
     /// its cues. Mints a fresh security-scoped bookmark + reads the new file's
     /// duration/kind, replaces the item's `media` in place via the undoable
     /// `CueCommands.relinkMedia`, then reloads the transport if it's active
-    /// (#577). Throws `unsupportedType` for a non-media selection.
+    /// (#577) with `reload`. Throws `unsupportedType` for a non-media selection.
     @MainActor
     static func relinkMedia(
         from url: URL,
         itemID: MediaItem.ID,
         into document: CueListDocument,
-        engine: PlayerEngine,
-        undoManager: UndoManager? = nil
+        undoManager: UndoManager? = nil,
+        reload: @MainActor () async -> Void
     ) async throws {
         guard let kind = mediaKind(for: url) else {
             throw MediaImportError.unsupportedType(filename: url.lastPathComponent)
@@ -69,16 +69,16 @@ enum MediaImporter {
         // different file (#712).
         StripedTimecodeCache.shared.invalidate(itemID)
         CueCommands.clearRememberedLTC(forItemID: itemID, document: document)
-        if document.model.activeItemID == itemID {
-            try await loadActive(into: document, engine: engine)
-        }
+        if document.model.activeItemID == itemID { await reload() }
     }
 
     @MainActor
     static func loadActive(
         into document: CueListDocument,
         engine: PlayerEngine,
-        documentDirectory: URL? = nil
+        documentDirectory: URL? = nil,
+        // Asked again after every wait, before touching the player.
+        isWanted: @escaping @MainActor () -> Bool = { true }
     ) async throws {
         guard let item = document.model.activeItem else {
             await engine.unload()
@@ -88,26 +88,27 @@ enum MediaImporter {
             let resolution = try Bookmarks.resolve(item.media.bookmarkData)
             let asset = AVURLAsset(url: resolution.url)
             _ = try await asset.load(.duration)
-            guard isCurrent(item, in: document) else { return }
+            guard isWanted(), isCurrent(item, in: document) else { return }
             if resolution.isStale {
                 let refreshed = try Bookmarks.create(for: resolution.url)
                 CueCommands.refreshBookmark(itemID: item.id, to: refreshed, in: document)
             }
             await engine.load(asset: asset, for: item.id)
         } catch {
-            guard isCurrent(item, in: document) else { return }
+            guard isWanted(), isCurrent(item, in: document) else { return }
             // The bookmark wouldn't resolve (moved file, or a project opened on
             // another install/version where the security-scoped bookmark is
             // invalid). Before bothering the user, try to re-locate the file at
             // its saved path — which is cached in the bookmark blob (#587). Only
             // rethrow (→ manual relink alert) if that fails too.
-            try await autoRelinkActive(
-                item: item,
-                into: document,
-                engine: engine,
-                documentDirectory: documentDirectory,
-                original: error
+            let candidates = MediaRelocator.candidateURLs(
+                bookmark: item.media.bookmarkData,
+                displayName: item.media.displayName,
+                bundlePath: item.media.bundlePath,
+                documentDirectory: documentDirectory
             )
+            guard let url = MediaRelocator.firstExisting(candidates) else { throw error }
+            try await autoRelinkActive(item: item, to: url, into: document, engine: engine, isWanted: isWanted)
         }
     }
 
@@ -119,28 +120,19 @@ enum MediaImporter {
         !Task.isCancelled && document.model.activeItemID == item.id
     }
 
-    /// Best-effort silent relink: if the media is still at its saved path (or the
-    /// same directory under its known name), re-mint the bookmark and load it.
-    /// Rethrows `original` when the file genuinely can't be found.
+    /// Best-effort silent relink to `url`, where the media was found again:
+    /// re-mints the bookmark and loads it.
     @MainActor
     private static func autoRelinkActive(
         item: MediaItem,
+        to url: URL,
         into document: CueListDocument,
         engine: PlayerEngine,
-        documentDirectory: URL?,
-        original: Error
+        isWanted: @MainActor () -> Bool
     ) async throws {
-        let candidates = MediaRelocator.candidateURLs(
-            bookmark: item.media.bookmarkData,
-            displayName: item.media.displayName,
-            bundlePath: item.media.bundlePath,
-            documentDirectory: documentDirectory
-        )
-        guard let url = MediaRelocator.firstExisting(candidates) else { throw original }
-
         let asset = AVURLAsset(url: url)
         _ = try await asset.load(.duration)
-        guard isCurrent(item, in: document) else { return }
+        guard isWanted(), isCurrent(item, in: document) else { return }
         let refreshed = try Bookmarks.create(for: url)
         CueCommands.refreshBookmark(itemID: item.id, to: refreshed, in: document)
         await engine.load(asset: asset, for: item.id)

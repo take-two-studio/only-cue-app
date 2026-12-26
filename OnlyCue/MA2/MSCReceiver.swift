@@ -34,7 +34,11 @@ final class MSCReceiver {
         case system(String)
     }
 
+    #if DEBUG
+    static let shared = MSCReceiver(bindAddress: UITestMSCHandler.bindAddress)
+    #else
     static let shared = MSCReceiver()
+    #endif
 
     private static let entryLimit = 50
 
@@ -44,6 +48,9 @@ final class MSCReceiver {
 
     /// Whether anything has arrived since launch, so the network lets messages in.
     var hasReceived: Bool { nextEntryID > 0 }
+
+    /// Acts on each message and says what it did, for the monitor.
+    @ObservationIgnored var onMessage: ((MSCMessage) -> MA2FollowDecision?)?
 
     @ObservationIgnored private let bindAddress: in_addr_t
     @ObservationIgnored private var source: DispatchSourceRead?
@@ -96,7 +103,10 @@ final class MSCReceiver {
         do {
             guard let (data, sender) = try UDPSocket.receive(from: descriptor),
                   let message = MSCParser.parse(data) else { return }
-            entries.insert(MSCMonitorEntry(id: nextEntryID, date: .now, sender: sender, message: message), at: 0)
+            let entry = MSCMonitorEntry(
+                id: nextEntryID, date: .now, sender: sender, message: message, decision: onMessage?(message)
+            )
+            entries.insert(entry, at: 0)
             nextEntryID += 1
             if entries.count > Self.entryLimit { entries.removeLast() }
         } catch {

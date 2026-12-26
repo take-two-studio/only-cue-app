@@ -37,8 +37,26 @@ final class PlayerEngine {
     /// outgoing one, so `play()` waits rather than starting that.
     @ObservationIgnored
     private var isPreparing = false
-    @ObservationIgnored
+    /// A `play()` that waits for the next item, or for `release()`.
     private var playsWhenPrepared = false
+
+    /// Counts the seeks made with `isJump`, for `LTCOutputHost`: it leaves its
+    /// generator running through short moves unless one of these caused them.
+    @ObservationIgnored
+    private(set) var jumpCount = 0
+
+    /// Where the player is going, between `hold(at:)` and `release()` (#898).
+    @ObservationIgnored
+    private(set) var heldPosition: TimeInterval?
+    /// Whether someone moved the landing since `hold(at:)`. A `play()` does not
+    /// count: it may belong to a seek from before.
+    @ObservationIgnored
+    private(set) var isHoldTakenOver = false
+    /// The length of the loaded song while `duration` is that of the next one.
+    @ObservationIgnored
+    private var loadedDuration: TimeInterval?
+    /// Whether playback starts at `release()`.
+    var playsWhenReleased: Bool { heldPosition != nil && playsWhenPrepared }
 
     /// User-facing playback rate. Range `[0.1, 3.0]`, snapped to 0.1.
     /// Distinct from `rate`, which reflects `AVPlayer.rate` (0 when paused).
@@ -46,6 +64,9 @@ final class PlayerEngine {
     private(set) var playbackRate: Float = 1.0
 
     var isPlaying: Bool { rate > 0 }
+    /// Also true while a `play()` waits. What `toggle()` and its buttons go by, or
+    /// playback that is about to start could not be stopped.
+    var isPlayingOrStarting: Bool { isPlaying || playsWhenPrepared }
 
     /// Audio-output pipeline latency (seconds) of the current default output
     /// device, refreshed on each `play()`. `PlayheadInterpolator` subtracts it
@@ -118,15 +139,18 @@ final class PlayerEngine {
         player.replaceCurrentItem(with: item)
         loadedClipID = clipID
         loadedItem = item
+        loadedDuration = nil
         rebindEndOfMediaObserver(to: item)
         rate = 0
-        currentTime = 0
-        if playsWhenPrepared {
+        currentTime = heldPosition ?? 0
+        if playsWhenPrepared, heldPosition == nil {
             playsWhenPrepared = false
             play()
         }
         if let cmDuration = try? await asset.load(.duration) {
-            duration = CMTimeGetSeconds(cmDuration)
+            guard generation == loadGeneration else { return }
+            let seconds = CMTimeGetSeconds(cmDuration)
+            if loadedDuration == nil { duration = seconds } else { loadedDuration = seconds }
         }
     }
 
@@ -143,11 +167,12 @@ final class PlayerEngine {
         rate = 0
         currentTime = 0
         duration = 0
+        loadedDuration = nil
     }
 
     func play() {
         wantsToPlay = true
-        guard !isPreparing else {
+        guard !isPreparing, heldPosition == nil else {
             playsWhenPrepared = true
             return
         }
@@ -172,8 +197,58 @@ final class PlayerEngine {
         rate = player.rate
     }
 
+    /// Announces that the player is on its way to `seconds`, to play from there at
+    /// `release()`. Until then `pause()` and `play()` only decide whether it will,
+    /// and `seek(to:)` only changes where: the caller takes the player to
+    /// `heldPosition`.
+    ///
+    /// A stopped player reports that position at once. Playback that is running
+    /// goes on, and reports where it is.
+    ///
+    /// - Parameter newDuration: the length of the song it goes to, if that is not
+    ///   loaded yet.
+    func hold(at seconds: TimeInterval, newDuration: TimeInterval? = nil) {
+        isHoldTakenOver = false
+        wantsToPlay = true
+        playsWhenPrepared = true
+        if let newDuration {
+            loadedDuration = loadedDuration ?? duration
+            duration = newDuration
+        }
+        moveHold(to: seconds)
+    }
+
+    private func moveHold(to seconds: TimeInterval) {
+        heldPosition = seconds
+        if rate == 0 { report(seconds) }
+    }
+
+    func release() {
+        guard heldPosition != nil else { return }
+        heldPosition = nil
+        guard playsWhenPrepared, !isPreparing else { return }
+        playsWhenPrepared = false
+        play()
+    }
+
+    /// Ends the hold without starting playback, and reports what is loaded again.
+    func cancelHold() {
+        guard heldPosition != nil else { return }
+        heldPosition = nil
+        playsWhenPrepared = false
+        wantsToPlay = player.rate > 0
+        report(player.currentTime().seconds)
+        duration = loadedDuration ?? duration
+        loadedDuration = nil
+    }
+
+    private func report(_ seconds: TimeInterval) {
+        currentTime = seconds
+        currentTimeObservedAt = CACurrentMediaTime()
+    }
+
     func toggle() {
-        if rate > 0 { pause() } else { play() }
+        if isPlayingOrStarting { pause() } else { play() }
     }
 
     /// Mute / unmute the player's own audio output. The LTC output path uses this
@@ -183,11 +258,18 @@ final class PlayerEngine {
         player.volume = muted ? 0 : 1
     }
 
-    func seek(to seconds: TimeInterval) async {
+    /// - Parameter isJump: the seek that ends a `hold(at:)`.
+    func seek(to seconds: TimeInterval, isJump: Bool = false) async {
+        if heldPosition != nil, !isJump {
+            isHoldTakenOver = true
+            return moveHold(to: seconds)
+        }
         let target = CMTime(seconds: seconds, preferredTimescale: 600)
         await player.seek(to: target, toleranceBefore: .zero, toleranceAfter: .zero)
-        currentTime = seconds
-        currentTimeObservedAt = CACurrentMediaTime()
+        if isJump { jumpCount += 1 }
+        // A hold that began or moved meanwhile has another position to report.
+        guard heldPosition == nil || (isJump && heldPosition == seconds) else { return }
+        report(seconds)
     }
 
     // MARK: - Playback rate
@@ -213,7 +295,8 @@ final class PlayerEngine {
         // Push to AVPlayer whenever the user has called play() — checking
         // `player.rate > 0` is unreliable because rate lags intent on slow hosts
         // (AVPlayer.rate stays at 0 while the item is still buffering).
-        if wantsToPlay {
+        // Not while `play()` is put off: setting the rate would start the player.
+        if wantsToPlay, !playsWhenPrepared {
             player.rate = playbackRate
         }
     }
@@ -256,9 +339,9 @@ final class PlayerEngine {
         ) { [weak self] time in
             MainActor.assumeIsolated {
                 guard let self else { return }
-                self.currentTime = CMTimeGetSeconds(time)
-                self.currentTimeObservedAt = CACurrentMediaTime()
                 self.rate = self.player.rate
+                guard self.heldPosition == nil || self.rate > 0 else { return }
+                self.report(CMTimeGetSeconds(time))
             }
         }
     }

@@ -42,8 +42,8 @@ extension DocumentView {
                     from: url,
                     itemID: itemID,
                     into: document,
-                    engine: engine,
-                    undoManager: undoManager
+                    undoManager: undoManager,
+                    reload: { await follower.loadForWindow(loadActiveItem) }
                 )
             } catch let MediaImportError.unsupportedType(filename) {
                 pendingAlert = .unsupported(unsupportedMessage([filename]))

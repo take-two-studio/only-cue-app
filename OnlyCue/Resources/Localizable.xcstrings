@@ -3810,6 +3810,146 @@
           }
         }
       }
+    },
+    "Follow MA2": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "跟隨 MA2"
+          }
+        }
+      }
+    },
+    "Unavailable": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法使用"
+          }
+        }
+      }
+    },
+    "Off": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "關閉"
+          }
+        }
+      }
+    },
+    "On": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "開啟"
+          }
+        }
+      }
+    },
+    "Error": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "錯誤"
+          }
+        }
+      }
+    },
+    "Play from the matching cue when grandMA2 runs one": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "grandMA2 執行 Cue 時，從對應的 Cue 開始播放"
+          }
+        }
+      }
+    },
+    "Following grandMA2. Click to stop.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在跟隨 grandMA2，按一下停止。"
+          }
+        }
+      }
+    },
+    "Follow MA2 is off": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未開啟跟隨 MA2"
+          }
+        }
+      }
+    },
+    "Jumping to the Cue": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "跳到 Cue"
+          }
+        }
+      }
+    },
+    "Set MSC Out Exec to Exec.Page on the console": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "請把控台的 MSC Out Exec 設為 Exec.Page"
+          }
+        }
+      }
+    },
+    "No song on this Executor": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "沒有歌曲使用這個 Executor"
+          }
+        }
+      }
+    },
+    "Several songs on this Executor": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有多首歌曲使用這個 Executor"
+          }
+        }
+      }
+    },
+    "No such Cue in the song": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "歌曲裡沒有這個 Cue"
+          }
+        }
+      }
+    },
+    "Ignored: close to the current timecode": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已忽略：與目前 Timecode 太接近"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

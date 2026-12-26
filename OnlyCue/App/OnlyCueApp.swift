@@ -27,11 +27,13 @@ struct OnlyCueApp: App {
             UITestFirstLaunchHandler.applyFirstLaunchOverrideIfRequested()
             UITestLTCHandler.applyIfRequested()
             UITestMTCHandler.applyIfRequested()
+            UITestMSCHandler.applyIfRequested()
             // Register the window-frame pin BEFORE opening the seed document so
             // the didBecomeKey observer is live when the window appears (#614).
             UITestWindowFrameHandler.applyIfRequested()
             UITestSeedHandler.openSeededDocumentIfRequested()
             #endif
+            MSCReceiver.shared.onMessage = { MA2FollowCoordinator.shared.receive($0) }
             // After the UI-test reset, so a test never starts with it on.
             MSCReceiver.shared.applyStoredSettings()
         }
@@ -66,21 +68,36 @@ struct OnlyCueApp: App {
             // Settings tab requires a separate architecture pass (#394's
             // structural arm). The custom dark pill toolbar style (§1.2, §1.3)
             // is similarly deferred until the NSToolbarDelegate work lands.
-            TabView {
-                GeneralSettingsView()
-                    .tabItem { Label("General", systemImage: "gearshape") }
-                AudioSettingsView()
-                    .tabItem { Label("Audio", systemImage: "hifispeaker") }
-                KeyboardSettingsView()
-                    .tabItem { Label("Keyboard", systemImage: "keyboard") }
-                OSCSettingsView()
-                    .tabItem { Label("OSC", systemImage: "dot.radiowaves.left.and.right") }
-                MIDISettingsView()
-                    .tabItem { Label("MIDI", systemImage: "pianokeys") }
-                MA2SettingsView()
-                    .tabItem { Label("grandMA2", systemImage: "network") }
-            }
+            SettingsTabs()
             .tint(DS.Color.cueIndigo)
+        }
+    }
+}
+
+private struct SettingsTabs: View {
+
+    @Bindable private var navigation = SettingsNavigation.shared
+
+    var body: some View {
+        TabView(selection: $navigation.tab) {
+            GeneralSettingsView()
+                .tabItem { Label("General", systemImage: "gearshape") }
+                .tag(SettingsNavigation.Tab.general)
+            AudioSettingsView()
+                .tabItem { Label("Audio", systemImage: "hifispeaker") }
+                .tag(SettingsNavigation.Tab.audio)
+            KeyboardSettingsView()
+                .tabItem { Label("Keyboard", systemImage: "keyboard") }
+                .tag(SettingsNavigation.Tab.keyboard)
+            OSCSettingsView()
+                .tabItem { Label("OSC", systemImage: "dot.radiowaves.left.and.right") }
+                .tag(SettingsNavigation.Tab.osc)
+            MIDISettingsView()
+                .tabItem { Label("MIDI", systemImage: "pianokeys") }
+                .tag(SettingsNavigation.Tab.midi)
+            MA2SettingsView()
+                .tabItem { Label("grandMA2", systemImage: "network") }
+                .tag(SettingsNavigation.Tab.grandMA2)
         }
     }
 }

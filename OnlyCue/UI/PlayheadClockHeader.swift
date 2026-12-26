@@ -12,9 +12,9 @@ struct PlayheadClockHeader: View {
     static let standardFontSize: CGFloat = 34
 
     /// The largest digits that fit an area of `size`, which the clip's name
-    /// shares, so a module made larger can be read from further away.
+    /// and the Follow MA2 button share, so a module made larger can be read from further away.
     static func fontSize(fitting size: CGSize) -> CGFloat {
-        max(standardFontSize, min(size.width * 0.094, (size.height - 48) / 1.2))
+        max(standardFontSize, min(size.width * 0.094, (size.height - 68) / 1.2))
     }
 
     var body: some View {
@@ -52,6 +52,7 @@ struct PlayheadClockHeader: View {
                     }
                     .padding(.leading, DS.Space.sm)
                 }
+            MA2FollowPill()
         }
         .padding(.top, 4)
         .accessibilityElement(children: .contain)

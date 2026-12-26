@@ -21,17 +21,6 @@ final class MSCReceiverTests: XCTestCase {
         MSCPack.command(0x01, MSCPack.fields("\(cue).000", "1.108"))
     }
 
-    private func wait(
-        until condition: @autoclosure () -> Bool,
-        _ what: String,
-        file: StaticString = #filePath,
-        line: UInt = #line
-    ) async throws {
-        let deadline = Date().addingTimeInterval(3)
-        while !condition(), Date() < deadline { try await Task.sleep(for: .milliseconds(5)) }
-        XCTAssertTrue(condition(), "timed out waiting for \(what)", file: file, line: line)
-    }
-
     private func cues() -> [Int] {
         receiver.entries.compactMap {
             if case .go(let cue, _) = $0.message { cue / 1000 } else { nil }

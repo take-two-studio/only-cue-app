@@ -45,7 +45,7 @@ struct MSCMonitorView: View {
             }
         }
         .padding()
-        .frame(minWidth: 560, minHeight: 340)
+        .frame(minWidth: 860, minHeight: 340)
     }
 
     private var entryList: some View {
@@ -56,7 +56,10 @@ struct MSCMonitorView: View {
                         Text(entry.timeText).foregroundStyle(DS.Color.textSecondary)
                         Text(entry.commandText).frame(width: 90, alignment: .leading)
                         Text(entry.cueText).frame(width: 90, alignment: .leading)
-                        Text(entry.executorText)
+                        Text(entry.executorText).frame(width: 100, alignment: .leading)
+                        Text(entry.resultText)
+                            .foregroundStyle(entry.isJump ? DS.Color.textPrimary : DS.Color.textSecondary)
+                            .help(entry.resultText)
                         Spacer(minLength: 0)
                         Text(entry.sender).foregroundStyle(DS.Color.textSecondary)
                     }
@@ -83,7 +86,7 @@ struct MSCStatusLabel: View {
             Circle()
                 .fill(color)
                 .frame(width: 10, height: 10)
-            text
+            Self.text(for: status)
                 .accessibilityIdentifier("mscStatus")
         }
     }
@@ -96,7 +99,7 @@ struct MSCStatusLabel: View {
         }
     }
 
-    private var text: Text {
+    static func text(for status: MSCReceiver.Status) -> Text {
         switch status {
         case .off: Text("Not listening")
         case .listening(let port): Text("Listening on port \(String(port))")

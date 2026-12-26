@@ -115,7 +115,7 @@ struct TransportControls: View {
                 action: onStepPrevCue
             )
             iconButton(
-                engine.isPlaying ? "pause.fill" : "play.fill",
+                engine.isPlayingOrStarting ? "pause.fill" : "play.fill",
                 id: "transportPlayPause",
                 help: "Play / Pause",
                 primary: true

@@ -8,9 +8,10 @@ extension DocumentView {
     /// previously-paused-at cue. Selecting aligns inspector / cue-list /
     /// marker / auto-scroll.
     func handlePauseAtEachCue(from oldValue: TimeInterval, to newValue: TimeInterval) {
+        let start = follower.playbackMoved(from: oldValue, to: newValue)
         guard pauseAtEachCue, engine.rate > 0 else { return }
         let cues = document.model.activeItem?.cues ?? []
-        if let crossed = cues.cueCrossed(movingFrom: oldValue, to: newValue) {
+        if let crossed = cues.cueCrossed(movingFrom: start, to: newValue) {
             engine.pause()
             cueSelection = [crossed.id]
         }

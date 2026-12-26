@@ -68,7 +68,13 @@ extension DocumentView {
     }
 
     private var miniPlayerRoot: MiniPlayerHostView {
-        MiniPlayerHostView(engine: engine, document: document, context: miniContext, seekBox: seekBox)
+        MiniPlayerHostView(
+            engine: engine,
+            document: document,
+            context: miniContext,
+            seekBox: seekBox,
+            onStepSong: stepSong
+        )
     }
 
     func syncMiniPlayerContext() {
