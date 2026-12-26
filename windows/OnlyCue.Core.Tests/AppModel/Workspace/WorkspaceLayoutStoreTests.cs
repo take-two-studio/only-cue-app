@@ -230,15 +230,18 @@ public sealed class WorkspaceLayoutStoreTests
     // MARK: - Reset
 
     [Fact]
-    public void ResetToDefault_ClearsPresetsAndSelection()
+    public void ResetToDefault_SelectsDefault_AndKeepsSavedPresets()
     {
         var store = MakeStore();
         store.Save(Named("Focus"));
+        var saved = store.State.Presets;
+
         store.ResetToDefault();
 
-        Assert.Equal([WorkspaceLayout.Default], store.State.Presets);
-        Assert.Null(store.State.SelectedName);
+        Assert.Equal(saved, store.State.Presets);
+        Assert.Equal(WorkspaceLayout.DefaultName, store.State.SelectedName);
         Assert.Equal(WorkspaceLayout.Default, store.State.MostRecentLayout);
+        Assert.Contains(MakeStore().State.Presets, preset => preset.Name == "Focus"); // after a relaunch
     }
 
     /// <summary>Counts writes so a redundant mutation can be proven not to

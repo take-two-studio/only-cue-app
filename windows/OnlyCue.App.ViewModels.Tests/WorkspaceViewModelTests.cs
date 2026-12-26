@@ -381,7 +381,7 @@ public sealed class WorkspaceViewModelTests : IDisposable
     }
 
     [Fact]
-    public void ResetToDefault_DropsUserPresetsAndRestoresTheDefaultLayout()
+    public void ResetToDefault_RestoresTheDefaultLayout_AndKeepsSavedWorkspaces()
     {
         var (document, workspace) = Make();
         workspace.SetInspectorWidth(400);
@@ -390,9 +390,14 @@ public sealed class WorkspaceViewModelTests : IDisposable
 
         workspace.ResetToDefault();
 
-        Assert.Equal(new[] { "Default" }, workspace.PresetNames);
+        Assert.Equal(new[] { "Default", "Focus" }, workspace.PresetNames);
+        Assert.Equal("Default", workspace.SelectedName);
         Assert.Equal(PaneLayout.Default, workspace.CurrentPaneLayout);
         Assert.True(document.IsInspectorVisible);
+
+        workspace.Apply("Focus");
+        Assert.Equal(400, workspace.InspectorWidth);
+        Assert.False(document.IsInspectorVisible);
     }
 
     [Fact]
