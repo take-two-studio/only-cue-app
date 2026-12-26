@@ -79,7 +79,9 @@ struct DocumentView: View {
             .sheet(isPresented: firstLaunchBinding) {
                 FirstLaunchSheet { didShowFirstLaunch = true }
             }
-            .task(id: document.model.activeItemID) { await reloadActive() }
+            .task(id: document.model.activeItemID) { [itemID = document.model.activeItemID] in
+                await reloadActive(itemID)
+            }
             .stripedTimecodeReader(item: document.model.activeItem, document: document)
             .onChange(of: document.model.activeItemID) { _, _ in
                 // The new item's cues don't contain the old selection, so keeping it

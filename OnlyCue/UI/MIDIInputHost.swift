@@ -156,7 +156,7 @@ struct MIDIInputHost: ViewModifier {
     private func applyKeymap(_ action: KeymapAction) {
         switch action {
         case .playPause:
-            if engine.rate == 0 { engine.play() } else { engine.pause() }
+            engine.toggle()
         case .go:
             goNextCueAndPlay()
         case .stop:

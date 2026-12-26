@@ -5,8 +5,8 @@ import SwiftUI
 extension DocumentView {
 
     /// Runs whenever another song becomes active.
-    func reloadActive() async {
-        await follower.reload(document.model.activeItemID, load: loadActiveItem)
+    func reloadActive(_ itemID: MediaItem.ID?) async {
+        await follower.reload(itemID, load: loadActiveItem)
     }
 
     /// Loads the active media item and plays it, posting a relink alert on

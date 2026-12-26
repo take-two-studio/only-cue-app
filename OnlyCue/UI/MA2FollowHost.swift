@@ -15,8 +15,7 @@ private struct MA2FollowHost: ViewModifier {
             // `connect` captures the folder that missing media is looked up in.
             .onChange(of: view.documentDirectory) { _, _ in connect() }
             .onChange(of: MSCReceiver.shared.status) { _, status in
-                // Turning receiving back on must not start moving things again.
-                if status == .off { MA2FollowCoordinator.shared.stop(follower) }
+                MA2FollowCoordinator.shared.receiverChanged(to: status)
             }
             .onDisappear(perform: close)
             // SwiftUI does not always report a closed window as disappeared.

@@ -3946,7 +3946,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "已忽略：與目前時間碼太接近"
+            "value": "已忽略：與目前 Timecode 太接近"
           }
         }
       }

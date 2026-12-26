@@ -45,11 +45,11 @@ final class PlayerEngine {
     @ObservationIgnored
     private(set) var jumpCount = 0
 
-    /// True between `hold()` and `release()` (#898).
+    /// Where the player is going, between `hold(at:)` and `release()` (#898).
     @ObservationIgnored
-    private var isHeld = false
+    private(set) var heldPosition: TimeInterval?
     /// Whether playback starts at `release()`.
-    var playsWhenReleased: Bool { isHeld && playsWhenPrepared }
+    var playsWhenReleased: Bool { heldPosition != nil && playsWhenPrepared }
 
     /// User-facing playback rate. Range `[0.1, 3.0]`, snapped to 0.1.
     /// Distinct from `rate`, which reflects `AVPlayer.rate` (0 when paused).
@@ -131,7 +131,7 @@ final class PlayerEngine {
         loadedItem = item
         rebindEndOfMediaObserver(to: item)
         rate = 0
-        currentTime = 0
+        currentTime = heldPosition ?? 0
         if playsWhenPrepared {
             playsWhenPrepared = false
             play()
@@ -158,7 +158,7 @@ final class PlayerEngine {
 
     func play() {
         wantsToPlay = true
-        guard !isPreparing, !isHeld else {
+        guard !isPreparing, heldPosition == nil else {
             playsWhenPrepared = true
             return
         }
@@ -184,15 +184,20 @@ final class PlayerEngine {
     }
 
     /// Puts off every `play()` until `release()`, whoever calls it, while the
-    /// player is on its way to a new position. `pause()` meanwhile takes a
-    /// `play()` back. Does not stop playback that is already running.
-    func hold() {
-        isHeld = true
+    /// player is on its way to `seconds`, possibly in a song not loaded yet.
+    /// `pause()` meanwhile takes a `play()` back, and `seek(to:)` only changes
+    /// where to go: the caller takes the player to `heldPosition`.
+    ///
+    /// A stopped player reports that position at once. Playback that is running
+    /// goes on, and reports where it is.
+    func hold(at seconds: TimeInterval) {
+        heldPosition = seconds
+        if rate == 0 { report(seconds) }
     }
 
     func release() {
-        guard isHeld else { return }
-        isHeld = false
+        guard heldPosition != nil else { return }
+        heldPosition = nil
         guard playsWhenPrepared, !isPreparing else { return }
         playsWhenPrepared = false
         play()
@@ -200,14 +205,21 @@ final class PlayerEngine {
 
     /// Ends the hold without starting playback.
     func cancelHold() {
-        guard isHeld else { return }
-        isHeld = false
+        guard heldPosition != nil else { return }
+        heldPosition = nil
         playsWhenPrepared = false
         wantsToPlay = player.rate > 0
+        report(player.currentTime().seconds)
+    }
+
+    private func report(_ seconds: TimeInterval) {
+        currentTime = seconds
+        currentTimeObservedAt = CACurrentMediaTime()
     }
 
     func toggle() {
-        if rate > 0 { pause() } else { play() }
+        // A `play()` still put off counts as playing, or it could not be stopped.
+        if rate > 0 || playsWhenPrepared { pause() } else { play() }
     }
 
     /// Mute / unmute the player's own audio output. The LTC output path uses this
@@ -217,12 +229,13 @@ final class PlayerEngine {
         player.volume = muted ? 0 : 1
     }
 
+    /// - Parameter isJump: the seek that ends a `hold(at:)`.
     func seek(to seconds: TimeInterval, isJump: Bool = false) async {
+        if heldPosition != nil, !isJump { return hold(at: seconds) }
         let target = CMTime(seconds: seconds, preferredTimescale: 600)
         await player.seek(to: target, toleranceBefore: .zero, toleranceAfter: .zero)
         if isJump { jumpCount += 1 }
-        currentTime = seconds
-        currentTimeObservedAt = CACurrentMediaTime()
+        report(seconds)
     }
 
     // MARK: - Playback rate
@@ -292,9 +305,9 @@ final class PlayerEngine {
         ) { [weak self] time in
             MainActor.assumeIsolated {
                 guard let self else { return }
-                self.currentTime = CMTimeGetSeconds(time)
-                self.currentTimeObservedAt = CACurrentMediaTime()
                 self.rate = self.player.rate
+                guard self.heldPosition == nil || self.rate > 0 else { return }
+                self.report(CMTimeGetSeconds(time))
             }
         }
     }

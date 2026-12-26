@@ -26,6 +26,13 @@ final class MA2FollowCoordinator {
         if isFollowing(player) { toggle(player) }
     }
 
+    /// Stops following when messages can no longer arrive, so that nothing moves
+    /// again by itself once they can.
+    func receiverChanged(to status: MSCReceiver.Status) {
+        if case .listening = status { return }
+        if let follower { stop(follower) }
+    }
+
     /// `nil` when no document follows.
     func receive(_ message: MSCMessage) -> MA2FollowDecision? {
         follower?.follow(message)

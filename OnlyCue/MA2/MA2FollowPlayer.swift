@@ -22,7 +22,6 @@ final class MA2FollowPlayer {
 
     private struct Jump {
         let itemID: MediaItem.ID
-        var time: TimeInterval
         var isLoading: Bool
     }
 
@@ -40,7 +39,7 @@ final class MA2FollowPlayer {
     }
 
     private var connection: Connection?
-    /// The jump in progress. Until it lands, the player still reports where it was.
+    /// The jump in progress, to `engine.heldPosition`.
     private var jump: Jump?
     /// Bumped to drop every load that started before.
     private var generation = 0
@@ -85,7 +84,7 @@ final class MA2FollowPlayer {
             in: model,
             activeItemID: jump?.itemID ?? model.activeItemID,
             isPlaying: jump == nil ? isPlaying : engine.playsWhenReleased,
-            position: jump?.time ?? engine.currentTime
+            position: engine.heldPosition ?? engine.currentTime
         )
         guard case .seekAndPlay(let itemID, let time) = decision else { return decision }
         if isLateEcho(message, in: model) { return .ignore(.echo) }
@@ -120,8 +119,10 @@ final class MA2FollowPlayer {
 
     // MARK: - The window's own loads
 
-    /// Loads the song that just became active, unless a jump is doing that.
+    /// Loads the song that just became active, unless a jump is doing that. Does
+    /// nothing if another one has become active since, which gets its own call.
     func reload(_ itemID: MediaItem.ID?, load: Load) async {
+        if let connection, connection.document.model.activeItemID != itemID { return }
         let isLoadedByJump = itemID != nil && itemID == songLoadedByJump
         songLoadedByJump = nil
         if !isLoadedByJump { await loadForWindow(load) }
@@ -157,6 +158,8 @@ final class MA2FollowPlayer {
             }
             if engine.isPlaying { lastPlayed = Moment(itemID: itemID, time: new) }
         }
+        // The old position plays on until the jump lands.
+        if jump != nil { return new }
         // `AVPlayer` rounds the landing down by up to 1/600 s.
         guard let landing, landing.expiry > .now, new > landing.time - 0.01 else { return old }
         return max(old, landing.time)
@@ -168,7 +171,7 @@ final class MA2FollowPlayer {
         let (document, engine) = (connection.document, connection.engine)
         let isActive = document.model.activeItemID == itemID
         if let jump, jump.isLoading, jump.itemID == itemID, isActive {
-            self.jump?.time = time
+            engine.hold(at: time)
             engine.play()
             return
         }
@@ -176,27 +179,32 @@ final class MA2FollowPlayer {
         landing = nil
         let current = generation
         let needsLoad = !isActive || engine.loadedClipID != itemID || windowLoads > 0 || jump?.isLoading == true
-        jump = Jump(itemID: itemID, time: time, isLoading: needsLoad)
+        jump = Jump(itemID: itemID, isLoading: needsLoad)
         if needsLoad {
             // A playing player starts a new item at once, from zero.
             engine.pause()
+        }
+        // Plays at the landing, unless the operator pauses before that.
+        engine.hold(at: time)
+        engine.play()
+        if needsLoad {
             songLoadedByJump = itemID
             CueCommands.setActiveItem(id: itemID, in: document)
         }
-        // Plays at the landing, unless the operator pauses before that.
-        engine.hold()
-        engine.play()
         Task {
             if needsLoad { _ = await connection.load { self.generation == current } }
-            guard generation == current, let time = jump?.time else { return }
+            guard generation == current, jump != nil else { return }
             guard engine.loadedClipID == itemID, document.model.activeItemID == itemID else {
                 cancel()
                 return
             }
             jump?.isLoading = false
-            landing = Landing(time: time)
-            await engine.seek(to: time, isJump: true)
-            guard generation == current, jump != nil else { return }
+            // Again if the operator moves the landing during the seek.
+            while let time = engine.heldPosition, time != landing?.time {
+                landing = Landing(time: time)
+                await engine.seek(to: time, isJump: true)
+                guard generation == current, jump != nil else { return }
+            }
             landing?.expiry = .now + 1
             jump = nil
             engine.release()
