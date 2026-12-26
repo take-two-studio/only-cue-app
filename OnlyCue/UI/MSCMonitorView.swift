@@ -119,6 +119,8 @@ enum MSCMonitorWindow {
         window.title = String(localized: "MSC Monitor")
         window.styleMask = [.titled, .closable, .resizable]
         window.isReleasedWhenClosed = false
+        // A window that cannot be main is announced as a dialog otherwise.
+        window.setAccessibilitySubrole(.standardWindow)
         window.center()
         return window
     }()
