@@ -55,11 +55,15 @@ extension DocumentView {
         document.model.activeItem?.resolvedName ?? "Mini Player"
     }
 
+    private var openMiniDocumentWindowCount: Int {
+        NSApp.windows.filter { $0.isVisible && $0.canBecomeMain }.count
+    }
+
     /// Only the frontmost document window responds to the global toggle command.
     var miniHandlesNotifications: Bool {
         WindowScope.shouldHandle(
             isFrontmost: isMainWindowKey,
-            openWindowCount: WindowScope.openDocumentCount
+            openWindowCount: openMiniDocumentWindowCount
         )
     }
 
