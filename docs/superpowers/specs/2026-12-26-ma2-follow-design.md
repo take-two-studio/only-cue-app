@@ -131,7 +131,7 @@ song crosses midnight, another song's echo can still switch to it.
 - A newer Go replaces one still in progress.
 - Pausing before the landing keeps it paused at the cue. Play pressed before the
   landing does not start the old song. A seek before the landing replaces it.
-  After such a seek or Play, turning Follow MA2 off does not undo the jump.
+  After such a seek, turning Follow MA2 off does not undo the jump.
 - Cues that the old position still passes before the landing do not trigger Pause
   at Each Cue.
 - MTC sends nothing until the active song is the one loaded.
