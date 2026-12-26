@@ -111,6 +111,9 @@ current timecode, where timecode is the clip's start timecode plus position.
 
 Cost: a deliberate Go to a cue within 0.5 s of the current timecode does nothing.
 
+Limit: the comparison does not wrap at 24 hours, but LTC output does. After a
+song crosses midnight, another song's echo can still switch to it.
+
 ### Seek and song switch
 
 - Same song: cancel any pending seek, seek, then play, in one task (as `performGo`).
