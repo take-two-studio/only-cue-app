@@ -64,8 +64,8 @@ final class MA2FollowPlayer {
         connection = nil
     }
 
-    /// Calls off a jump still in progress, unless the operator has moved it or
-    /// pressed Play since: then it ends as they left it.
+    /// Calls off a jump still in progress, unless the operator has moved it
+    /// since: then it ends as they left it.
     func cancel() {
         if connection?.engine.isHoldTakenOver != true { callOff() }
     }

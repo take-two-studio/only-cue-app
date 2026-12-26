@@ -48,9 +48,13 @@ final class PlayerEngine {
     /// Where the player is going, between `hold(at:)` and `release()` (#898).
     @ObservationIgnored
     private(set) var heldPosition: TimeInterval?
-    /// Whether someone moved or started the player since `hold(at:)`.
+    /// Whether someone moved the landing since `hold(at:)`. A `play()` does not
+    /// count: it may belong to a seek from before.
     @ObservationIgnored
     private(set) var isHoldTakenOver = false
+    /// The length of the loaded song while `duration` is that of the next one.
+    @ObservationIgnored
+    private var loadedDuration: TimeInterval?
     /// Whether playback starts at `release()`.
     var playsWhenReleased: Bool { heldPosition != nil && playsWhenPrepared }
 
@@ -135,6 +139,7 @@ final class PlayerEngine {
         player.replaceCurrentItem(with: item)
         loadedClipID = clipID
         loadedItem = item
+        loadedDuration = nil
         rebindEndOfMediaObserver(to: item)
         rate = 0
         currentTime = heldPosition ?? 0
@@ -143,7 +148,9 @@ final class PlayerEngine {
             play()
         }
         if let cmDuration = try? await asset.load(.duration) {
-            duration = CMTimeGetSeconds(cmDuration)
+            guard generation == loadGeneration else { return }
+            let seconds = CMTimeGetSeconds(cmDuration)
+            if loadedDuration == nil { duration = seconds } else { loadedDuration = seconds }
         }
     }
 
@@ -160,13 +167,13 @@ final class PlayerEngine {
         rate = 0
         currentTime = 0
         duration = 0
+        loadedDuration = nil
     }
 
     func play() {
         wantsToPlay = true
         guard !isPreparing, heldPosition == nil else {
             playsWhenPrepared = true
-            isHoldTakenOver = heldPosition != nil
             return
         }
         outputLatency = outputLatencyProvider()
@@ -204,7 +211,10 @@ final class PlayerEngine {
         isHoldTakenOver = false
         wantsToPlay = true
         playsWhenPrepared = true
-        if let newDuration { duration = newDuration }
+        if let newDuration {
+            loadedDuration = loadedDuration ?? duration
+            duration = newDuration
+        }
         moveHold(to: seconds)
     }
 
@@ -228,7 +238,8 @@ final class PlayerEngine {
         playsWhenPrepared = false
         wantsToPlay = player.rate > 0
         report(player.currentTime().seconds)
-        if let loaded = player.currentItem?.duration, loaded.isNumeric { duration = loaded.seconds }
+        duration = loadedDuration ?? duration
+        loadedDuration = nil
     }
 
     private func report(_ seconds: TimeInterval) {
