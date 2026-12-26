@@ -1,3 +1,4 @@
+import Observation
 import XCTest
 @testable import OnlyCue
 
@@ -86,6 +87,84 @@ final class MA2FollowPlaybackTests: MA2FollowPlayerTestCase {
         gate?.open()
         try await wait(until: engine.currentTime == 20, "the position in the song still loaded")
         XCTAssertEqual(starts, [])
+    }
+
+    /// The buttons show what a click would undo.
+    func test_whileLoading_theButtonsShowThatPlaybackIsComing() async throws {
+        gate = Gate()
+        go(1, 104)
+        XCTAssertFalse(engine.isPlaying)
+        XCTAssertTrue(engine.isPlayingOrStarting)
+        let updated = expectation(description: "the buttons update")
+        withObservationTracking { _ = engine.isPlayingOrStarting } onChange: { updated.fulfill() }
+        engine.toggle()
+        await fulfillment(of: [updated], timeout: 1)
+        XCTAssertFalse(engine.isPlayingOrStarting)
+    }
+
+    /// The Mini Player bar and MIDI faders turn a fraction of it into a position.
+    func test_whileLoading_theDurationIsTheNewSongs() async throws {
+        try await wait(until: engine.duration == 30, "song A's length")
+        document.model.items[1].media.duration = 18
+        gate = Gate()
+        go(1, 104)
+        XCTAssertEqual(engine.duration, 18)
+        try FileManager.default.removeItem(at: urls[1])
+        gate?.open()
+        try await wait(until: engine.duration == 30, "song A's length, as it is still loaded")
+    }
+
+    /// The seek ends after the jump has begun, and must not report its target.
+    func test_aSeekStillRunningWhenTheConsoleGoes_isForgotten() async throws {
+        let seek = Task { await engine.seek(to: 25) }
+        await Task.yield()
+        gate = Gate()
+        go(1, 104)
+        await seek.value
+        XCTAssertEqual(engine.currentTime, 5)
+    }
+
+    // MARK: - Turning Follow off before the landing
+
+    func test_movingAndThenUnfollowing_keepsTheMove() async throws {
+        gate = Gate()
+        go(1, 104)
+        await engine.seek(to: 9)
+        follower.cancel()
+        gate?.open()
+        try await waitUntilPlaying(from: 9)
+        XCTAssertEqual(engine.loadedClipID, id("B"))
+    }
+
+    func test_movingInTheSameSongAndThenUnfollowing_keepsTheMove() async throws {
+        go(3, 108)
+        await engine.seek(to: 8)
+        follower.cancel()
+        try await waitUntilPlaying(from: 8)
+        XCTAssertLessThan(engine.currentTime, 10)
+    }
+
+    func test_pressingPlayAndThenUnfollowing_plays() async throws {
+        gate = Gate()
+        go(1, 104)
+        engine.play()
+        follower.cancel()
+        gate?.open()
+        try await waitUntilPlaying(from: 5)
+    }
+
+    /// A newer Go replaces what the operator did before it.
+    func test_aNewGoAfterMoving_isTheConsolesAgain() async throws {
+        gate = Gate()
+        go(1, 104)
+        await engine.seek(to: 9)
+        go(2, 104)
+        follower.cancel()
+        gate?.open()
+        try await wait(until: engine.loadedClipID == id("B"), "song B")
+        await settle()
+        XCTAssertEqual(starts, [])
+        XCTAssertEqual(engine.currentTime, 0)
     }
 
     func test_playingWhileLoading_doesNotStartTheOldSong() async throws {
