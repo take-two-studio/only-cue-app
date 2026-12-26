@@ -57,7 +57,7 @@ final class MA2FollowUITests: OnlyCueUITestCase {
         turnOn(in: app)
         console.go(cue: "1.000", exec: "1.104")
         assertPlaying("Song B", from: 5, in: app)
-        attachScreenshot(named: "follow-ma2-on", of: app)
+        try attachScreenshot(named: "follow-ma2-on", in: app)
     }
 
     func test_goForAnotherSong_switchesAndPlaysInShowMode() throws {
@@ -170,8 +170,8 @@ final class MA2FollowUITests: OnlyCueUITestCase {
         return element.label
     }
 
-    private func attachScreenshot(named name: String, of app: XCUIApplication) {
-        let attachment = XCTAttachment(screenshot: app.windows.firstMatch.screenshot())
+    private func attachScreenshot(named name: String, in app: XCUIApplication) throws {
+        let attachment = XCTAttachment(screenshot: try waitForSeedWindow(in: app).screenshot())
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)

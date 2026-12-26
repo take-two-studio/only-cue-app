@@ -114,6 +114,14 @@ final class MA2FollowPlaybackTests: MA2FollowPlayerTestCase {
         try await wait(until: engine.duration == 30, "song A's length, as it is still loaded")
     }
 
+    func test_aMissingFileWithNothingLoaded_leavesNoDuration() async throws {
+        await engine.unload()
+        try FileManager.default.removeItem(at: urls[1])
+        go(1, 104)
+        XCTAssertEqual(engine.duration, 30)
+        try await wait(until: engine.duration == 0, "no length without a song")
+    }
+
     /// The seek ends after the jump has begun, and must not report its target.
     func test_aSeekStillRunningWhenTheConsoleGoes_isForgotten() async throws {
         let seek = Task { await engine.seek(to: 25) }
@@ -144,13 +152,22 @@ final class MA2FollowPlaybackTests: MA2FollowPlayerTestCase {
         XCTAssertLessThan(engine.currentTime, 10)
     }
 
-    func test_pressingPlayAndThenUnfollowing_plays() async throws {
+    /// OnlyCue's own GO seeks and then plays. That `play()` can come after the
+    /// console's Go without the operator having touched the jump.
+    func test_anOlderGoEndingDuringTheJump_doesNotKeepIt() async throws {
+        let ownGo = Task {
+            await engine.seek(to: 12)
+            engine.play()
+        }
+        await Task.yield()
         gate = Gate()
         go(1, 104)
-        engine.play()
+        await ownGo.value
         follower.cancel()
         gate?.open()
-        try await waitUntilPlaying(from: 5)
+        try await wait(until: engine.loadedClipID == id("B"), "song B")
+        await settle()
+        XCTAssertEqual(starts, [])
     }
 
     /// A newer Go replaces what the operator did before it.
