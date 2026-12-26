@@ -25,6 +25,29 @@ final class MA2FollowUITests: OnlyCueUITestCase {
         XCTAssertEqual(clockSeconds(in: app), 0)
     }
 
+    /// Scenario: Go on the console moves OnlyCue
+    /// Given Follow MA2 is on and the song is on executor 108.1
+    /// When the console executes cue 2 on executor 108.1
+    /// Then OnlyCue seeks to cue 2 and plays
+    ///
+    /// Scenario: The console echoes a timecode cue
+    /// Given OnlyCue is playing
+    /// When the console reports the cue that playback just passed
+    /// Then playback continues without a jump
+    func test_goForTheActiveSong_playsAndItsEchoIsIgnored() throws {
+        let app = try launch()
+        turnOn(in: app)
+        console.go(cue: "2.000", exec: "1.108")
+        console.go(cue: "2.000", exec: "1.108")
+        assertPlaying("Song A", from: 15, in: app)
+
+        app.menuBars.menuBarItems["Tools"].click()
+        app.menuItems["MSC Monitor…"].click()
+        let monitor = app.windows["MSC Monitor"]
+        XCTAssertTrue(monitor.staticTexts["Jumping to the Cue"].waitForExistence(timeout: 5))
+        XCTAssertTrue(monitor.staticTexts["Ignored: close to the current timecode"].exists)
+    }
+
     /// Scenario: Go for another song, in every mode
     /// Given song A is active and song B is on executor 104.1
     /// When the console executes a cue on executor 104.1
