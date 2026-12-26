@@ -66,6 +66,7 @@ It is built for real show-control workflows: SMPTE linear timecode generation an
 - Receive-only OSC server for transport and cue GO ([`docs/osc-companion-ma3.md`](docs/osc-companion-ma3.md) covers Bitfocus Companion / StreamDeck / grandMA3).
 - MIDI-learn binding of notes/CC to GO / Stop.
 - grandMA2 push: a live telnet Send to grandMA2, and an exportable `.lua` plugin.
+- Follow grandMA2: running a cue on the console makes OnlyCue jump to it and play ([`docs/follow-grandma2.md`](docs/follow-grandma2.md)).
 - Console cue export (CSV / TSV / grandMA2 / grandMA3) with a per-type filter.
 
   ![OSC Monitor](static/osc-monitor.png)

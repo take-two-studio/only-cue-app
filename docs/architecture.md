@@ -222,17 +222,23 @@ A receive-only OSC server (epic #35) lets external controllers — Bitfocus Comp
 
 ## MSC from grandMA2
 
-The console broadcasts MIDI Show Control over Ethernet when a cue runs. OnlyCue receives it and lists it; moving the playhead comes with #898. Design: [`2026-12-26-ma2-follow-design.md`](superpowers/specs/2026-12-26-ma2-follow-design.md), ADR-039.
+The console broadcasts MIDI Show Control over Ethernet when a cue runs. OnlyCue lists it, and the document with Follow MA2 on jumps to the cue and plays. User guide: [`follow-grandma2.md`](follow-grandma2.md). Design: [`2026-12-26-ma2-follow-design.md`](superpowers/specs/2026-12-26-ma2-follow-design.md), ADR-039, ADR-040.
 
 | Stage | API | Where it lives |
 |---|---|---|
 | Wire format | `MSCParser.parse(_:) -> MSCMessage?` (pure) | `OnlyCue/MA2/MSCParser.swift`, `MSCMessage.swift` |
-| Decision | `MA2FollowDecision.decide(_:in:)` (pure; not wired up yet) | `OnlyCue/MA2/MA2FollowDecision.swift` |
+| Decision | `MA2FollowDecision.decide(_:in:)` (pure) | `OnlyCue/MA2/MA2FollowDecision.swift` |
 | Receiver | `MSCReceiver.shared`: `@Observable @MainActor`, one per app, over `UDPSocket` | `OnlyCue/MA2/MSCReceiver.swift`, `UDPSocket.swift` |
+| Follow owner | `MA2FollowCoordinator.shared`: at most one document, not saved | `OnlyCue/MA2/MA2FollowCoordinator.swift` |
+| Jump | `MA2FollowPlayer`: one per window; seeks, switches song, and gates the window's own song loads | `OnlyCue/MA2/MA2FollowPlayer.swift`, `OnlyCue/UI/DocumentView+Loading.swift` |
+| Window wiring | `.ma2FollowHosted(for:)`: connects the window, gives it up on close | `OnlyCue/UI/MA2FollowHost.swift` |
+| Button | `MA2FollowPill`, under the clock | `OnlyCue/UI/MA2FollowPill.swift` |
 | Settings | `Settings → grandMA2`: switch (off by default), port (6004), status | `OnlyCue/UI/MA2SettingsView.swift` |
-| Monitor | `Tools → MSC Monitor…`: a window with the newest 50 messages | `OnlyCue/UI/MSCMonitorView.swift`, `OnlyCue/MA2/MSCMonitorEntry.swift` |
+| Monitor | `Tools → MSC Monitor…`: a window with the newest 50 messages and what each one did | `OnlyCue/UI/MSCMonitorView.swift`, `OnlyCue/MA2/MSCMonitorEntry.swift` |
 
 The parser and the decision are pinned by `golden/ma2-msc-v1.json` for the Windows app (#899).
+
+While a jump is in progress the player still reports the old song and position, so the jump's target stands in for both in the echo guard. A newer Go for the same song only changes the target; one for another song calls the first off.
 
 ## Timeline breakdown view
 
