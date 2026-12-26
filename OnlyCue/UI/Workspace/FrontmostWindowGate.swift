@@ -18,9 +18,10 @@ enum WindowScope {
         return isFrontmost
     }
 
-    /// How many documents are open, for commands that edit one. Counts minimized
-    /// and collapsed documents too: they still receive the notification, and must
-    /// not take the document in front of them for the only one.
+    /// How many documents are open. Counts minimized and collapsed documents too:
+    /// they still receive the notification, and must not take the document in front
+    /// of them for the only one. Leaves out windows that hold no document, such as
+    /// Settings and the MSC monitor.
     @MainActor
     static var openDocumentCount: Int {
         NSDocumentController.shared.documents.count
