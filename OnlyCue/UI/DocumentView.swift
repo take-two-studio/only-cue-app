@@ -10,6 +10,8 @@ struct DocumentView: View {
     /// a sibling `media/` folder (#641). nil for a never-saved document.
     var documentDirectory: URL?
     @State var engine = PlayerEngine()
+    /// Follow MA2 for this window, and the gate its song loads go through (#898).
+    @State var follower = MA2FollowPlayer()
     @State var showImporter = false
     /// The id of the media item awaiting a relink file selection (#577).
     @State var relinkTarget: MediaItem.ID?
@@ -117,6 +119,7 @@ struct DocumentView: View {
             .ma2PluginExport(document: document, undoManager: undoManager)
             .oscServerHost(engine: engine, document: document, undoManager: undoManager, editorMode: editorMode, showGoTypeID: showGoTypeID)
             .midiInputHost(engine: engine, document: document, undoManager: undoManager, editorMode: editorMode, showGoTypeID: showGoTypeID)
+            .ma2FollowHosted(for: self)
             .ltcOutput(engine: engine, document: document)
             .mtcOutput(engine: engine, document: document)
             .environment(\.projectFramerate, document.model.timecodeSettings.framerate)
@@ -218,20 +221,6 @@ struct DocumentView: View {
             )
         }
     }
-
-    private func reloadActive() async {
-        guard document.model.activeItemID != nil else {
-            await engine.unload()
-            return
-        }
-        do {
-            try await MediaImporter.loadActive(into: document, engine: engine, documentDirectory: documentDirectory)
-        } catch {
-            guard let item = document.model.activeItem else { return }
-            pendingAlert = .relink(itemID: item.id, displayName: item.media.displayName)
-        }
-    }
-
 }
 
 /// Playhead / cue-creation actions. Split into an extension so the main
