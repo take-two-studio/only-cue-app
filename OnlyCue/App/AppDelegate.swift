@@ -31,7 +31,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         resolveLaunchPresentation(attemptsRemaining: 25)
     }
 
-    // Dock-icon click / reopen with no visible windows → show the welcome window.
+    // Dock-icon click / reopen with no visible windows, or with only a window that
+    // needs no document (Settings, the MSC monitor) → show the welcome window.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         if Self.showsWelcomeOnReopen(
             hasVisibleWindows: flag,
@@ -43,7 +44,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     static func showsWelcomeOnReopen(hasVisibleWindows: Bool, openDocuments: Int) -> Bool {
-        !hasVisibleWindows
+        !hasVisibleWindows || openDocuments == 0
     }
 
     /// Dismiss `DocumentGroup`'s launch Open panel (it appears a beat after

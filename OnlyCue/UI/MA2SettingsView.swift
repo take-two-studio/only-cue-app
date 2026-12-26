@@ -75,6 +75,10 @@ struct MA2SettingsView: View {
             HStack {
                 MSCStatusLabel(status: MSCReceiver.shared.status)
                 Spacer()
+                if case .failed = MSCReceiver.shared.status {
+                    Button("Try Again") { MSCReceiver.shared.applyStoredSettings() }
+                        .accessibilityIdentifier("mscRetryButton")
+                }
                 Button("MSC Monitor…") { MSCMonitorWindow.show() }
                     .accessibilityIdentifier("mscMonitorButton")
             }

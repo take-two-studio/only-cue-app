@@ -1411,6 +1411,16 @@
         }
       }
     },
+    "If this stays empty, allow OnlyCue in System Settings → Privacy & Security → Local Network.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "如果一直沒有訊息，請在「系統設定 → 隱私權與安全性 → 區域網路」中允許 OnlyCue。"
+          }
+        }
+      }
+    },
     "Import": {
       "localizations": {
         "zh-Hant": {
@@ -3567,6 +3577,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "播放控制"
+          }
+        }
+      }
+    },
+    "Try Again": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "再試一次"
           }
         }
       }
