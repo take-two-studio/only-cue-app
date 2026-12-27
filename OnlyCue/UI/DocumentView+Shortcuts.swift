@@ -46,13 +46,19 @@ extension DocumentView {
     /// the cue list: clicking a row or a marker never focuses that list, and
     /// focusing it would let its type-select eat the digit hotkeys (#750).
     var deleteCuesShortcut: some View {
-        Button("Delete") { deleteSelectedCues() }
-            .keyboardShortcut(.delete, modifiers: [])
-            .frame(width: 0, height: 0)
-            .opacity(0)
-            .accessibilityHidden(true)
-            // While disabled the key goes to the text field being edited.
-            .disabled(!editorMode.cueMarkersEditable || cueSelection.isEmpty || isEditingCueField)
+        ZStack {
+            Button("Delete") { deleteSelectedCues() }
+                .keyboardShortcut(.delete, modifiers: [])
+                // The one Delete key the keymap can hold; the user's choice wins.
+                .disabled(keymapStore.keymap.isBound(KeyChord(key: "delete")))
+            Button("Delete") { deleteSelectedCues() }
+                .keyboardShortcut(.deleteForward, modifiers: [])
+        }
+        .frame(width: 0, height: 0)
+        .opacity(0)
+        .accessibilityHidden(true)
+        // While disabled the key goes to the text field being edited.
+        .disabled(!editorMode.cueMarkersEditable || cueSelection.isEmpty || isEditingCueField)
     }
 
     private func deleteSelectedCues() {
