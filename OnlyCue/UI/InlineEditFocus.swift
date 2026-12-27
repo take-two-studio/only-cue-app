@@ -3,6 +3,8 @@ import SwiftUI
 /// Tracks whether an inline cue field (name / number / fade) in the cue list
 /// is currently being edited, so the window-level bare arrow-key shortcuts can
 /// step aside and let the text field's field editor move the caret (#573).
+/// Delete relies on it too (#852): an inline field that can be edited in Cue mode
+/// but does not publish this would delete the selected cues instead of a character.
 ///
 /// The signal travels via SwiftUI's focus chain: `CueRowView`'s editing
 /// `TextField`s publish `editingCueField = true` through `.focusedValue`, and

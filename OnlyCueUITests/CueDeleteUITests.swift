@@ -5,43 +5,25 @@ import XCTest
 /// the digit cue hotkeys (#750). So the key works for the whole window.
 final class CueDeleteUITests: OnlyCueUITestCase {
 
-    func test_stripeClick_thenDelete_removesTheCue_andUndoRestoresIt() throws {
+    /// One launch for all three, because each ends by undoing back to the start.
+    func test_deleteAfterEveryMouseSelection_isOneUndoStep() throws {
         let app = try launchSetList()
         let before = rowIDs(in: app)
 
-        stripe(0, in: app).click()
-        app.typeKey(.delete, modifierFlags: [])
-        waitForRows(Array(before.dropFirst()), in: app)
-
-        app.typeKey("z", modifierFlags: .command)
-        waitForRows(before, in: app)
-    }
-
-    func test_shiftClickRange_thenDelete_removesTheRange_inOneUndoStep() throws {
-        let app = try launchSetList()
-        let before = rowIDs(in: app)
-
-        stripe(0, in: app).click()
-        XCUIElement.perform(withKeyModifiers: .shift) { stripe(2, in: app).click() }
-        app.typeKey(.delete, modifierFlags: [])
-        waitForRows(Array(before.dropFirst(3)), in: app)
-
-        app.typeKey("z", modifierFlags: .command)
-        waitForRows(before, in: app)
-    }
-
-    func test_timelineMarkerClick_thenDelete_removesThatCue() throws {
-        let app = try launchSetList()
-        let before = rowIDs(in: app)
-        let target = try XCTUnwrap(before.dropFirst().first)
-
-        let marker = app.descendants(matching: .any)
-            .matching(identifier: target.replacingOccurrences(of: "cueRow-", with: "cueMarker-")).firstMatch
-        XCTAssertTrue(marker.waitForExistence(timeout: 10), "the cue must have a marker on the timeline")
-        marker.click()
-        app.typeKey(.delete, modifierFlags: [])
-
-        waitForRows(before.filter { $0 != target }, in: app)
+        XCTContext.runActivity(named: "a click on a row's stripe") { _ in
+            stripe(0, in: app).click()
+            assertDelete(removes: Array(before.prefix(1)), from: before, in: app)
+        }
+        XCTContext.runActivity(named: "a ⇧-click range") { _ in
+            stripe(0, in: app).click()
+            XCUIElement.perform(withKeyModifiers: .shift) { stripe(2, in: app).click() }
+            assertDelete(removes: Array(before.prefix(3)), from: before, in: app)
+        }
+        XCTContext.runActivity(named: "a click on a timeline marker") { _ in
+            let markerID = before[1].replacingOccurrences(of: "cueRow-", with: "cueMarker-")
+            app.descendants(matching: .any).matching(identifier: markerID).firstMatch.click()
+            assertDelete(removes: [before[1]], from: before, in: app)
+        }
     }
 
     /// A click that begins an edit also selects the row, so this is the case
@@ -145,6 +127,13 @@ final class CueDeleteUITests: OnlyCueUITestCase {
     /// One stripe per row, so these are the rows in display order.
     private func rowIDs(in app: XCUIApplication) -> [String] {
         stripes(in: app).allElementsBoundByIndex.map(\.identifier)
+    }
+
+    private func assertDelete(removes gone: [String], from before: [String], in app: XCUIApplication, line: UInt = #line) {
+        app.typeKey(.delete, modifierFlags: [])
+        waitForRows(before.filter { !gone.contains($0) }, in: app, line: line)
+        app.typeKey("z", modifierFlags: .command)
+        waitForRows(before, in: app, line: line)
     }
 
     private func waitForRows(_ expected: [String], in app: XCUIApplication, line: UInt = #line) {

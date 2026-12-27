@@ -4,23 +4,23 @@ import XCTest
 /// #852 — deleting a multi-cue selection is one command and one undo step,
 /// whichever path asked for it (⌫ or the row's context menu).
 @MainActor
-final class CueCommandsDeleteSelectedTests: XCTestCase {
+final class CueCommandsDeleteTests: XCTestCase {
 
-    func test_deleteSelected_removesOnlyTheSelectedCues() {
+    func test_delete_removesOnlyTheSelectedCues() {
         let document = makeDocument()
         let ids = activeCues(document).map(\.id)
 
-        CueCommands.deleteSelected([ids[0], ids[2]], document: document, undoManager: makeUndoManager())
+        CueCommands.delete([ids[0], ids[2]], document: document, undoManager: makeUndoManager())
 
         XCTAssertEqual(activeCues(document).map(\.id), [ids[1]])
     }
 
-    func test_deleteSelected_isOneUndoStep() {
+    func test_delete_isOneUndoStep() {
         let document = makeDocument()
         let undo = makeUndoManager()
         let before = activeCues(document)
 
-        CueCommands.deleteSelected(Set(before.map(\.id)), document: document, undoManager: undo)
+        CueCommands.delete(Set(before.map(\.id)), document: document, undoManager: undo)
         XCTAssertTrue(activeCues(document).isEmpty)
 
         undo.undo()
@@ -28,12 +28,12 @@ final class CueCommandsDeleteSelectedTests: XCTestCase {
         XCTAssertFalse(undo.canUndo, "one undo must bring the whole selection back")
     }
 
-    func test_deleteSelected_withNothingToDelete_registersNoUndo() {
+    func test_delete_withNothingToDelete_registersNoUndo() {
         let document = makeDocument()
         let undo = makeUndoManager()
 
-        CueCommands.deleteSelected([], document: document, undoManager: undo)
-        CueCommands.deleteSelected([UUID()], document: document, undoManager: undo)
+        CueCommands.delete([], document: document, undoManager: undo)
+        CueCommands.delete([UUID()], document: document, undoManager: undo)
 
         XCTAssertEqual(activeCues(document).count, 3)
         XCTAssertFalse(undo.canUndo)
