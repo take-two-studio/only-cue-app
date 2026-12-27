@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.IO.Compression;
 
 namespace OnlyCue.Platform.Windows.Tests.Packaging;
@@ -51,29 +50,6 @@ public sealed class PackScriptTests : IDisposable
         Assert.Contains("File Explorer shows 0 of 3", output);
     }
 
-    private (int ExitCode, string Output) Run(string script)
-    {
-        var start = new ProcessStartInfo("powershell.exe")
-        {
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            CreateNoWindow = true,
-        };
-        string[] arguments =
-        [
-            "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
-            "-File", Path.Combine(Fixtures.RepoRoot, "windows", "scripts", script),
-            "-Source", Source, "-Zip", Zip,
-        ];
-        foreach (var argument in arguments)
-        {
-            start.ArgumentList.Add(argument);
-        }
-
-        using var process = Process.Start(start)!;
-        var error = process.StandardError.ReadToEndAsync();
-        var output = process.StandardOutput.ReadToEnd();
-        process.WaitForExit();
-        return (process.ExitCode, output + error.Result);
-    }
+    private (int ExitCode, string Output) Run(string script) =>
+        PowerShellScript.Run(script, "-Source", Source, "-Zip", Zip);
 }
