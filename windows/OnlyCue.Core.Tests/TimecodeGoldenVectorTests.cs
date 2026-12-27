@@ -52,6 +52,10 @@ public class TimecodeGoldenVectorTests
             "parse" => Timecode.Parse(
                 goldenCase.Input.String ?? throw new InvalidDataException($"{label} has no string"),
                 rate),
+            "convert" => Timecode.FromFrameCount(
+                goldenCase.Input.FrameCount ?? throw new InvalidDataException($"{label} has no frameCount"),
+                rate).ConvertedTo(SmpteFramerateExtensions.FromRawValue(
+                    goldenCase.Input.ToRate ?? throw new InvalidDataException($"{label} has no toRate"))),
             _ => throw new InvalidDataException($"unknown golden op '{goldenCase.Op}'")
         };
 
