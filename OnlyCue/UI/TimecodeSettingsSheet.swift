@@ -11,11 +11,13 @@ struct TimecodeSettingsSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.undoManager) private var undoManager
 
-    @State private var framerate: SMPTEFramerate
-
-    init(document: CueListDocument) {
-        self.document = document
-        _framerate = State(initialValue: document.model.timecodeSettings.framerate)
+    /// Read from the document, so an undo while the sheet is open shows the
+    /// restored rate and starts together (#914).
+    private var framerate: Binding<SMPTEFramerate> {
+        Binding(
+            get: { document.model.timecodeSettings.framerate },
+            set: { commitFramerate($0) }
+        )
     }
 
     var body: some View {
@@ -38,13 +40,15 @@ struct TimecodeSettingsSheet: View {
             footer
         }
         .frame(width: 460)
+        // Without `.contain` the identifier replaces those of the controls inside.
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("timecodeSettingsSheet")
     }
 
     private var framerateRow: some View {
         HStack(spacing: DS.Space.sm) {
             Text("Framerate").font(DS.Text.body)
-            Picker("Framerate", selection: $framerate) {
+            Picker("Framerate", selection: framerate) {
                 ForEach(SMPTEFramerate.allCases) { rate in
                     Text(rate.displayName).tag(rate)
                 }
@@ -52,7 +56,6 @@ struct TimecodeSettingsSheet: View {
             .labelsHidden()
             .frame(width: 150)
             .accessibilityIdentifier("timecodeFrameratePicker")
-            .onChange(of: framerate) { _, _ in commitFramerate() }
             Spacer()
         }
     }
@@ -65,7 +68,7 @@ struct TimecodeSettingsSheet: View {
                     if index > 0 { DS.Color.border.frame(height: 1) }
                     MediaTimecodeRow(
                         item: item,
-                        framerate: framerate,
+                        framerate: framerate.wrappedValue,
                         onCommit: { frames in commitStartTimecode(itemID: item.id, frames: frames) }
                     )
                 }
@@ -74,6 +77,7 @@ struct TimecodeSettingsSheet: View {
             .background(RoundedRectangle(cornerRadius: DS.Radius.xl, style: .continuous).fill(DS.Color.panel))
             .overlay(RoundedRectangle(cornerRadius: DS.Radius.xl, style: .continuous).strokeBorder(DS.Color.border, lineWidth: 1))
             .clipShape(RoundedRectangle(cornerRadius: DS.Radius.xl, style: .continuous))
+            .accessibilityElement(children: .contain)
             .accessibilityIdentifier("timecodeSheetItemList")
         }
     }
@@ -90,7 +94,7 @@ struct TimecodeSettingsSheet: View {
         .padding(.vertical, DS.Space.md)
     }
 
-    private func commitFramerate() {
+    private func commitFramerate(_ framerate: SMPTEFramerate) {
         CueCommands.setProjectTimecodeSettings(
             ProjectTimecodeSettings(framerate: framerate),
             document: document,
