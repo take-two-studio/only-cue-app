@@ -372,6 +372,31 @@ public sealed class CueCommandsItemFieldTests
     }
 
     [Fact]
+    public void RateChange_KeepsStartTimecodes_AndOneUndoRestoresBoth()
+    {
+        var document = Clips(3);
+        int[] starts = [108_000, 1_799, 0];
+        for (var i = 0; i < starts.Length; i++)
+        {
+            document.Model.Items[i].StartTimecodeFrames = starts[i];
+        }
+
+        var undo = new UndoManager();
+        CueCommands.SetProjectTimecodeSettings(new ProjectTimecodeSettings { Framerate = SmpteFramerate.Fps25 }, document, undo);
+        Assert.Equal([90_000, 1_499, 0], document.Model.Items.Select(item => item.StartTimecodeFrames));
+
+        // Undo puts back the exact frames, not a conversion of :24.
+        undo.Undo();
+        Assert.Equal(SmpteFramerate.Fps30, document.Model.TimecodeSettings.Framerate);
+        Assert.Equal(starts, document.Model.Items.Select(item => item.StartTimecodeFrames));
+        Assert.False(undo.CanUndo);
+
+        undo.Redo();
+        Assert.Equal(SmpteFramerate.Fps25, document.Model.TimecodeSettings.Framerate);
+        Assert.Equal([90_000, 1_499, 0], document.Model.Items.Select(item => item.StartTimecodeFrames));
+    }
+
+    [Fact]
     public void SetProjectTimecodeSettings_NoOpWhenUnchanged_RegistersNoUndo()
     {
         var document = CueListDocument.CreateNew();

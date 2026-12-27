@@ -31,6 +31,7 @@ public sealed record GoldenCase(
         "fromFrameCount" => $"{Op}@{Rate}(frameCount: {Input.FrameCount})",
         "fromTotalSeconds" => $"{Op}@{Rate}(totalSeconds: {Input.TotalSeconds})",
         "parse" => $"{Op}@{Rate}(\"{Input.String}\")",
+        "convert" => $"{Op}@{Rate}(frameCount: {Input.FrameCount}, toRate: {Input.ToRate})",
         _ => $"{Op}@{Rate}"
     };
 }
@@ -38,7 +39,8 @@ public sealed record GoldenCase(
 public sealed record GoldenInput(
     [property: JsonPropertyName("frameCount")] int? FrameCount,
     [property: JsonPropertyName("totalSeconds")] double? TotalSeconds,
-    [property: JsonPropertyName("string")] string? String);
+    [property: JsonPropertyName("string")] string? String,
+    [property: JsonPropertyName("toRate")] string? ToRate);
 
 public sealed record GoldenExpect(
     [property: JsonPropertyName("valid")] bool Valid,

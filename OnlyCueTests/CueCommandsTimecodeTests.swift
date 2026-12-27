@@ -30,6 +30,31 @@ final class CueCommandsTimecodeTests: XCTestCase {
         XCTAssertEqual(doc.model.timecodeSettings, .default)
     }
 
+    /// #914 — the start is stored as a frame count, so it has to be rewritten
+    /// for the timecode the user typed to survive a rate change.
+    func test_rateChange_keepsStartTimecodes_andOneUndoRestoresBoth() throws {
+        let doc = CueListDocument()
+        doc.model.items = [Self.fixtureItem(), Self.fixtureItem(), Self.fixtureItem()]
+        // 01:00:00:00, 00:00:59:29 and an untouched clip.
+        let starts = [108_000, 1_799, 0]
+        for (index, frames) in starts.enumerated() { doc.model.items[index].startTimecodeFrames = frames }
+        let undo = makeUndoManager()
+
+        CueCommands.setProjectTimecodeSettings(ProjectTimecodeSettings(framerate: .fps25), document: doc, undoManager: undo)
+        let labels = doc.model.items.map { Timecode(frameCount: $0.startTimecodeFrames, rate: .fps25).displayString }
+        XCTAssertEqual(labels, ["01:00:00:00", "00:00:59:24", "00:00:00:00"])
+
+        // Undo puts back the exact frames, not a conversion of :24.
+        undo.undo()
+        XCTAssertEqual(doc.model.timecodeSettings.framerate, .fps30)
+        XCTAssertEqual(doc.model.items.map(\.startTimecodeFrames), starts)
+        XCTAssertFalse(undo.canUndo, "the rate and the starts must be one undo step")
+
+        undo.redo()
+        XCTAssertEqual(doc.model.timecodeSettings.framerate, .fps25)
+        XCTAssertEqual(doc.model.items.map(\.startTimecodeFrames), [90_000, 1_499, 0])
+    }
+
     func test_change_landsInDocumentSnapshot() throws {
         let doc = CueListDocument()
         CueCommands.setProjectTimecodeSettings(

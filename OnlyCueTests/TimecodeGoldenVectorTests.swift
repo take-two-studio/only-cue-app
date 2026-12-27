@@ -21,7 +21,7 @@ struct TimecodeGoldenVector: Codable, Equatable {
     let cases: [Case]
 
     struct Case: Codable, Equatable {
-        let op: String     // "fromFrameCount" | "fromTotalSeconds" | "parse"
+        let op: String     // "fromFrameCount" | "fromTotalSeconds" | "parse" | "convert"
         let rate: String   // SMPTEFramerate.rawValue: "24" | "25" | "30" | "30df"
         let input: Input
         let expect: Expect
@@ -31,6 +31,7 @@ struct TimecodeGoldenVector: Codable, Equatable {
         var frameCount: Int?
         var totalSeconds: Double?
         var string: String?
+        var toRate: String?    // "convert" only: the target SMPTEFramerate.rawValue
     }
 
     struct Expect: Codable, Equatable {
@@ -139,6 +140,24 @@ enum TimecodeGolden {
         }
     }
 
+    /// Every pair of rates, over labels that do and do not exist at both (#914).
+    private static func convertCases() -> [TimecodeGoldenVector.Case] {
+        let labels = [(1, 0, 0, 0), (0, 0, 0, 23), (0, 0, 0, 24), (10, 20, 30, 29), (0, 1, 0, 0), (0, 1, 0, 1), (0, 10, 0, 0)]
+        return allRates.flatMap { source in
+            allRates.filter { $0 != source }.flatMap { target in
+                labels.compactMap { Timecode(hours: $0.0, minutes: $0.1, seconds: $0.2, frames: $0.3, rate: source) }
+                    .map { timecode in
+                        TimecodeGoldenVector.Case(
+                            op: "convert",
+                            rate: source.rawValue,
+                            input: .init(frameCount: timecode.frameCount, toRate: target.rawValue),
+                            expect: expect(timecode.converted(to: target))
+                        )
+                    }
+            }
+        }
+    }
+
     static func make() -> TimecodeGoldenVector {
         TimecodeGoldenVector(
             contract: "timecode",
@@ -147,7 +166,7 @@ enum TimecodeGolden {
                 + "OnlyCue.Core re-implementation must reproduce every case exactly. "
                 + "To regenerate after a deliberate Timecode change, delete "
                 + "golden/timecode-v1.json and re-run the test suite.",
-            cases: frameCountCases() + totalSecondsCases() + parseCases()
+            cases: frameCountCases() + totalSecondsCases() + parseCases() + convertCases()
         )
     }
 
@@ -186,6 +205,22 @@ final class TimecodeGoldenVectorTests: XCTestCase {
         // Non-drop sanity.
         XCTAssertEqual(Timecode(frameCount: 30, rate: .fps30).displayString, "00:00:01:00")
         XCTAssertEqual(Timecode(frameCount: 24, rate: .fps24).displayString, "00:00:01:00")
+    }
+
+    /// Hand-computed, like the pins above: the label is kept, not the frame count.
+    func test_knownConversions() throws {
+        func convert(_ label: String, _ source: SMPTEFramerate, _ target: SMPTEFramerate) throws -> String {
+            try XCTUnwrap(Timecode.parse(label, rate: source)).converted(to: target).displayString
+        }
+        XCTAssertEqual(try convert("01:00:00:00", .fps30, .fps25), "01:00:00:00")
+        XCTAssertEqual(try convert("01:00:00:24", .fps25, .fps30), "01:00:00:24")
+        // No such frame at the new rate: the last one of the same second.
+        XCTAssertEqual(try convert("00:00:59:29", .fps30, .fps25), "00:00:59:24")
+        XCTAssertEqual(try convert("00:00:59:24", .fps25, .fps24), "00:00:59:23")
+        // Labels drop-frame skips: the first one it does not.
+        XCTAssertEqual(try convert("00:01:00:00", .fps30, .fps30drop), "00:01:00;02")
+        XCTAssertEqual(try convert("00:01:00:01", .fps25, .fps30drop), "00:01:00;02")
+        XCTAssertEqual(try convert("00:10:00:00", .fps30, .fps30drop), "00:10:00;00")
     }
 
     /// Drift guard + bootstrap. When the committed file is present it must equal
