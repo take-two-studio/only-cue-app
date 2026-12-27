@@ -109,6 +109,11 @@ struct CueMarkersOverlay: View {
                 }
             }
         }
+        // A marker deleted while it is being dragged may never end its gesture,
+        // and the leftover drag would then block the next one (#852).
+        .onChange(of: cues.map(\.id)) { _, ids in
+            if let drag = activeDrag, !ids.contains(drag.grabbedID) { activeDrag = nil }
+        }
         // `.contain` keeps the overlay a queryable element AND lets XCUITest
         // walk its children — important so individual `cueMarker-<id>` views
         // surface in the AX tree. Without this, GeometryReader's default

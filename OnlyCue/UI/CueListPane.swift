@@ -261,7 +261,11 @@ struct CueListPane: View {
 
     func delete(_ ids: Set<Cue.ID>) {
         CueCommands.delete(ids, document: document, undoManager: undoManager)
-        selection.subtract(ids)
+        let remaining = selection.subtracting(ids)
+        guard remaining != selection else { return }
+        // Not a selection made elsewhere, so the list must not scroll to it.
+        lastRowTapSelection = remaining
+        selection = remaining
     }
 }
 

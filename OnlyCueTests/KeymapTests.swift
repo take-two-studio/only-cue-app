@@ -184,4 +184,16 @@ final class KeymapTests: XCTestCase {
         let decoded = try JSONDecoder().decode(KeyChord.self, from: try JSONEncoder().encode(chord))
         XCTAssertEqual(decoded, chord)
     }
+
+    /// Delete is fixed, not in the keymap, so it has to yield to a user who
+    /// bound the key to something else (#852).
+    func test_isBound_reflectsRebinding() {
+        let delete = KeyChord(key: "delete")
+        var keymap = Keymap.default
+        XCTAssertFalse(keymap.isBound(delete))
+
+        keymap.rebind(.jumpBack, to: delete)
+        XCTAssertTrue(keymap.isBound(delete))
+        XCTAssertFalse(keymap.isBound(KeyChord(key: "delete", modifiers: [.command])))
+    }
 }

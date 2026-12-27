@@ -41,6 +41,8 @@ struct Keymap: Codable, Equatable, Sendable {
         }
     }
 
+    func isBound(_ chord: KeyChord) -> Bool { bindings.values.contains(chord) }
+
     // MARK: - Mutation
 
     mutating func rebind(_ action: KeymapAction, to chord: KeyChord) {

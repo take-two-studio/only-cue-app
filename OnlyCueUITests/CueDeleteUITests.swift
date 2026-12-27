@@ -24,6 +24,28 @@ final class CueDeleteUITests: OnlyCueUITestCase {
             app.descendants(matching: .any).matching(identifier: markerID).firstMatch.click()
             assertDelete(removes: [before[1]], from: before, in: app)
         }
+        XCTContext.runActivity(named: "the forward-delete key") { _ in
+            stripe(0, in: app).click()
+            assertDelete(removes: [before[0]], from: before, key: .forwardDelete, in: app)
+        }
+    }
+
+    /// The Mini Player can be key while the document stays main, and shortcuts
+    /// the key window does not claim go on to the main one.
+    func test_deleteInTheMiniPlayer_leavesTheSelectedCues() throws {
+        let app = try launchSetList()
+        let before = rowIDs(in: app)
+
+        stripe(0, in: app).click()
+        app.typeKey("m", modifierFlags: [.command, .option])
+        let panel = app.windows.containing(.any, identifier: "miniPlayerBar").firstMatch
+        XCTAssertTrue(panel.waitForExistence(timeout: 5), "⌘⌥M must open the Mini Player")
+        // Its title bar: the body would scrub or press a button.
+        panel.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: 8)).click()
+        app.typeKey(.delete, modifierFlags: [])
+        Thread.sleep(forTimeInterval: 1)
+
+        XCTAssertEqual(rowIDs(in: app), before)
     }
 
     /// A click that begins an edit also selects the row, so this is the case
@@ -129,8 +151,14 @@ final class CueDeleteUITests: OnlyCueUITestCase {
         stripes(in: app).allElementsBoundByIndex.map(\.identifier)
     }
 
-    private func assertDelete(removes gone: [String], from before: [String], in app: XCUIApplication, line: UInt = #line) {
-        app.typeKey(.delete, modifierFlags: [])
+    private func assertDelete(
+        removes gone: [String],
+        from before: [String],
+        key: XCUIKeyboardKey = .delete,
+        in app: XCUIApplication,
+        line: UInt = #line
+    ) {
+        app.typeKey(key, modifierFlags: [])
         waitForRows(before.filter { !gone.contains($0) }, in: app, line: line)
         app.typeKey("z", modifierFlags: .command)
         waitForRows(before, in: app, line: line)

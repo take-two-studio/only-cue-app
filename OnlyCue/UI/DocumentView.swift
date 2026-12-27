@@ -45,7 +45,7 @@ struct DocumentView: View {
     @State var workspaceSize = CGSize.zero
     /// Shared waveform zoom/scroll — waveform + LTC strip stay collinear (#669).
     @State var waveformZoom = WaveformZoomController()
-    @ObservedObject private var keymapStore = KeymapStore.shared
+    @ObservedObject var keymapStore = KeymapStore.shared
     /// Drives the main-view LTC strip's visibility — it appears whenever LTC
     /// routing is enabled. Observing the singleton here means flipping the
     /// switch in Preferences updates the strip in real time.
