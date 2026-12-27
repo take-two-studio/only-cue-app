@@ -154,6 +154,19 @@ public readonly record struct Timecode
     }
 
     /// <summary>
+    /// The same <c>HH:MM:SS:FF</c> label at another rate, for a timecode the user
+    /// typed rather than a position in time (#914). A frame number the new rate
+    /// does not have becomes the last one of that second; one that drop-frame
+    /// skips (<c>;00</c>, <c>;01</c>) becomes the first one it does not, <c>;02</c>.
+    /// </summary>
+    public Timecode ConvertedTo(SmpteFramerate newRate)
+    {
+        var clamped = Math.Min(Frames, newRate.FramesPerSecond() - 1);
+        return Create(Hours, Minutes, Seconds, clamped, newRate)
+            ?? new Timecode(newRate, Hours, Minutes, Seconds, 2);
+    }
+
+    /// <summary>
     /// Wall-clock seconds since <c>00:00:00:00</c>. Nominal — drop-frame divides
     /// by 30.0, not 29.97 (the v1 simplification the Swift side also makes).
     /// </summary>
