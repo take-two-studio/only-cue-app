@@ -43,6 +43,7 @@ final class CueDeleteUITests: OnlyCueUITestCase {
         // Its title bar: the body would scrub or press a button.
         panel.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: 8)).click()
         app.typeKey(.delete, modifierFlags: [])
+        app.typeKey(.forwardDelete, modifierFlags: [])
         Thread.sleep(forTimeInterval: 1)
 
         XCTAssertEqual(rowIDs(in: app), before)
@@ -93,6 +94,7 @@ final class CueDeleteUITests: OnlyCueUITestCase {
             stripe(0, in: app).click()
             selectMode(mode, in: app)
             app.typeKey(.delete, modifierFlags: [])
+            app.typeKey(.forwardDelete, modifierFlags: [])
             selectMode("Cue Mode", in: app)
             XCTAssertTrue(stripe(0, in: app).waitForExistence(timeout: 5))
             XCTAssertEqual(rowIDs(in: app), before, "Delete must do nothing in \(mode)")
