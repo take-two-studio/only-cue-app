@@ -1,9 +1,12 @@
 <#
 .SYNOPSIS
-  Builds a self-contained, unpackaged OnlyCue for Windows and zips it (spec W7).
+  Builds a self-contained, unpackaged OnlyCue for Windows and packs it as a zip and an
+  installer (spec W7).
 
 .DESCRIPTION
-  Produces windows/dist/OnlyCue-<version>-win-x64.zip. The folder runs as-is:
+  Produces windows/dist/OnlyCue-<version>-win-x64.zip and
+  OnlyCue-<version>-Setup.exe. The installer needs Inno Setup 7 (installer.ps1).
+  The folder runs as-is:
   OnlyCue.exe carries the .NET runtime and the Windows App SDK, so the target
   machine needs no install. MSIX + signing waits on a certificate.
 
@@ -42,3 +45,4 @@ if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed ($LASTEXITCODE)" }
 $zip = Join-Path $dist "OnlyCue-$Version-win-x64.zip"
 & (Join-Path $PSScriptRoot "pack.ps1") -Source $out -Zip $zip
 Write-Host "Built $zip"
+& (Join-Path $PSScriptRoot "installer.ps1") -Source $out -Version $Version -Output $dist
