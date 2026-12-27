@@ -11,6 +11,12 @@ import Foundation
 /// `.pbf`. `destination` must not already exist (the action clears any prior).
 enum PotPlayerBundleWriter {
 
+    /// Names that stay apart once `.pbf` replaces the extension: `Song.wav` and
+    /// `Song.mp4` become `Song.wav` and `Song-2.mp4` (#916).
+    static func layout(for sources: [BundleLayout.Source]) -> BundleLayout {
+        BundleLayout.plan(sources, uniqueStems: true)
+    }
+
     static func write(
         layout: BundleLayout,
         model: ProjectModel,

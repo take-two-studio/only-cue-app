@@ -27,7 +27,9 @@ struct BundleLayout: Equatable {
     /// Items whose source URL was nil (couldn't be located) — the option-C list.
     let missing: [MediaItem.ID]
 
-    static func plan(_ sources: [Source]) -> Self {
+    /// - Parameter uniqueStems: also keep names apart without their extension,
+    ///   ignoring case, for an export that writes a `<stem>.pbf` beside each file.
+    static func plan(_ sources: [Source], uniqueStems: Bool = false) -> Self {
         var entries: [Entry] = []
         var bundlePathByItem: [MediaItem.ID: String] = [:]
         var missing: [MediaItem.ID] = []
@@ -43,7 +45,7 @@ struct BundleLayout: Equatable {
                 entries[idx].itemIDs.append(source.id)
                 bundlePathByItem[source.id] = "media/" + entries[idx].destName
             } else {
-                let destName = uniqueName(source.name, used: &usedNames)
+                let destName = uniqueName(source.name, uniqueStems: uniqueStems, used: &usedNames)
                 indexBySource[url] = entries.count
                 entries.append(Entry(source: url, destName: destName, itemIDs: [source.id]))
                 bundlePathByItem[source.id] = "media/" + destName
@@ -54,15 +56,19 @@ struct BundleLayout: Equatable {
 
     /// A `media/`-unique filename, suffixing `-2`, `-3`, … before the extension
     /// on collision. Deterministic in input order.
-    private static func uniqueName(_ name: String, used: inout Set<String>) -> String {
-        if used.insert(name).inserted { return name }
+    private static func uniqueName(_ name: String, uniqueStems: Bool, used: inout Set<String>) -> String {
+        func claim(_ candidate: String) -> Bool {
+            let key = uniqueStems ? (candidate as NSString).deletingPathExtension.lowercased() : candidate
+            return used.insert(key).inserted
+        }
+        if claim(name) { return name }
         let ns = name as NSString
         let stem = ns.deletingPathExtension
         let ext = ns.pathExtension
         var suffix = 2
         while true {
             let candidate = ext.isEmpty ? "\(stem)-\(suffix)" : "\(stem)-\(suffix).\(ext)"
-            if used.insert(candidate).inserted { return candidate }
+            if claim(candidate) { return candidate }
             suffix += 1
         }
     }

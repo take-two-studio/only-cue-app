@@ -144,4 +144,30 @@ public sealed class ExportViewModelTests : IDisposable
         var files = Directory.EnumerateFiles(destination, "*.pbf", SearchOption.AllDirectories).ToList();
         Assert.Single(files);
     }
+
+    /// <summary>#916 — both used to write <c>Song.pbf</c>, and the second replaced
+    /// the first.</summary>
+    [Fact]
+    public async Task ExportPotPlayer_SameNameDifferentExtension_KeepsBothBookmarkFiles()
+    {
+        await File.WriteAllBytesAsync(Path.Combine(_dir, "Song.wav"), [1]);
+        await File.WriteAllBytesAsync(Path.Combine(_dir, "Song.mp4"), [2]);
+        var document = Document("Song.wav");
+        var video = Document("Song.mp4", MediaKind.Video).Model.Items[0];
+        video.Cues = [new Cue { Id = Guid.NewGuid(), TypeId = Guid.NewGuid(), CueNumber = 9, Name = "Video only", Time = 3 }];
+        document.Model.Items.Add(video);
+        using var vm = MakeVm(document);
+        var destination = Path.Combine(_dir, "out");
+        Directory.CreateDirectory(destination);
+        _dialogs.FolderAnswers.Enqueue(destination);
+
+        Assert.True(await ExportActions.ExportPotPlayerAsync(vm));
+
+        var folder = Directory.EnumerateDirectories(destination).Single();
+        Assert.Equal(
+            ["Song-2.mp4", "Song-2.pbf", "Song.pbf", "Song.wav"],
+            Directory.EnumerateFiles(folder).Select(Path.GetFileName).Order(StringComparer.Ordinal));
+        Assert.DoesNotContain("Video only", await File.ReadAllTextAsync(Path.Combine(folder, "Song.pbf")));
+        Assert.Contains("Video only", await File.ReadAllTextAsync(Path.Combine(folder, "Song-2.pbf")));
+    }
 }

@@ -45,15 +45,19 @@ public sealed class BundleLayout
     /// equality is. Pass <see cref="StringComparer.OrdinalIgnoreCase"/> on a
     /// case-insensitive file system, where <c>Track.wav</c> and
     /// <c>track.wav</c> cannot both exist in <c>media/</c>.
+    /// <paramref name="uniqueStems"/> also keeps names apart without their
+    /// extension, ignoring case, for an export that writes a
+    /// <c>&lt;stem&gt;.pbf</c> beside each file.
     /// </summary>
-    public static BundleLayout Plan(IEnumerable<Source> sources, IEqualityComparer<string>? comparer = null)
+    public static BundleLayout Plan(
+        IEnumerable<Source> sources, IEqualityComparer<string>? comparer = null, bool uniqueStems = false)
     {
         comparer ??= StringComparer.Ordinal;
         var entries = new List<(string Source, string DestName, List<Guid> ItemIds)>();
         var bundlePathByItem = new Dictionary<Guid, string>();
         var missing = new List<Guid>();
         var indexBySource = new Dictionary<string, int>(comparer);
-        var usedNames = new HashSet<string>(comparer);
+        var usedNames = new HashSet<string>(uniqueStems ? StringComparer.OrdinalIgnoreCase : comparer);
 
         foreach (var source in sources)
         {
@@ -70,7 +74,7 @@ public sealed class BundleLayout
             }
             else
             {
-                var destName = UniqueName(source.Name, usedNames);
+                var destName = UniqueName(source.Name, uniqueStems, usedNames);
                 indexBySource[path] = entries.Count;
                 entries.Add((path, destName, [source.Id]));
                 bundlePathByItem[source.Id] = "media/" + destName;
@@ -108,9 +112,11 @@ public sealed class BundleLayout
         return stamped;
     }
 
-    private static string UniqueName(string name, HashSet<string> used)
+    private static string UniqueName(string name, bool uniqueStems, HashSet<string> used)
     {
-        if (used.Add(name))
+        bool Claim(string candidate) => used.Add(uniqueStems ? SwiftPath.DeletingPathExtension(candidate) : candidate);
+
+        if (Claim(name))
         {
             return name;
         }
@@ -119,7 +125,7 @@ public sealed class BundleLayout
         for (var suffix = 2; ; suffix++)
         {
             var candidate = extension.Length == 0 ? $"{stem}-{suffix}" : $"{stem}-{suffix}.{extension}";
-            if (used.Add(candidate))
+            if (Claim(candidate))
             {
                 return candidate;
             }
