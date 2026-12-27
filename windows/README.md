@@ -67,11 +67,13 @@ A change confined to `windows/` no longer needs the Mac's `make verify`; see
 ## Package
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File windows/scripts/publish.ps1   # -> windows/dist/OnlyCue-0.32.0-win-x64.zip
+powershell -ExecutionPolicy Bypass -File windows/scripts/publish.ps1   # -> windows/dist/OnlyCue-0.32.0-win-x64.zip and OnlyCue-0.32.0-Setup.exe
 ```
 
 The zip is a self-contained folder: unzip and run `OnlyCue.exe`, no install and no
-runtime download. MSIX and code signing wait on a certificate (spec W7).
+runtime download. `OnlyCue-<version>-Setup.exe` installs the same files for the current
+user; building it needs Inno Setup 7 (`winget install JRSoftware.InnoSetup.7`), and its
+tests skip themselves without it. MSIX and code signing wait on a certificate (spec W7).
 
 ## Differences from macOS
 

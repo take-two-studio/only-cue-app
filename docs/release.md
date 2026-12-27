@@ -10,10 +10,10 @@ This page covers **macOS**. Windows has its own version, tags and releases (ADR-
 |---|---|---|
 | Tag | `v0.33.0` | `windows-v0.32.0` |
 | Version lives in | `OnlyCue/Resources/Info.plist` | `windows/OnlyCue.App/OnlyCue.App.csproj` |
-| Package | `scripts/make-dmg.sh` | `windows/scripts/publish.ps1` |
+| Package | `scripts/make-dmg.sh` | `windows/scripts/publish.ps1` (zip and Setup.exe) |
 | GitHub "Latest" | always | never (`gh release create --latest=false`) |
 
-Installed macOS versions check `releases/latest`, so a Windows release marked Latest would break their update check. The Windows app looks for the highest `windows-v*` tag that is not a draft or prerelease (#890), so the tag must follow that form. `publish.ps1` stops if File Explorer cannot read the zip. Before publishing, also extract it with File Explorer and start the app: `tar` reads archives that File Explorer shows as empty (#925).
+Installed macOS versions check `releases/latest`, so a Windows release marked Latest would break their update check. The Windows app looks for the highest `windows-v*` tag that is not a draft or prerelease (#890), so the tag must follow that form. `publish.ps1` stops if File Explorer cannot read the zip. Before publishing, also extract it with File Explorer and start the app, and run the installer: `tar` reads archives that File Explorer shows as empty (#925). The installer needs Inno Setup 7 (`winget install JRSoftware.InnoSetup.7`).
 
 The repo supports two distribution modes:
 
