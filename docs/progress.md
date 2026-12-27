@@ -4,6 +4,14 @@ Append-only session log. Newer entries on top.
 
 ---
 
+## 2026-12-28 — p1 bug fixes
+
+**Shipped to `dev`:**
+
+- **Delete works on cues selected with the mouse** (#852). `⌫` and `⌦` are now shortcuts of the document window, because the cue list never gets the keyboard from a click and must not (#750). The row's context menu has Delete too. One undo restores the whole selection.
+
+---
+
 ## 2026-12-25 — macOS 0.33.0: a modular document window (#872, #881, #891)
 
 **Shipped to `dev`:**
