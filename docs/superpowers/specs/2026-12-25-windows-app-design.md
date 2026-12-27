@@ -113,7 +113,8 @@ Settings → General → Language switches and relaunches, as on macOS.
   release yet counts as up to date. "Download" opens the release page. No silent
   install.
 - Packaging = `dotnet publish` self-contained `win-x64`, zipped, by
-  `windows/scripts/publish.ps1`. The app is unpackaged
+  `windows/scripts/publish.ps1`. The script fails if File Explorer does not
+  show every item in the zip (#925). The app is unpackaged
   (`WindowsPackageType=None`, `WindowsAppSDKSelfContained=true`), so it runs from
   the folder with no runtime install. MSIX + signing stays open: it needs a
   certificate the project does not have.

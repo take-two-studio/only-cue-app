@@ -13,7 +13,7 @@ This page covers **macOS**. Windows has its own version, tags and releases (ADR-
 | Package | `scripts/make-dmg.sh` | `windows/scripts/publish.ps1` |
 | GitHub "Latest" | always | never (`gh release create --latest=false`) |
 
-Installed macOS versions check `releases/latest`, so a Windows release marked Latest would break their update check. The Windows app looks for the highest `windows-v*` tag that is not a draft or prerelease (#890), so the tag must follow that form.
+Installed macOS versions check `releases/latest`, so a Windows release marked Latest would break their update check. The Windows app looks for the highest `windows-v*` tag that is not a draft or prerelease (#890), so the tag must follow that form. `publish.ps1` stops if File Explorer cannot read the zip. Before publishing, also extract it with File Explorer and start the app: `tar` reads archives that File Explorer shows as empty (#925).
 
 The repo supports two distribution modes:
 
