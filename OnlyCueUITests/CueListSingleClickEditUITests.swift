@@ -131,10 +131,8 @@ final class CueListSingleClickEditUITests: OnlyCueUITestCase {
     ///
     /// A multi-row selection has no direct XCUITest observable: it paints a row
     /// background (not queryable) and the `.isSelected` trait is spent on the
-    /// playhead's current cue, not on selection. Nor is the ⌫ path available —
-    /// `List.onDeleteCommand` needs the list first-responder, and clicking a
-    /// stripe (a `Button`) does not give it focus; measured, not assumed. So the
-    /// two signals here are the ones the app does publish:
+    /// playhead's current cue, not on selection. `CueDeleteUITests` covers the
+    /// range by deleting it; the two signals here are the ones the app publishes:
     ///
     /// 1. the playhead — a ⇧-click is `extendRange`, which never seeks, whereas
     ///    a ⇧ that failed to reach `NSEvent.modifierFlags` would fall through to
