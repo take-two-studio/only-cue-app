@@ -62,6 +62,8 @@ extension DocumentView {
     }
 
     private func deleteSelectedCues() {
+        // A marker must not disappear from under the drag that is moving it.
+        guard NSEvent.pressedMouseButtons == 0 else { return }
         CueCommands.delete(cueSelection, document: document, undoManager: undoManager)
         cueSelection = []
     }

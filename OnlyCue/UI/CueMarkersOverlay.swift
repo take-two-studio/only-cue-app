@@ -48,16 +48,6 @@ struct CueMarkersOverlay: View {
         abs(translationWidth) < dragThreshold
     }
 
-    enum Release: Equatable { case tap, move, ignore }
-
-    /// What letting go of a marker does. Nothing once the cue is gone, or once
-    /// its drag was dropped: a long press must not turn into a tap (#852).
-    static func release(translationWidth: CGFloat, cueExists: Bool, isDragging: Bool) -> Release {
-        guard cueExists else { return .ignore }
-        if isTap(translationWidth: translationWidth) { return .tap }
-        return isDragging ? .move : .ignore
-    }
-
     /// Opacity of a cue's fade band — matches the approved Figma alpha and the
     /// cue-row tint (`CueListLayout.rowTintOpacity`), so a fade reads as a soft
     /// wash of the cue's type colour rather than an opaque block (#804).
@@ -119,11 +109,6 @@ struct CueMarkersOverlay: View {
                 }
             }
         }
-        // A marker deleted while it is being dragged may never end its gesture,
-        // and the leftover drag would then block the next one (#852).
-        .onChange(of: cues.map(\.id)) { _, ids in
-            if let drag = activeDrag, !ids.contains(drag.grabbedID) { activeDrag = nil }
-        }
         // `.contain` keeps the overlay a queryable element AND lets XCUITest
         // walk its children — important so individual `cueMarker-<id>` views
         // surface in the AX tree. Without this, GeometryReader's default
@@ -150,7 +135,7 @@ struct CueMarkersOverlay: View {
         // the selection here, then the subsequent tap path would toggle the
         // grabbed cue out — netting an empty selection.
         if activeDrag == nil {
-            guard !Self.isTap(translationWidth: translationWidth), cue(for: grabbedID) != nil else { return }
+            guard !Self.isTap(translationWidth: translationWidth) else { return }
             let isGroup = selectedCueIDs.contains(grabbedID) && selectedCueIDs.count >= 2
             let moving: Set<Cue.ID>
             if isGroup {
@@ -183,15 +168,16 @@ struct CueMarkersOverlay: View {
         // can clear the threshold even when the user only clicked (e.g. Shift-
         // click landing a couple of pixels off a beat would snap onto the beat
         // and otherwise trigger an unintended retime).
-        let grabbedCue = cue(for: grabbedID)
-        let outcome = Self.release(
-            translationWidth: translationWidth,
-            cueExists: grabbedCue != nil,
-            isDragging: activeDrag?.grabbedID == grabbedID
-        )
-        if outcome == .tap { handleTap(grabbedID: grabbedID) }
-        guard outcome == .move, let drag = activeDrag, let grabbed = grabbedCue else { return }
+        if Self.isTap(translationWidth: translationWidth) {
+            handleTap(grabbedID: grabbedID)
+            return
+        }
+        guard let drag = activeDrag, drag.grabbedID == grabbedID else {
+            handleTap(grabbedID: grabbedID)
+            return
+        }
         let dxFinal = applySnap(dxRaw: translationWidth, grabbedID: grabbedID, width: width)
+        guard let grabbed = cue(for: grabbedID) else { return }
         let newTime = CueMarkersGeometry.time(
             originalTime: grabbed.time,
             dx: dxFinal,
