@@ -1165,6 +1165,1179 @@
       },
       "op" : "parse",
       "rate" : "24"
+    },
+    {
+      "expect" : {
+        "display" : "01:00:00:00",
+        "frameCount" : 90000,
+        "frames" : 0,
+        "hours" : 1,
+        "minutes" : 0,
+        "seconds" : 0,
+        "valid" : true
+      },
+      "input" : {
+        "frameCount" : 86400,
+        "toRate" : "25"
+      },
+      "op" : "convert",
+      "rate" : "24"
+    },
+    {
+      "expect" : {
+        "display" : "00:00:00:23",
+        "frameCount" : 23,
+        "frames" : 23,
+        "hours" : 0,
+        "minutes" : 0,
+        "seconds" : 0,
+        "valid" : true
+      },
+      "input" : {
+        "frameCount" : 23,
+        "toRate" : "25"
+      },
+      "op" : "convert",
+      "rate" : "24"
+    },
+    {
+      "expect" : {
+        "display" : "00:01:00:00",
+        "frameCount" : 1500,
+        "frames" : 0,
+        "hours" : 0,
+        "minutes" : 1,
+        "seconds" : 0,
+        "valid" : true
+      },
+      "input" : {
+        "frameCount" : 1440,
+        "toRate" : "25"
+      },
+      "op" : "convert",
+      "rate" : "24"
+    },
+    {
+      "expect" : {
+        "display" : "00:01:00:01",
+        "frameCount" : 1501,
+        "frames" : 1,
+        "hours" : 0,
+        "minutes" : 1,
+        "seconds" : 0,
+        "valid" : true
+      },
+      "input" : {
+        "frameCount" : 1441,
+        "toRate" : "25"
+      },
+      "op" : "convert",
+      "rate" : "24"
+    },
+    {
+      "expect" : {
+        "display" : "00:10:00:00",
+        "frameCount" : 15000,
+        "frames" : 0,
+        "hours" : 0,
+        "minutes" : 10,
+        "seconds" : 0,
+        "valid" : true
+      },
+      "input" : {
+        "frameCount" : 14400,
+        "toRate" : "25"
+      },
+      "op" : "convert",
+      "rate" : "24"
+    },
+    {
+      "expect" : {
+        "display" : "01:00:00:00",
+        "frameCount" : 108000,
+        "frames" : 0,
+        "hours" : 1,
+        "minutes" : 0,
+        "seconds" : 0,
+        "valid" : true
+      },
+      "input" : {
+        "frameCount" : 86400,
+        "toRate" : "30"
+      },
+      "op" : "convert",
+      "rate" : "24"
+    },
+    {
+      "expect" : {
+        "display" : "00:00:00:23",
+        "frameCount" : 23,
+        "frames" : 23,
+        "hours" : 0,
+        "minutes" : 0,
+        "seconds" : 0,
+        "valid" : true
+      },
+      "input" : {
+        "frameCount" : 23,
+        "toRate" : "30"
+      },
+      "op" : "convert",
+      "rate" : "24"
+    },
+    {
+      "expect" : {
+        "display" : "00:01:00:00",
+        "frameCount" : 1800,
+        "frames" : 0,
+        "hours" : 0,
+        "minutes" : 1,
+        "seconds" : 0,
+        "valid" : true
+      },
+      "input" : {
+        "frameCount" : 1440,
+        "toRate" : "30"
+      },
+      "op" : "convert",
+      "rate" : "24"
+    },
+    {
+      "expect" : {
+        "display" : "00:01:00:01",
+        "frameCount" : 1801,
+        "frames" : 1,
+        "hours" : 0,
+        "minutes" : 1,
+        "seconds" : 0,
+        "valid" : true
+      },
+      "input" : {
+        "frameCount" : 1441,
+        "toRate" : "30"
+      },
+      "op" : "convert",
+      "rate" : "24"
+    },
+    {
+      "expect" : {
+        "display" : "00:10:00:00",
+        "frameCount" : 18000,
+        "frames" : 0,
+        "hours" : 0,
+        "minutes" : 10,
+        "seconds" : 0,
+        "valid" : true
+      },
+      "input" : {
+        "frameCount" : 14400,
+        "toRate" : "30"
+      },
+      "op" : "convert",
+      "rate" : "24"
+    },
+    {
+      "expect" : {
+        "display" : "01:00:00;00",
+        "frameCount" : 107892,
+        "frames" : 0,
+        "hours" : 1,
+        "minutes" : 0,
+        "seconds" : 0,
+        "valid" : true
+      },
+      "input" : {
+        "frameCount" : 86400,
+        "toRate" : "30df"
+      },
+      "op" : "convert",
+      "rate" : "24"
+    },
+    {
+      "expect" : {
+        "display" : "00:00:00;23",
+        "frameCount" : 23,
+        "frames" : 23,
+        "hours" : 0,
+        "minutes" : 0,
+        "seconds" : 0,
+        "valid" : true
+      },
+      "input" : {
+        "frameCount" : 23,
+        "toRate" : "30df"
+      },
+      "op" : "convert",
+      "rate" : "24"
+    },
+    {
+      "expect" : {
+        "display" : "00:01:00;02",
+        "frameCount" : 1800,
+        "frames" : 2,
+        "hours" : 0,
+        "minutes" : 1,
+        "seconds" : 0,
+        "valid" : true
+      },
+      "input" : {
+        "frameCount" : 1440,
+        "toRate" : "30df"
+      },
+      "op" : "convert",
+      "rate" : "24"
+    },
+    {
+      "expect" : {
+        "display" : "00:01:00;02",
+        "frameCount" : 1800,
+        "frames" : 2,
+        "hours" : 0,
+        "minutes" : 1,
+        "seconds" : 0,
+        "valid" : true
+      },
+      "input" : {
+        "frameCount" : 1441,
+        "toRate" : "30df"
+      },
+      "op" : "convert",
+      "rate" : "24"
+    },
+    {
+      "expect" : {
+        "display" : "00:10:00;00",
+        "frameCount" : 17982,
+        "frames" : 0,
+        "hours" : 0,
+        "minutes" : 10,
+        "seconds" : 0,
+        "valid" : true
+      },
+      "input" : {
+        "frameCount" : 14400,
+        "toRate" : "30df"
+      },
+      "op" : "convert",
+      "rate" : "24"
+    },
+    {
+      "expect" : {
+        "display" : "01:00:00:00",
+        "frameCount" : 86400,
+        "frames" : 0,
+        "hours" : 1,
+        "minutes" : 0,
+        "seconds" : 0,
+        "valid" : true
+      },
+      "input" : {
+        "frameCount" : 90000,
+        "toRate" : "24"
+      },
+      "op" : "convert",
+      "rate" : "25"
+    },
+    {
+      "expect" : {
+        "display" : "00:00:00:23",
+        "frameCount" : 23,
+        "frames" : 23,
+        "hours" : 0,
+        "minutes" : 0,
+        "seconds" : 0,
+        "valid" : true
+      },
+      "input" : {
+        "frameCount" : 23,
+        "toRate" : "24"
+      },
+      "op" : "convert",
+      "rate" : "25"
+    },
+    {
+      "expect" : {
+        "display" : "00:00:00:23",
+        "frameCount" : 23,
+        "frames" : 23,
+        "hours" : 0,
+        "minutes" : 0,
+        "seconds" : 0,
+        "valid" : true
+      },
+      "input" : {
+        "frameCount" : 24,
+        "toRate" : "24"
+      },
+      "op" : "convert",
+      "rate" : "25"
+    },
+    {
+      "expect" : {
+        "display" : "00:01:00:00",
+        "frameCount" : 1440,
+        "frames" : 0,
+        "hours" : 0,
+        "minutes" : 1,
+        "seconds" : 0,
+        "valid" : true
+      },
+      "input" : {
+        "frameCount" : 1500,
+        "toRate" : "24"
+      },
+      "op" : "convert",
+      "rate" : "25"
+    },
+    {
+      "expect" : {
+        "display" : "00:01:00:01",
+        "frameCount" : 1441,
+        "frames" : 1,
+        "hours" : 0,
+        "minutes" : 1,
+        "seconds" : 0,
+        "valid" : true
+      },
+      "input" : {
+        "frameCount" : 1501,
+        "toRate" : "24"
+      },
+      "op" : "convert",
+      "rate" : "25"
+    },
+    {
+      "expect" : {
+        "display" : "00:10:00:00",
+        "frameCount" : 14400,
+        "frames" : 0,
+        "hours" : 0,
+        "minutes" : 10,
+        "seconds" : 0,
+        "valid" : true
+      },
+      "input" : {
+        "frameCount" : 15000,
+        "toRate" : "24"
+      },
+      "op" : "convert",
+      "rate" : "25"
+    },
+    {
+      "expect" : {
+        "display" : "01:00:00:00",
+        "frameCount" : 108000,
+        "frames" : 0,
+        "hours" : 1,
+        "minutes" : 0,
+        "seconds" : 0,
+        "valid" : true
+      },
+      "input" : {
+        "frameCount" : 90000,
+        "toRate" : "30"
+      },
+      "op" : "convert",
+      "rate" : "25"
+    },
+    {
+      "expect" : {
+        "display" : "00:00:00:23",
+        "frameCount" : 23,
+        "frames" : 23,
+        "hours" : 0,
+        "minutes" : 0,
+        "seconds" : 0,
+        "valid" : true
+      },
+      "input" : {
+        "frameCount" : 23,
+        "toRate" : "30"
+      },
+      "op" : "convert",
+      "rate" : "25"
+    },
+    {
+      "expect" : {
+        "display" : "00:00:00:24",
+        "frameCount" : 24,
+        "frames" : 24,
+        "hours" : 0,
+        "minutes" : 0,
+        "seconds" : 0,
+        "valid" : true
+      },
+      "input" : {
+        "frameCount" : 24,
+        "toRate" : "30"
+      },
+      "op" : "convert",
+      "rate" : "25"
+    },
+    {
+      "expect" : {
+        "display" : "00:01:00:00",
+        "frameCount" : 1800,
+        "frames" : 0,
+        "hours" : 0,
+        "minutes" : 1,
+        "seconds" : 0,
+        "valid" : true
+      },
+      "input" : {
+        "frameCount" : 1500,
+        "toRate" : "30"
+      },
+      "op" : "convert",
+      "rate" : "25"
+    },
+    {
+      "expect" : {
+        "display" : "00:01:00:01",
+        "frameCount" : 1801,
+        "frames" : 1,
+        "hours" : 0,
+        "minutes" : 1,
+        "seconds" : 0,
+        "valid" : true
+      },
+      "input" : {
+        "frameCount" : 1501,
+        "toRate" : "30"
+      },
+      "op" : "convert",
+      "rate" : "25"
+    },
+    {
+      "expect" : {
+        "display" : "00:10:00:00",
+        "frameCount" : 18000,
+        "frames" : 0,
+        "hours" : 0,
+        "minutes" : 10,
+        "seconds" : 0,
+        "valid" : true
+      },
+      "input" : {
+        "frameCount" : 15000,
+        "toRate" : "30"
+      },
+      "op" : "convert",
+      "rate" : "25"
+    },
+    {
+      "expect" : {
+        "display" : "01:00:00;00",
+        "frameCount" : 107892,
+        "frames" : 0,
+        "hours" : 1,
+        "minutes" : 0,
+        "seconds" : 0,
+        "valid" : true
+      },
+      "input" : {
+        "frameCount" : 90000,
+        "toRate" : "30df"
+      },
+      "op" : "convert",
+      "rate" : "25"
+    },
+    {
+      "expect" : {
+        "display" : "00:00:00;23",
+        "frameCount" : 23,
+        "frames" : 23,
+        "hours" : 0,
+        "minutes" : 0,
+        "seconds" : 0,
+        "valid" : true
+      },
+      "input" : {
+        "frameCount" : 23,
+        "toRate" : "30df"
+      },
+      "op" : "convert",
+      "rate" : "25"
+    },
+    {
+      "expect" : {
+        "display" : "00:00:00;24",
+        "frameCount" : 24,
+        "frames" : 24,
+        "hours" : 0,
+        "minutes" : 0,
+        "seconds" : 0,
+        "valid" : true
+      },
+      "input" : {
+        "frameCount" : 24,
+        "toRate" : "30df"
+      },
+      "op" : "convert",
+      "rate" : "25"
+    },
+    {
+      "expect" : {
+        "display" : "00:01:00;02",
+        "frameCount" : 1800,
+        "frames" : 2,
+        "hours" : 0,
+        "minutes" : 1,
+        "seconds" : 0,
+        "valid" : true
+      },
+      "input" : {
+        "frameCount" : 1500,
+        "toRate" : "30df"
+      },
+      "op" : "convert",
+      "rate" : "25"
+    },
+    {
+      "expect" : {
+        "display" : "00:01:00;02",
+        "frameCount" : 1800,
+        "frames" : 2,
+        "hours" : 0,
+        "minutes" : 1,
+        "seconds" : 0,
+        "valid" : true
+      },
+      "input" : {
+        "frameCount" : 1501,
+        "toRate" : "30df"
+      },
+      "op" : "convert",
+      "rate" : "25"
+    },
+    {
+      "expect" : {
+        "display" : "00:10:00;00",
+        "frameCount" : 17982,
+        "frames" : 0,
+        "hours" : 0,
+        "minutes" : 10,
+        "seconds" : 0,
+        "valid" : true
+      },
+      "input" : {
+        "frameCount" : 15000,
+        "toRate" : "30df"
+      },
+      "op" : "convert",
+      "rate" : "25"
+    },
+    {
+      "expect" : {
+        "display" : "01:00:00:00",
+        "frameCount" : 86400,
+        "frames" : 0,
+        "hours" : 1,
+        "minutes" : 0,
+        "seconds" : 0,
+        "valid" : true
+      },
+      "input" : {
+        "frameCount" : 108000,
+        "toRate" : "24"
+      },
+      "op" : "convert",
+      "rate" : "30"
+    },
+    {
+      "expect" : {
+        "display" : "00:00:00:23",
+        "frameCount" : 23,
+        "frames" : 23,
+        "hours" : 0,
+        "minutes" : 0,
+        "seconds" : 0,
+        "valid" : true
+      },
+      "input" : {
+        "frameCount" : 23,
+        "toRate" : "24"
+      },
+      "op" : "convert",
+      "rate" : "30"
+    },
+    {
+      "expect" : {
+        "display" : "00:00:00:23",
+        "frameCount" : 23,
+        "frames" : 23,
+        "hours" : 0,
+        "minutes" : 0,
+        "seconds" : 0,
+        "valid" : true
+      },
+      "input" : {
+        "frameCount" : 24,
+        "toRate" : "24"
+      },
+      "op" : "convert",
+      "rate" : "30"
+    },
+    {
+      "expect" : {
+        "display" : "10:20:30:23",
+        "frameCount" : 893543,
+        "frames" : 23,
+        "hours" : 10,
+        "minutes" : 20,
+        "seconds" : 30,
+        "valid" : true
+      },
+      "input" : {
+        "frameCount" : 1116929,
+        "toRate" : "24"
+      },
+      "op" : "convert",
+      "rate" : "30"
+    },
+    {
+      "expect" : {
+        "display" : "00:01:00:00",
+        "frameCount" : 1440,
+        "frames" : 0,
+        "hours" : 0,
+        "minutes" : 1,
+        "seconds" : 0,
+        "valid" : true
+      },
+      "input" : {
+        "frameCount" : 1800,
+        "toRate" : "24"
+      },
+      "op" : "convert",
+      "rate" : "30"
+    },
+    {
+      "expect" : {
+        "display" : "00:01:00:01",
+        "frameCount" : 1441,
+        "frames" : 1,
+        "hours" : 0,
+        "minutes" : 1,
+        "seconds" : 0,
+        "valid" : true
+      },
+      "input" : {
+        "frameCount" : 1801,
+        "toRate" : "24"
+      },
+      "op" : "convert",
+      "rate" : "30"
+    },
+    {
+      "expect" : {
+        "display" : "00:10:00:00",
+        "frameCount" : 14400,
+        "frames" : 0,
+        "hours" : 0,
+        "minutes" : 10,
+        "seconds" : 0,
+        "valid" : true
+      },
+      "input" : {
+        "frameCount" : 18000,
+        "toRate" : "24"
+      },
+      "op" : "convert",
+      "rate" : "30"
+    },
+    {
+      "expect" : {
+        "display" : "01:00:00:00",
+        "frameCount" : 90000,
+        "frames" : 0,
+        "hours" : 1,
+        "minutes" : 0,
+        "seconds" : 0,
+        "valid" : true
+      },
+      "input" : {
+        "frameCount" : 108000,
+        "toRate" : "25"
+      },
+      "op" : "convert",
+      "rate" : "30"
+    },
+    {
+      "expect" : {
+        "display" : "00:00:00:23",
+        "frameCount" : 23,
+        "frames" : 23,
+        "hours" : 0,
+        "minutes" : 0,
+        "seconds" : 0,
+        "valid" : true
+      },
+      "input" : {
+        "frameCount" : 23,
+        "toRate" : "25"
+      },
+      "op" : "convert",
+      "rate" : "30"
+    },
+    {
+      "expect" : {
+        "display" : "00:00:00:24",
+        "frameCount" : 24,
+        "frames" : 24,
+        "hours" : 0,
+        "minutes" : 0,
+        "seconds" : 0,
+        "valid" : true
+      },
+      "input" : {
+        "frameCount" : 24,
+        "toRate" : "25"
+      },
+      "op" : "convert",
+      "rate" : "30"
+    },
+    {
+      "expect" : {
+        "display" : "10:20:30:24",
+        "frameCount" : 930774,
+        "frames" : 24,
+        "hours" : 10,
+        "minutes" : 20,
+        "seconds" : 30,
+        "valid" : true
+      },
+      "input" : {
+        "frameCount" : 1116929,
+        "toRate" : "25"
+      },
+      "op" : "convert",
+      "rate" : "30"
+    },
+    {
+      "expect" : {
+        "display" : "00:01:00:00",
+        "frameCount" : 1500,
+        "frames" : 0,
+        "hours" : 0,
+        "minutes" : 1,
+        "seconds" : 0,
+        "valid" : true
+      },
+      "input" : {
+        "frameCount" : 1800,
+        "toRate" : "25"
+      },
+      "op" : "convert",
+      "rate" : "30"
+    },
+    {
+      "expect" : {
+        "display" : "00:01:00:01",
+        "frameCount" : 1501,
+        "frames" : 1,
+        "hours" : 0,
+        "minutes" : 1,
+        "seconds" : 0,
+        "valid" : true
+      },
+      "input" : {
+        "frameCount" : 1801,
+        "toRate" : "25"
+      },
+      "op" : "convert",
+      "rate" : "30"
+    },
+    {
+      "expect" : {
+        "display" : "00:10:00:00",
+        "frameCount" : 15000,
+        "frames" : 0,
+        "hours" : 0,
+        "minutes" : 10,
+        "seconds" : 0,
+        "valid" : true
+      },
+      "input" : {
+        "frameCount" : 18000,
+        "toRate" : "25"
+      },
+      "op" : "convert",
+      "rate" : "30"
+    },
+    {
+      "expect" : {
+        "display" : "01:00:00;00",
+        "frameCount" : 107892,
+        "frames" : 0,
+        "hours" : 1,
+        "minutes" : 0,
+        "seconds" : 0,
+        "valid" : true
+      },
+      "input" : {
+        "frameCount" : 108000,
+        "toRate" : "30df"
+      },
+      "op" : "convert",
+      "rate" : "30"
+    },
+    {
+      "expect" : {
+        "display" : "00:00:00;23",
+        "frameCount" : 23,
+        "frames" : 23,
+        "hours" : 0,
+        "minutes" : 0,
+        "seconds" : 0,
+        "valid" : true
+      },
+      "input" : {
+        "frameCount" : 23,
+        "toRate" : "30df"
+      },
+      "op" : "convert",
+      "rate" : "30"
+    },
+    {
+      "expect" : {
+        "display" : "00:00:00;24",
+        "frameCount" : 24,
+        "frames" : 24,
+        "hours" : 0,
+        "minutes" : 0,
+        "seconds" : 0,
+        "valid" : true
+      },
+      "input" : {
+        "frameCount" : 24,
+        "toRate" : "30df"
+      },
+      "op" : "convert",
+      "rate" : "30"
+    },
+    {
+      "expect" : {
+        "display" : "10:20:30;29",
+        "frameCount" : 1115813,
+        "frames" : 29,
+        "hours" : 10,
+        "minutes" : 20,
+        "seconds" : 30,
+        "valid" : true
+      },
+      "input" : {
+        "frameCount" : 1116929,
+        "toRate" : "30df"
+      },
+      "op" : "convert",
+      "rate" : "30"
+    },
+    {
+      "expect" : {
+        "display" : "00:01:00;02",
+        "frameCount" : 1800,
+        "frames" : 2,
+        "hours" : 0,
+        "minutes" : 1,
+        "seconds" : 0,
+        "valid" : true
+      },
+      "input" : {
+        "frameCount" : 1800,
+        "toRate" : "30df"
+      },
+      "op" : "convert",
+      "rate" : "30"
+    },
+    {
+      "expect" : {
+        "display" : "00:01:00;02",
+        "frameCount" : 1800,
+        "frames" : 2,
+        "hours" : 0,
+        "minutes" : 1,
+        "seconds" : 0,
+        "valid" : true
+      },
+      "input" : {
+        "frameCount" : 1801,
+        "toRate" : "30df"
+      },
+      "op" : "convert",
+      "rate" : "30"
+    },
+    {
+      "expect" : {
+        "display" : "00:10:00;00",
+        "frameCount" : 17982,
+        "frames" : 0,
+        "hours" : 0,
+        "minutes" : 10,
+        "seconds" : 0,
+        "valid" : true
+      },
+      "input" : {
+        "frameCount" : 18000,
+        "toRate" : "30df"
+      },
+      "op" : "convert",
+      "rate" : "30"
+    },
+    {
+      "expect" : {
+        "display" : "01:00:00:00",
+        "frameCount" : 86400,
+        "frames" : 0,
+        "hours" : 1,
+        "minutes" : 0,
+        "seconds" : 0,
+        "valid" : true
+      },
+      "input" : {
+        "frameCount" : 107892,
+        "toRate" : "24"
+      },
+      "op" : "convert",
+      "rate" : "30df"
+    },
+    {
+      "expect" : {
+        "display" : "00:00:00:23",
+        "frameCount" : 23,
+        "frames" : 23,
+        "hours" : 0,
+        "minutes" : 0,
+        "seconds" : 0,
+        "valid" : true
+      },
+      "input" : {
+        "frameCount" : 23,
+        "toRate" : "24"
+      },
+      "op" : "convert",
+      "rate" : "30df"
+    },
+    {
+      "expect" : {
+        "display" : "00:00:00:23",
+        "frameCount" : 23,
+        "frames" : 23,
+        "hours" : 0,
+        "minutes" : 0,
+        "seconds" : 0,
+        "valid" : true
+      },
+      "input" : {
+        "frameCount" : 24,
+        "toRate" : "24"
+      },
+      "op" : "convert",
+      "rate" : "30df"
+    },
+    {
+      "expect" : {
+        "display" : "10:20:30:23",
+        "frameCount" : 893543,
+        "frames" : 23,
+        "hours" : 10,
+        "minutes" : 20,
+        "seconds" : 30,
+        "valid" : true
+      },
+      "input" : {
+        "frameCount" : 1115813,
+        "toRate" : "24"
+      },
+      "op" : "convert",
+      "rate" : "30df"
+    },
+    {
+      "expect" : {
+        "display" : "00:10:00:00",
+        "frameCount" : 14400,
+        "frames" : 0,
+        "hours" : 0,
+        "minutes" : 10,
+        "seconds" : 0,
+        "valid" : true
+      },
+      "input" : {
+        "frameCount" : 17982,
+        "toRate" : "24"
+      },
+      "op" : "convert",
+      "rate" : "30df"
+    },
+    {
+      "expect" : {
+        "display" : "01:00:00:00",
+        "frameCount" : 90000,
+        "frames" : 0,
+        "hours" : 1,
+        "minutes" : 0,
+        "seconds" : 0,
+        "valid" : true
+      },
+      "input" : {
+        "frameCount" : 107892,
+        "toRate" : "25"
+      },
+      "op" : "convert",
+      "rate" : "30df"
+    },
+    {
+      "expect" : {
+        "display" : "00:00:00:23",
+        "frameCount" : 23,
+        "frames" : 23,
+        "hours" : 0,
+        "minutes" : 0,
+        "seconds" : 0,
+        "valid" : true
+      },
+      "input" : {
+        "frameCount" : 23,
+        "toRate" : "25"
+      },
+      "op" : "convert",
+      "rate" : "30df"
+    },
+    {
+      "expect" : {
+        "display" : "00:00:00:24",
+        "frameCount" : 24,
+        "frames" : 24,
+        "hours" : 0,
+        "minutes" : 0,
+        "seconds" : 0,
+        "valid" : true
+      },
+      "input" : {
+        "frameCount" : 24,
+        "toRate" : "25"
+      },
+      "op" : "convert",
+      "rate" : "30df"
+    },
+    {
+      "expect" : {
+        "display" : "10:20:30:24",
+        "frameCount" : 930774,
+        "frames" : 24,
+        "hours" : 10,
+        "minutes" : 20,
+        "seconds" : 30,
+        "valid" : true
+      },
+      "input" : {
+        "frameCount" : 1115813,
+        "toRate" : "25"
+      },
+      "op" : "convert",
+      "rate" : "30df"
+    },
+    {
+      "expect" : {
+        "display" : "00:10:00:00",
+        "frameCount" : 15000,
+        "frames" : 0,
+        "hours" : 0,
+        "minutes" : 10,
+        "seconds" : 0,
+        "valid" : true
+      },
+      "input" : {
+        "frameCount" : 17982,
+        "toRate" : "25"
+      },
+      "op" : "convert",
+      "rate" : "30df"
+    },
+    {
+      "expect" : {
+        "display" : "01:00:00:00",
+        "frameCount" : 108000,
+        "frames" : 0,
+        "hours" : 1,
+        "minutes" : 0,
+        "seconds" : 0,
+        "valid" : true
+      },
+      "input" : {
+        "frameCount" : 107892,
+        "toRate" : "30"
+      },
+      "op" : "convert",
+      "rate" : "30df"
+    },
+    {
+      "expect" : {
+        "display" : "00:00:00:23",
+        "frameCount" : 23,
+        "frames" : 23,
+        "hours" : 0,
+        "minutes" : 0,
+        "seconds" : 0,
+        "valid" : true
+      },
+      "input" : {
+        "frameCount" : 23,
+        "toRate" : "30"
+      },
+      "op" : "convert",
+      "rate" : "30df"
+    },
+    {
+      "expect" : {
+        "display" : "00:00:00:24",
+        "frameCount" : 24,
+        "frames" : 24,
+        "hours" : 0,
+        "minutes" : 0,
+        "seconds" : 0,
+        "valid" : true
+      },
+      "input" : {
+        "frameCount" : 24,
+        "toRate" : "30"
+      },
+      "op" : "convert",
+      "rate" : "30df"
+    },
+    {
+      "expect" : {
+        "display" : "10:20:30:29",
+        "frameCount" : 1116929,
+        "frames" : 29,
+        "hours" : 10,
+        "minutes" : 20,
+        "seconds" : 30,
+        "valid" : true
+      },
+      "input" : {
+        "frameCount" : 1115813,
+        "toRate" : "30"
+      },
+      "op" : "convert",
+      "rate" : "30df"
+    },
+    {
+      "expect" : {
+        "display" : "00:10:00:00",
+        "frameCount" : 18000,
+        "frames" : 0,
+        "hours" : 0,
+        "minutes" : 10,
+        "seconds" : 0,
+        "valid" : true
+      },
+      "input" : {
+        "frameCount" : 17982,
+        "toRate" : "30"
+      },
+      "op" : "convert",
+      "rate" : "30df"
     }
   ],
   "contract" : "timecode",

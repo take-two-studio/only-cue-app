@@ -26,6 +26,11 @@ struct Timecode: Equatable, Hashable, Sendable, Codable {
               (0..<60).contains(seconds),
               (0..<rate.framesPerSecond).contains(frames) else { return nil }
         if rate.isDropFrame, seconds == 0, frames < 2, minutes % 10 != 0 { return nil }
+        self.init(rate: rate, validHours: hours, minutes: minutes, seconds: seconds, frames: frames)
+    }
+
+    /// For components already known to be valid at `rate`.
+    private init(rate: SMPTEFramerate, validHours hours: Int, minutes: Int, seconds: Int, frames: Int) {
         self.rate = rate
         self.hours = hours
         self.minutes = minutes
@@ -67,6 +72,16 @@ struct Timecode: Equatable, Hashable, Sendable, Codable {
         guard rate.isDropFrame else { return base }
         let totalMinutes = hours * 60 + minutes
         return base - 2 * (totalMinutes - totalMinutes / 10)
+    }
+
+    /// The same `HH:MM:SS:FF` label at another rate, for a timecode the user
+    /// typed rather than a position in time (#914). A frame number the new rate
+    /// does not have becomes the last one of that second; one that drop-frame
+    /// skips (`;00`, `;01`) becomes the first one it does not, `;02`.
+    func converted(to newRate: SMPTEFramerate) -> Self {
+        let clamped = min(frames, newRate.framesPerSecond - 1)
+        return Self(hours: hours, minutes: minutes, seconds: seconds, frames: clamped, rate: newRate)
+            ?? Self(rate: newRate, validHours: hours, minutes: minutes, seconds: seconds, frames: 2)
     }
 
     /// Wall-clock seconds since `00:00:00:00`. Nominal — `fps30drop` divides by

@@ -7,7 +7,9 @@ namespace OnlyCue.Core.Commands;
 public static partial class CueCommands
 {
     /// <summary>Replaces the project's timecode settings, undoably; a no-op when
-    /// unchanged, so committing on every keystroke is cheap.</summary>
+    /// unchanged, so committing on every keystroke is cheap. Start timecodes are
+    /// stored as frame counts, so a new rate rewrites them to keep the
+    /// <c>HH:MM:SS:FF</c> the user typed (#914).</summary>
     public static void SetProjectTimecodeSettings(ProjectTimecodeSettings settings, CueListDocument document, UndoManager? undoManager)
     {
         var previous = document.Model.TimecodeSettings;
@@ -16,9 +18,30 @@ public static partial class CueCommands
             return;
         }
 
+        var starts = document.Model.Items
+            .Select(item => Timecode.FromFrameCount(item.StartTimecodeFrames, previous.Framerate)
+                .ConvertedTo(settings.Framerate)
+                .FrameCount)
+            .ToList();
+        ApplyTimecodeSettings(settings, starts, document, undoManager);
+    }
+
+    /// <summary>Undo passes back the exact frames it replaced: converting again
+    /// could not recover a frame number the other rate does not have.</summary>
+    private static void ApplyTimecodeSettings(
+        ProjectTimecodeSettings settings, IReadOnlyList<int> startFrames, CueListDocument document, UndoManager? undoManager)
+    {
+        var previous = document.Model.TimecodeSettings;
+        var previousStarts = document.Model.Items.Select(item => item.StartTimecodeFrames).ToList();
+
         document.Model.TimecodeSettings = new ProjectTimecodeSettings { Framerate = settings.Framerate };
+        foreach (var (item, frames) in document.Model.Items.Zip(startFrames))
+        {
+            item.StartTimecodeFrames = frames;
+        }
+
         Commit(document, undoManager, "Change Timecode Settings",
-            () => SetProjectTimecodeSettings(previous, document, undoManager));
+            () => ApplyTimecodeSettings(previous, previousStarts, document, undoManager));
     }
 
     /// <summary>Sets an item's start timecode in frames since 00:00:00:00 at the

@@ -3,9 +3,12 @@ import Foundation
 @MainActor
 extension CueCommands {
 
-    /// Replace the project's timecode settings (SMPTE framerate + start-timecode
-    /// offset, `ProjectModel.timecodeSettings`), undoably. A no-op when the
-    /// value is unchanged, so committing on every editor keystroke is cheap.
+    /// Replace the project's timecode settings (the SMPTE framerate), undoably. A
+    /// no-op when the value is unchanged, so committing on every editor keystroke
+    /// is cheap.
+    ///
+    /// Start timecodes are stored as frame counts, so a new rate rewrites them to
+    /// keep the `HH:MM:SS:FF` the user typed (#914).
     static func setProjectTimecodeSettings(
         _ settings: ProjectTimecodeSettings,
         document: CueListDocument,
@@ -14,12 +17,36 @@ extension CueCommands {
         let previous = document.model.timecodeSettings
         guard previous != settings else { return }
 
+        let starts = document.model.items.map { item in
+            Timecode(frameCount: item.startTimecodeFrames, rate: previous.framerate)
+                .converted(to: settings.framerate)
+                .frameCount
+        }
+        apply(settings, startFrames: starts, document: document, undoManager: undoManager)
+    }
+
+    /// Undo passes back the exact frames it replaced: converting again could not
+    /// recover a frame number the other rate does not have.
+    private static func apply(
+        _ settings: ProjectTimecodeSettings,
+        startFrames: [Int],
+        document: CueListDocument,
+        undoManager: UndoManager?
+    ) {
+        let previous = document.model.timecodeSettings
+        let previousStarts = document.model.items.map(\.startTimecodeFrames)
+
         undoManager?.beginUndoGrouping()
         defer { undoManager?.endUndoGrouping() }
 
-        document.model.timecodeSettings = settings
+        var model = document.model
+        model.timecodeSettings = settings
+        for (index, frames) in zip(model.items.indices, startFrames) {
+            model.items[index].startTimecodeFrames = frames
+        }
+        document.model = model
         undoManager?.registerUndo(withTarget: document) { doc in
-            Self.setProjectTimecodeSettings(previous, document: doc, undoManager: undoManager)
+            Self.apply(previous, startFrames: previousStarts, document: doc, undoManager: undoManager)
         }
         undoManager?.setActionName("Change Timecode Settings")
     }
