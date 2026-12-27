@@ -134,6 +134,7 @@ struct DocumentView: View {
                 ZStack {
                     transportShortcuts
                     digitShortcuts
+                    deleteCuesShortcut
                     lyricTapAlongShortcut
                     PlayheadStepShortcuts(
                         onStepPrev: { stepPlayhead(.previous) },

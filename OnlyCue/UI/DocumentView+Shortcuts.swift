@@ -41,4 +41,22 @@ extension DocumentView {
         // Digit add-cue-of-type: no media, or Show mode is read-only (#592).
         .disabled(!canCreateCue)
     }
+
+    /// Delete removes the selected cues (#852). It belongs to the window, not to
+    /// the cue list: clicking a row or a marker never focuses that list, and
+    /// focusing it would let its type-select eat the digit hotkeys (#750).
+    var deleteCuesShortcut: some View {
+        Button("Delete") { deleteSelectedCues() }
+            .keyboardShortcut(.delete, modifiers: [])
+            .frame(width: 0, height: 0)
+            .opacity(0)
+            .accessibilityHidden(true)
+            // While disabled the key goes to the text field being edited.
+            .disabled(!editorMode.cueMarkersEditable || cueSelection.isEmpty || isEditingCueField)
+    }
+
+    private func deleteSelectedCues() {
+        CueCommands.deleteSelected(cueSelection, document: document, undoManager: undoManager)
+        cueSelection = []
+    }
 }
