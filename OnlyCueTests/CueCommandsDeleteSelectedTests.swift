@@ -61,8 +61,13 @@ final class CueCommandsDeleteSelectedTests: XCTestCase {
         let typeID = doc.model.cuePointTypes[0].id
         let cues = (1...3).map { index in
             Cue(
-                id: UUID(), typeID: typeID, cueNumber: nil, name: "cue \(index)",
-                time: TimeInterval(index), notes: "", fadeTime: .zero
+                id: UUID(),
+                typeID: typeID,
+                cueNumber: nil,
+                name: "cue \(index)",
+                time: TimeInterval(index),
+                notes: "",
+                fadeTime: .zero
             )
         }
         let item = MediaItem(
