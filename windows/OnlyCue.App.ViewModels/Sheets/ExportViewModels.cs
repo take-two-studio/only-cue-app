@@ -112,20 +112,23 @@ public static class ExportActions
             L.T("Choose where to save the PotPlayer bookmark folder."),
             L.T("These files couldn’t be located on this PC, so no bookmarks will be written for them. Export the rest anyway?"),
             L.T("The PotPlayer bookmarks could not be exported."),
-            (layout, model, destination) => PotPlayerBundleWriter.Write(layout, model, destination));
+            (layout, model, destination) => PotPlayerBundleWriter.Write(layout, model, destination),
+            uniqueStems: true);
 
     private static async Task<bool> ExportFolderAsync(
         DocumentViewModel document,
         string pickerTitle,
         string missingMessage,
         string failureMessage,
-        Action<BundleLayout, ProjectModel, string> write)
+        Action<BundleLayout, ProjectModel, string> write,
+        bool uniqueStems = false)
     {
         var model = document.Model;
         var dialogs = document.Services.Dialogs;
         var layout = BundleLayout.Plan(
             BundleLayout.Sources(model, item => document.Services.PathResolver.Resolve(item, document.DocumentDirectory)),
-            ExportFolder.PathComparer);
+            ExportFolder.PathComparer,
+            uniqueStems);
 
         if (layout.Missing.Count > 0)
         {
