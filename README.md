@@ -118,7 +118,7 @@ A WinUI 3 port lives in [`windows/`](windows/README.md) and opens the same `.cue
 dotnet build windows/OnlyCue.Windows.slnx
 dotnet run --project windows/OnlyCue.App
 dotnet test windows/OnlyCue.Windows.slnx
-powershell -ExecutionPolicy Bypass -File windows/scripts/publish.ps1   # self-contained zip
+powershell -ExecutionPolicy Bypass -File windows/scripts/publish.ps1   # zip and installer
 ```
 
 See [`windows/README.md`](windows/README.md) for the layout, UI tests and the differences from macOS.

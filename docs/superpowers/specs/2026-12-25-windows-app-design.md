@@ -112,9 +112,15 @@ Settings → General → Language switches and relaunches, as on macOS.
   always the Mac's (ADR-038). Drafts and prereleases are skipped, and no Windows
   release yet counts as up to date. "Download" opens the release page. No silent
   install.
-- Packaging = `dotnet publish` self-contained `win-x64`, zipped, by
+- Packaging = `dotnet publish` self-contained `win-x64`, as a zip and as
+  `OnlyCue-<version>-Setup.exe` (Inno Setup 7, #928), by
   `windows/scripts/publish.ps1`. The script fails if File Explorer does not
-  show every item in the zip (#925). The app is unpackaged
+  show every item in the zip (#925).
+- The installer is per user, so it needs no administrator password. A newer version
+  installs over the old one. Setup and uninstall stop while OnlyCue is running, and
+  uninstall keeps settings and documents. It does not register `.cuelist`: a second
+  launch starts a second copy of the app.
+- The app is unpackaged
   (`WindowsPackageType=None`, `WindowsAppSDKSelfContained=true`), so it runs from
   the folder with no runtime install. MSIX + signing stays open: it needs a
   certificate the project does not have.
