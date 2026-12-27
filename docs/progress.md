@@ -9,6 +9,7 @@ Append-only session log. Newer entries on top.
 **Shipped to `dev`:**
 
 - **Delete works on cues selected with the mouse** (#852). `⌫` and `⌦` are now shortcuts of the document window, because the cue list never gets the keyboard from a click and must not (#750). The row's context menu has Delete too. One undo restores the whole selection.
+- **Start timecodes survive a frame rate change** (#914, macOS and Windows). They are stored as frame counts, so 01:00:00:00 at 30 fps used to become 01:12:00:00 at 25.
 
 ---
 
