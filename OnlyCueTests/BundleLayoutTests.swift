@@ -36,6 +36,19 @@ final class BundleLayoutTests: XCTestCase {
         XCTAssertEqual(layout.bundlePathByItem[itemB.id], "media/track-2.wav")
     }
 
+    /// #916 — a `.pbf` drops the extension, so two files that differ only there
+    /// (or only in case, on a case-insensitive disk) would share one.
+    func test_uniqueStems_namesDifferWithoutTheirExtension() {
+        let names = ["Song.wav", "Song.mp4", "song.mov", "Song-2.mp3", "Other.wav"]
+        let sources = names.enumerated().map { src($1, URL(fileURLWithPath: "/\($0)/\($1)")) }
+
+        let unique = BundleLayout.plan(sources, uniqueStems: true)
+        XCTAssertEqual(unique.entries.map(\.destName), ["Song.wav", "Song-2.mp4", "song-3.mov", "Song-2-2.mp3", "Other.wav"])
+
+        // Export Bundle keeps its names.
+        XCTAssertEqual(BundleLayout.plan(sources).entries.map(\.destName), names)
+    }
+
     func test_missing_unresolvedItemsListedNotCopied() {
         let ok = src("ok.wav", URL(fileURLWithPath: "/a/ok.wav"))
         let gone = src("gone.wav", nil)

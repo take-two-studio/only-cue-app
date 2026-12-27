@@ -188,6 +188,26 @@ final class PotPlayerBundleWriterTests: XCTestCase {
         XCTAssertTrue(fm.fileExists(atPath: dest.appendingPathComponent("intro-2.pbf").path))
     }
 
+    /// #916 — both used to write `Song.pbf`, and the second replaced the first.
+    func test_write_sameNameDifferentExtension_keepsBothBookmarkFiles() throws {
+        let type = UUID()
+        let audio = item(id: UUID(), name: "Song.wav", cues: [cue(type: type, number: 1, name: "audio", time: 1)])
+        let video = item(id: UUID(), name: "Song.mp4", cues: [cue(type: type, number: 2, name: "video", time: 2)])
+        let project = model(types: [CuePointType(id: type, name: "L", colorHex: "#fff")], items: [audio, video])
+        let layout = PotPlayerBundleWriter.layout(for: [
+            .init(id: audio.id, name: "Song.wav", url: try makeSourceFile("Song.wav", bytes: [1])),
+            .init(id: video.id, name: "Song.mp4", url: try makeSourceFile("Song.mp4", bytes: [2]))
+        ])
+        let dest = tempRoot.appendingPathComponent("out", isDirectory: true)
+
+        try PotPlayerBundleWriter.write(layout: layout, model: project, to: dest)
+
+        let files = try FileManager.default.contentsOfDirectory(atPath: dest.path).sorted()
+        XCTAssertEqual(files, ["Song-2.mp4", "Song-2.pbf", "Song.pbf", "Song.wav"])
+        XCTAssertEqual(try readPBF(dest.appendingPathComponent("Song.pbf")), "[Bookmark]\r\n0=1000*[L] 1 audio*\r\n1=\r\n\r\n")
+        XCTAssertEqual(try readPBF(dest.appendingPathComponent("Song-2.pbf")), "[Bookmark]\r\n0=2000*[L] 2 video*\r\n1=\r\n\r\n")
+    }
+
     func test_write_ignoresStartTimecodeFrames() throws {
         let type = UUID()
         let itemID = UUID()
