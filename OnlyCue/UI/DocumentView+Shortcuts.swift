@@ -56,7 +56,7 @@ extension DocumentView {
     }
 
     private func deleteSelectedCues() {
-        CueCommands.deleteSelected(cueSelection, document: document, undoManager: undoManager)
+        CueCommands.delete(cueSelection, document: document, undoManager: undoManager)
         cueSelection = []
     }
 }

@@ -47,7 +47,7 @@ final class CueCommandsTests: XCTestCase {
         CueCommands.addCueAtPlayhead(time: 1.0, document: document, undoManager: undo)
         let cueId = try XCTUnwrap(activeCues(document).first?.id)
 
-        CueCommands.delete(cueId: cueId, document: document, undoManager: undo)
+        CueCommands.delete([cueId], document: document, undoManager: undo)
         XCTAssertEqual(activeCues(document).count, 0)
 
         undo.undo()

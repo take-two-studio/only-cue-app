@@ -143,9 +143,7 @@ extension CueListPane {
             .accessibilityIdentifier("cueRowContextChangeType")
             Divider()
             Button("Delete", role: .destructive) {
-                let targets = Self.contextTargets(clicked: cue.id, selection: selection)
-                CueCommands.deleteSelected(targets, document: document, undoManager: undoManager)
-                selection.subtract(targets)
+                delete(Self.contextTargets(clicked: cue.id, selection: selection))
             }
             .accessibilityIdentifier("cueRowContextDelete")
         }
@@ -157,9 +155,10 @@ extension CueListPane {
         selection.contains(clicked) ? selection : [clicked]
     }
 
-    /// Binding backing the "Change Type" picker, over `contextTargets`. The getter returns the shared type when
-    /// every target agrees (so the native ✓ marks it) and `nil` when they
-    /// diverge (no ✓); the setter routes through the batch command.
+    /// Binding backing the "Change Type" picker, over `contextTargets`. The
+    /// getter returns the shared type when every target agrees (so the native ✓
+    /// marks it) and `nil` when they diverge (no ✓); the setter routes through
+    /// the batch command.
     func changeTypeBinding(for cue: Cue) -> Binding<CuePointType.ID?> {
         let targetIDs = Self.contextTargets(clicked: cue.id, selection: selection)
         let targetTypes = Set(cues.filter { targetIDs.contains($0.id) }.map(\.typeID))
