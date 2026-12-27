@@ -144,13 +144,17 @@ extension CueListPane {
         }
     }
 
-    /// Binding backing the "Change Type" picker. Targets follow the cursor:
-    /// right-clicking a row *inside* the selection retypes the whole selection,
-    /// otherwise just that row (#752). The getter returns the shared type when
+    /// What a row's menu acts on: the whole selection when the clicked row is
+    /// part of it, otherwise that row alone (#752).
+    static func contextTargets(clicked: Cue.ID, selection: Set<Cue.ID>) -> Set<Cue.ID> {
+        selection.contains(clicked) ? selection : [clicked]
+    }
+
+    /// Binding backing the "Change Type" picker, over `contextTargets`. The getter returns the shared type when
     /// every target agrees (so the native ✓ marks it) and `nil` when they
     /// diverge (no ✓); the setter routes through the batch command.
     func changeTypeBinding(for cue: Cue) -> Binding<CuePointType.ID?> {
-        let targetIDs: Set<Cue.ID> = selection.contains(cue.id) ? selection : [cue.id]
+        let targetIDs = Self.contextTargets(clicked: cue.id, selection: selection)
         let targetTypes = Set(cues.filter { targetIDs.contains($0.id) }.map(\.typeID))
         let unified: CuePointType.ID? = targetTypes.count == 1 ? targetTypes.first : nil
         return Binding(
