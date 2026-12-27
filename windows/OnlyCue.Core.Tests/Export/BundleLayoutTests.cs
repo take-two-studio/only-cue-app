@@ -68,6 +68,23 @@ public sealed class BundleLayoutTests
         Assert.Equal(["a.wav", "a-2.wav", "a-3.wav", "notes", "notes-2"], layout.Entries.Select(entry => entry.DestName));
     }
 
+    /// <summary>#916 — a <c>.pbf</c> drops the extension, so two files that differ
+    /// only there (or only in case) would share one.</summary>
+    [Fact]
+    public void UniqueStems_NamesDifferWithoutTheirExtension()
+    {
+        string[] names = ["Song.wav", "Song.mp4", "song.mov", "Song-2.mp3", "Other.wav"];
+        var sources = names.Select((name, index) => Src(name, $"/{index}/{name}")).ToList();
+
+        var unique = BundleLayout.Plan(sources, uniqueStems: true);
+        Assert.Equal(
+            ["Song.wav", "Song-2.mp4", "song-3.mov", "Song-2-2.mp3", "Other.wav"],
+            unique.Entries.Select(entry => entry.DestName));
+
+        // Export Bundle keeps its names.
+        Assert.Equal(names, BundleLayout.Plan(sources).Entries.Select(entry => entry.DestName));
+    }
+
     [Fact]
     public void Comparer_CaseInsensitive_DedupesPathsAndRenamesCaseOnlyCollisions()
     {
