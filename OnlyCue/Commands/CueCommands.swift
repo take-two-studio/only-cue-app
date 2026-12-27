@@ -64,6 +64,14 @@ enum CueCommands {
         }
     }
 
+    /// Deletes every cue in `ids` as one undo step (#852).
+    static func deleteSelected(_ ids: Set<Cue.ID>, document: CueListDocument, undoManager: UndoManager?) {
+        guard document.model.activeItem?.cues.contains(where: { ids.contains($0.id) }) == true else { return }
+        mutateCues(document, undoManager: undoManager, actionName: "Delete Cue") { cues in
+            cues.filter { !ids.contains($0.id) }
+        }
+    }
+
     static func rename(cueId: Cue.ID, to newName: String, document: CueListDocument, undoManager: UndoManager?) {
         updateCue(cueId: cueId, document: document, undoManager: undoManager, actionName: "Rename Cue") {
             $0.name = newName
