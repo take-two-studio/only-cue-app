@@ -141,6 +141,13 @@ extension CueListPane {
                 .labelsHidden()
             }
             .accessibilityIdentifier("cueRowContextChangeType")
+            Divider()
+            Button("Delete", role: .destructive) {
+                let targets = Self.contextTargets(clicked: cue.id, selection: selection)
+                CueCommands.deleteSelected(targets, document: document, undoManager: undoManager)
+                selection.subtract(targets)
+            }
+            .accessibilityIdentifier("cueRowContextDelete")
         }
     }
 

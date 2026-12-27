@@ -220,6 +220,8 @@ struct CueListPane: View {
                 }
                 .onDelete(perform: isReadOnly ? nil : deleteAtOffsets)
             }
+            // Only reached when the list has the keyboard, by Tab or VoiceOver.
+            // `DocumentView.deleteCuesShortcut` handles every other case (#852).
             .onDeleteCommand { if !isReadOnly { deleteSelected() } }
             // Selecting a cue deliberately does not seek (#786) — only the
             // row's colour stripe does. Do not re-add a seek here.
@@ -263,9 +265,7 @@ struct CueListPane: View {
 
     func deleteSelected() {
         guard !selection.isEmpty else { return }
-        for id in selection {
-            CueCommands.delete(cueId: id, document: document, undoManager: undoManager)
-        }
+        CueCommands.deleteSelected(selection, document: document, undoManager: undoManager)
         selection = []
     }
 }
