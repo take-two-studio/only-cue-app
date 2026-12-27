@@ -50,13 +50,7 @@ public sealed partial class DocumentViewModel
             return;
         }
 
-        Undo.BeginUndoGrouping();
-        foreach (var id in CueList.SelectedIds.ToList())
-        {
-            CueCommands.Delete(id, Document, Undo);
-        }
-
-        Undo.EndUndoGrouping();
+        CueCommands.Delete(CueList.SelectedIds.ToHashSet(), Document, Undo);
         CueList.ClearSelection();
     }
 

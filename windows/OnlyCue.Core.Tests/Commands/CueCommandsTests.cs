@@ -71,12 +71,46 @@ public sealed class CueCommandsTests
         CueCommands.AddCueAtPlayhead(1.0, document, undo);
         var cueId = OnlyCue(document).Id;
 
-        CueCommands.Delete(cueId, document, undo);
+        CueCommands.Delete(new HashSet<Guid> { cueId }, document, undo);
         Assert.Empty(ActiveCues(document));
 
         undo.Undo();
         Assert.Equal(cueId, OnlyCue(document).Id);
         Assert.Equal(1.0, OnlyCue(document).Time, 3);
+    }
+
+    // Swift: CueCommandsDeleteTests.
+    [Fact]
+    public void Delete_RemovesOnlyTheGivenCues_InOneUndoStep()
+    {
+        var document = DocumentWithItem();
+        foreach (var time in new[] { 1.0, 2.0, 3.0 })
+        {
+            CueCommands.AddCueAtPlayhead(time, document, null);
+        }
+
+        var before = ActiveCues(document).Select(cue => cue.Id).ToList();
+        var undo = new UndoManager();
+        CueCommands.Delete(new HashSet<Guid> { before[0], before[2] }, document, undo);
+        Assert.Equal([before[1]], ActiveCues(document).Select(cue => cue.Id));
+
+        undo.Undo();
+        Assert.Equal(before, ActiveCues(document).Select(cue => cue.Id));
+        Assert.False(undo.CanUndo);
+    }
+
+    [Fact]
+    public void Delete_WithNothingToDelete_RegistersNoUndo()
+    {
+        var document = DocumentWithItem();
+        CueCommands.AddCueAtPlayhead(1.0, document, null);
+        var undo = new UndoManager();
+
+        CueCommands.Delete(new HashSet<Guid>(), document, undo);
+        CueCommands.Delete(new HashSet<Guid> { Guid.NewGuid() }, document, undo);
+
+        Assert.Single(ActiveCues(document));
+        Assert.False(undo.CanUndo);
     }
 
     [Fact]

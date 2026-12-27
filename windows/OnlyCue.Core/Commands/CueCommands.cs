@@ -75,8 +75,16 @@ public static partial class CueCommands
         MutateCues(document, undoManager, "Add Cue", cues => SortedByTime(cues.Append(cue)));
     }
 
-    public static void Delete(Guid cueId, CueListDocument document, UndoManager? undoManager) =>
-        MutateCues(document, undoManager, "Delete Cue", cues => cues.Where(cue => cue.Id != cueId).ToList());
+    /// <summary>Deletes every cue in <paramref name="ids"/> as one undo step.</summary>
+    public static void Delete(IReadOnlySet<Guid> ids, CueListDocument document, UndoManager? undoManager)
+    {
+        if (document.Model.ActiveItem?.Cues.Any(cue => ids.Contains(cue.Id)) != true)
+        {
+            return;
+        }
+
+        MutateCues(document, undoManager, "Delete Cue", cues => cues.Where(cue => !ids.Contains(cue.Id)).ToList());
+    }
 
     public static void Rename(Guid cueId, string newName, CueListDocument document, UndoManager? undoManager) =>
         UpdateCue(cueId, document, undoManager, "Rename Cue", cue => cue.Name = newName);
