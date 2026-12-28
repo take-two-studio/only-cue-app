@@ -18,6 +18,7 @@ extension UITestSeedHandler {
         case toneAudioLong      // tone-450s.m4a (7:30, amplitude-modulated — renders a real waveform)
         case toneStereoClip     // tone-stereo-60s.m4a (60s, distinct L/R tones — renders split-channel lanes)
         case silentVideo        // silent-video-90s.mov
+        case notAudio           // the asset catalog: any bundled file AVFoundation cannot open
 
         var resource: (name: String, ext: String) {
             switch self {
@@ -26,6 +27,7 @@ extension UITestSeedHandler {
             case .toneAudioLong: return ("tone-450s", "m4a")
             case .toneStereoClip: return ("tone-stereo-60s", "m4a")
             case .silentVideo: return ("silent-video-90s", "mov")
+            case .notAudio: return ("Assets", "car")
             }
         }
     }
@@ -151,6 +153,8 @@ extension UITestSeedHandler {
                 isActive: true,
                 cues: [CueSpec(time: 12), CueSpec(time: 34)]
             )]
+        case "unreadable-audio":
+            return [ItemSeed(displayName: "damaged.wav", kind: .audio, duration: 30, fixture: .notAudio, isActive: true)]
         default:
             throw NSError(
                 domain: "UITestSeedHandler",

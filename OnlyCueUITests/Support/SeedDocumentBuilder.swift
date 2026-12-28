@@ -42,6 +42,8 @@ enum SeedKey: String {
     case digitLeadingMediaTypeSelect = "digit-media-typeselect"
     /// A single active stereo clip, a distinct tone per channel and no LTC.
     case splitChannels = "split-channels"
+    /// A single active clip whose file is not audio at all (#868).
+    case unreadableAudio = "unreadable-audio"
 
     var launchArgument: String { "--ui-test-seed=\(rawValue)" }
 }
