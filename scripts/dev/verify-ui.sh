@@ -119,7 +119,7 @@ status=${PIPESTATUS[0]}
 scripts/dev/ui-test-times.sh "$log"
 
 if [ "$status" -eq 0 ] && ! grep -q "^Test Case '.*' passed (" "$log"; then
-  echo "verify-ui: no test ran." >&2
+  echo "verify-ui: no test passed." >&2
   status=1
 fi
 if [ "$status" -ne 0 ]; then
