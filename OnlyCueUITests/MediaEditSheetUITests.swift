@@ -112,7 +112,8 @@ final class MediaEditSheetUITests: OnlyCueUITestCase {
     /// Then the LTC status says so, not "Not found"
     func test_unreadableAudio_isNotReportedAsMissingLTC() throws {
         let app = launchWithSeed(.unreadableAudio)
-        let proceed = app.buttons["Continue without media"]
+        // Scoped to the alert: macOS can mirror its buttons on a Touch Bar.
+        let proceed = app.sheets.buttons["Continue without media"]
         XCTAssertTrue(proceed.waitForExistence(timeout: 15), "The app should say the file could not be opened.")
         proceed.click()
         try openEditSheet(in: app)
