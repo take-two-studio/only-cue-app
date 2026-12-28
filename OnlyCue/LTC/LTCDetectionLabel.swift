@@ -23,16 +23,20 @@ enum LTCDetectionLabel {
     /// - Parameter filteredChannel: what `LTCChannelFilter` resolved, or `nil`
     ///   when the clip plays its original source audio. The line only says
     ///   "filtered" when that is true.
+    /// - Parameter couldNotRead: the scan failed before it could look for LTC, so
+    ///   "Not found" would claim something nobody checked (#868).
     static func status(
         track: StripedTimecodeTrack?,
         isRemembered: Bool,
         selection: LTCChannelSelection,
         filteredChannel: Int?,
-        channelCount: Int
+        channelCount: Int,
+        couldNotRead: Bool = false
     ) -> String {
         if let track {
             return decoded(track, isRemembered: isRemembered, channelCount: channelCount)
         }
+        if couldNotRead, selection != .none { return String(localized: "Could not read the audio") }
         switch selection {
         case .auto:
             return String(localized: "Not found")

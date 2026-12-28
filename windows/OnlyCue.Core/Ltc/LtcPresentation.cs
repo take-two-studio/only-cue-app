@@ -72,13 +72,25 @@ public static class LtcDetectionLabel
         detected is { } channel ? $"Auto (detected: {ChannelName(channel, channelCount)})" : "Auto";
 
     /// <summary>The status line. <paramref name="filteredChannel"/> is what
-    /// <see cref="LtcChannelFilter"/> resolved; "filtered" is only claimed when true.</summary>
+    /// <see cref="LtcChannelFilter"/> resolved; "filtered" is only claimed when true.
+    /// <paramref name="couldNotRead"/> means the scan failed before it could look for
+    /// LTC, so "Not found" would claim something nobody checked (#868).</summary>
     public static string Status(
-        StripedTimecodeTrack? track, bool isRemembered, LtcChannelSelection selection, int? filteredChannel, int channelCount)
+        StripedTimecodeTrack? track,
+        bool isRemembered,
+        LtcChannelSelection selection,
+        int? filteredChannel,
+        int channelCount,
+        bool couldNotRead = false)
     {
         if (track is not null)
         {
             return Decoded(track, isRemembered, channelCount);
+        }
+
+        if (couldNotRead && selection.Kind != LtcChannelKind.None)
+        {
+            return "Could not read the audio";
         }
 
         return selection.Kind switch
@@ -164,7 +176,8 @@ public sealed class StripedTimecodeCache
     /// <summary>The track for <paramref name="id"/> under <paramref name="selection"/>,
     /// decoding only on the first ask. A result produced after
     /// <paramref name="cancellationToken"/> was cancelled is returned but not stored —
-    /// an interrupted scan is not an answer about the file.</summary>
+    /// an interrupted scan is not an answer about the file. Neither is a
+    /// <paramref name="decode"/> that throws (#868).</summary>
     public async Task<StripedTimecodeTrack?> TrackAsync(
         Guid id,
         LtcChannelSelection selection,

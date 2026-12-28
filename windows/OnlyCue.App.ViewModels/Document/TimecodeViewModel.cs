@@ -4,6 +4,7 @@ using OnlyCue.Core;
 using OnlyCue.Core.Commands;
 using OnlyCue.Core.Document;
 using OnlyCue.Core.Ltc;
+using OnlyCue.Core.Media;
 using OnlyCue.Core.Midi;
 
 namespace OnlyCue.App.ViewModels.Document;
@@ -48,6 +49,8 @@ public sealed partial class TimecodeViewModel : ObservableObject
     public StripedTimecodeTrack? Track => _host?.Track;
 
     public int? ChannelCount => _host?.ChannelCount;
+
+    private bool CouldNotRead => _host?.CouldNotRead == true;
 
     public bool HasFileTimecode => Track is not null;
 
@@ -185,7 +188,8 @@ public sealed partial class TimecodeViewModel : ObservableObject
             ? Track
             : LtcFallback.Resolve(null, item.RememberedLtc, item.LtcChannelSelection);
         var filtered = item.PlaysOriginalSourceAudio ? null : (isActive ? ExcludedChannelFor(item) : track?.LtcChannel);
-        return L.T(LtcDetectionLabel.Status(track, item.RememberedLtc is not null, item.LtcChannelSelection, filtered, ChannelCount ?? 2));
+        return L.T(LtcDetectionLabel.Status(
+            track, item.RememberedLtc is not null, item.LtcChannelSelection, filtered, ChannelCount ?? 2, isActive && CouldNotRead));
     }
 
     /// <summary>What Edit Media shows for <paramref name="item"/>: the live result for
@@ -196,18 +200,31 @@ public sealed partial class TimecodeViewModel : ObservableObject
         if (item.Id == _owner.Model.ActiveItemId || _resolver is null)
         {
             return new LtcProbe(item.Id == _owner.Model.ActiveItemId ? Track : LtcFallback.Resolve(null, item.RememberedLtc, item.LtcChannelSelection),
-                ChannelCount ?? 2);
+                ChannelCount ?? 2,
+                item.Id == _owner.Model.ActiveItemId && CouldNotRead);
         }
 
         var count = await _resolver.AudioChannelCountAsync(item, cancellationToken);
-        var decoded = await _resolver.StripedTimecodeAsync(item, cancellationToken);
-        return new LtcProbe(LtcFallback.Resolve(decoded, item.RememberedLtc, item.LtcChannelSelection), count > 0 ? count : 2);
+        StripedTimecodeTrack? decoded = null;
+        var couldNotRead = false;
+        try
+        {
+            decoded = await _resolver.StripedTimecodeAsync(item, cancellationToken);
+        }
+        catch (AudioDecodeException)
+        {
+            couldNotRead = true;
+        }
+
+        return new LtcProbe(
+            LtcFallback.Resolve(decoded, item.RememberedLtc, item.LtcChannelSelection), count > 0 ? count : 2, couldNotRead);
     }
 
     public string StatusFor(MediaItem item, LtcProbe probe)
     {
         var filtered = item.PlaysOriginalSourceAudio ? null : LtcChannelFilter.ExcludedChannel(item.LtcChannelSelection, probe.Track, probe.ChannelCount);
-        return L.T(LtcDetectionLabel.Status(probe.Track, item.RememberedLtc is not null, item.LtcChannelSelection, filtered, probe.ChannelCount));
+        return L.T(LtcDetectionLabel.Status(
+            probe.Track, item.RememberedLtc is not null, item.LtcChannelSelection, filtered, probe.ChannelCount, probe.CouldNotRead));
     }
 
     public string AutoChannelLabel(LtcProbe probe) => L.T(LtcDetectionLabel.Auto(probe.Track?.LtcChannel, probe.ChannelCount));
@@ -250,4 +267,4 @@ public sealed partial class TimecodeViewModel : ObservableObject
 }
 
 /// <summary>A clip's striped LTC as Edit Media sees it.</summary>
-public sealed record LtcProbe(StripedTimecodeTrack? Track, int ChannelCount);
+public sealed record LtcProbe(StripedTimecodeTrack? Track, int ChannelCount, bool CouldNotRead = false);

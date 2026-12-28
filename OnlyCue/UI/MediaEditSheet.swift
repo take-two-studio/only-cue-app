@@ -32,6 +32,7 @@ struct MediaEditSheet: View {
     /// The resolved LTC for this clip (detected, or the remembered fallback, #754).
     /// Drives the LTC status line, and its channel feeds the music-only preview.
     @State private var resolvedTrack: StripedTimecodeTrack?
+    @State private var couldNotReadAudio = false
     @State private var detecting = true
     /// Bumped by Re-detect / Clear to re-run the resolve `.task`.
     @State private var fetchToken = UUID()
@@ -172,9 +173,10 @@ struct MediaEditSheet: View {
             let count = await MediaImporter.audioChannelCount(for: current)
             guard !Task.isCancelled else { return }
             channelCount = count
-            let track = await MediaImporter.resolvedStripedTimecode(for: current)
+            let resolved = await MediaImporter.resolvedStripedTimecode(for: current)
             guard !Task.isCancelled else { return }
-            resolvedTrack = track
+            resolvedTrack = resolved.track
+            couldNotReadAudio = resolved.couldNotRead
             detecting = false
         }
     }
@@ -196,7 +198,8 @@ struct MediaEditSheet: View {
             selection: channelDraft,
             // The saved mode, not the draft: the toggle only takes effect on Save.
             filteredChannel: item.playsOriginalSourceAudio ? nil : excludedChannel,
-            channelCount: channelCount
+            channelCount: channelCount,
+            couldNotRead: couldNotReadAudio
         )
     }
 
