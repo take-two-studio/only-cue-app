@@ -46,6 +46,9 @@
 
 **時間輸出。** `verify-ui.sh` 結束時，不論成敗，都從 log 印出總時間和最慢的 10 個測試。
 
+**局部執行。** 新增 `verify-ui.sh --only <Suite[/test]>...`，不留紀錄。名稱不存在時報錯，因為 xcodebuild
+會跑 0 個測試卻回報成功。
+
 **搬到 `ui-baseline-suites.txt`：** `ExportSheet`、`GeneralSettings`、`KeyboardSettings`、
 `MA2PushSheet`、`MA2Settings`、`MIDISettings`、`OSCSettings`、`Phase3`、`SplitChannelWaveform`
 （皆為 `*ScreenshotTests`）。
@@ -53,6 +56,8 @@
 - 刪除 `Phase3` 裡兩個沒有內容的測試：`test_cueNotesPopover_…` 與 `test_cueTempoPopover_…`。
 - `ExportSheet`、`KeyboardSettings`、`OSCSettings` 的淺色版沒有帶任何 `--ui-test` 參數，不會重設
   偏好設定，結果取決於前一個測試。補上 `--ui-test-reset` 與 `--ui-test-first-launch=suppress`。
+- 修正拍錯視窗的截圖（實作時發現）：匯出視窗、Manage Types、Note Overlay、OSC Monitor 與空白文件都被首次啟動
+  視窗遮住，OSC 設定拍到 General 分頁。
 - `check-ui-test-coverage.sh` 新增規則：任何 `*ScreenshotTests` 不在清單內就失敗。
 
 **補回只有截圖測試檢查過的行為**，共 3 個新測試：

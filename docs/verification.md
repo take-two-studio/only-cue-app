@@ -80,11 +80,17 @@ We deliberately keep UI tests minimal — they are slow and flaky. Coverage live
 |---|---|
 | `make verify-ui` | the whole target, minus `scripts/dev/ui-baseline-suites.txt` |
 | `make ui-baseline` | only the suites in that file |
+| `scripts/dev/verify-ui.sh --only <Suite[/test]>...` | just those, while working on them |
 
-Both read the same list, so a suite cannot fall between them (#812).
-`scripts/ci/check-ui-test-coverage.sh` catches names left behind by a rename.
+The first two read the same list, so a suite cannot fall between them (#812).
+`scripts/ci/check-ui-test-coverage.sh`, part of `make verify`, catches names left behind by a rename
+and any `*ScreenshotTests` suite missing from the list (#909).
 
-A suite belongs in the list only if it is a screenshot generator. A behavioral suite that is merely
+Only a full `make verify-ui` records a pass. Every run ends with its total time and ten slowest tests.
+
+A suite belongs in the list only if it is a screenshot generator. Its pictures are for people to
+compare, and nothing fails when they show the wrong window, so a check worth gating on needs a
+behavioral test of its own. A behavioral suite that is merely
 flaky does not qualify: parking it there means the regression it guards goes unverified, which is how
 the Mini Player key-window bug (#770) survived three releases. Promote or park a suite on
 measurement, never on the assumption that a fix worked (#819).
