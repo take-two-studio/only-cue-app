@@ -84,4 +84,41 @@ final class CueCommandsRelinkTests: XCTestCase {
         XCTAssertEqual(doc.model.items.count, 1)
         XCTAssertEqual(doc.model.items[0].media.displayName, "old.wav")
     }
+
+    // MARK: - Bundle paths recorded by an export (#907)
+
+    /// Undo would not move the exported files back, so it keeps their paths.
+    func test_undoAndRedo_keepBundlePathsRecordedSince() {
+        let item = makeItem(name: "a.wav", cues: [])
+        let doc = makeDocument(items: [item])
+        let undo = UndoManager()
+        CueCommands.renameItem(id: item.id, to: "b.wav", document: doc, undoManager: undo)
+        CueCommands.recordBundlePaths([item.id: "media/b.wav"], in: doc)
+
+        undo.undo()
+        XCTAssertEqual(doc.model.items[0].media.displayName, "a.wav")
+        XCTAssertEqual(doc.model.items[0].media.bundlePath, "media/b.wav")
+
+        undo.redo()
+        XCTAssertEqual(doc.model.items[0].media.displayName, "b.wav")
+        XCTAssertEqual(doc.model.items[0].media.bundlePath, "media/b.wav")
+    }
+
+    /// The recorded path belongs to the new file, not to the one undo returns to.
+    func test_undoRelink_restoresOnlyTheRelinkedItemsBundlePath() {
+        var relinked = makeItem(name: "old.wav", cues: [])
+        relinked.media.bundlePath = "media/old.wav"
+        let other = makeItem(name: "other.wav", cues: [])
+        let doc = makeDocument(items: [relinked, other])
+        let undo = UndoManager()
+        let newMedia = MediaReference(displayName: "new.wav", kind: .audio, duration: 90, bookmarkData: Data([0x01]))
+        CueCommands.relinkMedia(itemID: relinked.id, to: newMedia, in: doc, undoManager: undo)
+        CueCommands.recordBundlePaths([relinked.id: "media/new.wav", other.id: "media/other.wav"], in: doc)
+
+        undo.undo()
+        XCTAssertEqual(doc.model.items.map(\.media.bundlePath), ["media/old.wav", "media/other.wav"])
+
+        undo.redo()
+        XCTAssertEqual(doc.model.items.map(\.media.bundlePath), ["media/new.wav", "media/other.wav"])
+    }
 }
