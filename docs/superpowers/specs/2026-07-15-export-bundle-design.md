@@ -58,9 +58,10 @@ opening the `.cuelist` inside that folder just works — **no relink**.
   project uses would not end up at the same path. The same applies when the project
   is saved in the folder or plays from it, and a file there would be dropped or
   replaced by a different one: Undo can bring back a removed clip, but not its
-  media. Undo also keeps the `bundlePath`s the export recorded. Media already in the folder
-  keeps its name, because the open project finds it by path afterwards. The
-  PotPlayer export follows the same rules (`ExportFolder`).
+  media. A copy of the same media under another name is fine. Undo also keeps the
+  `bundlePath`s the export recorded. Media already in the folder keeps its name,
+  because the open project finds it by path afterwards. The PotPlayer export
+  follows the same rules (`ExportFolder`).
 - **Product = a folder** (no zip; zip is a possible future add-on).
 - The bundle's `.cuelist` keeps each item's original bookmark as-is (a cache);
   `bundlePath` is authoritative for recipients.
