@@ -31,6 +31,8 @@ final class OSCMonitorScreenshotTests: XCTestCase {
     private func runOSCMonitorCapture(appearance: String?, screenshotName: String) throws {
         let app = XCUIApplication()
         app.launchArguments += ["-ApplePersistenceIgnoreState", "YES"]
+        // Or the welcome sheet covers the one under test.
+        app.launchArguments += ["--ui-test-reset", "--ui-test-first-launch=suppress"]
         if let appearance {
             app.launchArguments += ["--ui-test-appearance=\(appearance)"]
         }

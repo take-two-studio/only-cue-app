@@ -127,7 +127,9 @@ final class Phase3ScreenshotTests: XCTestCase {
         app.launchArguments += [
             "-ApplePersistenceIgnoreState", "YES",
             "-AppleLanguages", "(en)",
-            "--ui-test-appearance=dark"
+            "--ui-test-appearance=dark",
+            // Or the welcome sheet covers the one under test.
+            "--ui-test-first-launch=suppress"
         ]
         app.launch()
         app.typeKey("n", modifierFlags: .command)

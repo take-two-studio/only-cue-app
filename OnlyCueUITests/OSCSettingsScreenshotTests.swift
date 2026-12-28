@@ -44,15 +44,16 @@ final class OSCSettingsScreenshotTests: XCTestCase {
         )
 
         // Settings is a `TabView` on macOS, so the window's *title* follows the
-        // selected pane ("OSC" by default) rather than being "OnlyCue Settings",
-        // and SwiftUI `Form` rows aren't reliably in the a11y tree (PR #138's
-        // export-sheet bugfix hit the same wall). Just confirm a new window
-        // opened, then screenshot it.
+        // selected pane rather than being "OnlyCue Settings".
         XCTAssertTrue(
             SettingsWindowFinder.open(in: app, above: app.windows.count),
             "pressing ⌘, should open the Settings window"
         )
-        _ = app.checkBoxes["oscEnableToggle"].waitForExistence(timeout: 2)
+        let oscTab = app.radioButtons["OSC"].exists ? app.radioButtons["OSC"] : app.buttons["OSC"]
+        XCTAssertTrue(oscTab.waitForExistence(timeout: 3), "Settings should have an OSC tab")
+        oscTab.click()
+        let toggle = app.descendants(matching: .any)["oscEnableToggle"].firstMatch
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5), "the OSC pane should show")
 
         Thread.sleep(forTimeInterval: 0.8)
         try captureScreenshot(named: screenshotName, window: SettingsWindowFinder.window(in: app))
