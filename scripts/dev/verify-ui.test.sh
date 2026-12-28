@@ -65,7 +65,10 @@ fake swift <<E2
 n=\$(cat '$tmp/polls'); echo \$((n - 1)) >'$tmp/polls'
 [ "\$n" -gt 0 ] && echo Ghostty; true
 E2
-test_output=""
+timed() { # number status
+  echo "Test Case '-[OnlyCueUITests.AlphaUITests test_$1]' $2 ($1.000 seconds)."
+}
+test_output="$(timed 1 passed)"
 fake defaults <<E2
 case "\$1" in export) cp '$tmp/prefs' "\$3" ;; import) cp "\$3" '$tmp/prefs' ;; delete) : >'$tmp/prefs' ;; esac
 E2
@@ -146,6 +149,17 @@ check "refuses an empty selection" exits 2
 run no no 0 --onyl AlphaUITests
 check "refuses an unknown option" exits 2
 
+echo "a run that tested nothing is not a pass, though xcodebuild says so"
+test_output=""
+run no no 0
+check "exits 1" exits 1
+check "says why" says "no test ran"
+check "leaves no record" not_recorded
+check "keeps the build" not_called "^clean --build"
+run no no 0 --only AlphaUITests
+check "fails a partial run too" exits 1
+test_output="$(timed 1 passed)"
+
 echo "a passing suite"
 run no no 0
 check "exits 0" exits 0
@@ -180,10 +194,6 @@ test_output="    t = 5s Window at {{1, 3}, {6, 1}} from Application 'com.example
 run no no 65
 check "exits non-zero" exits 65
 check "names it" says "Covered during the run by: com.example.floater"
-
-timed() { # number status
-  echo "Test Case '-[OnlyCueUITests.AlphaUITests test_$1]' $2 ($1.000 seconds)."
-}
 
 echo "the slowest tests are listed, whatever the result"
 test_output="$(for n in {1..11}; do timed "$n" passed; done; timed 12 failed; timed 12 passed)"
