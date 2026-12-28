@@ -48,6 +48,16 @@ opening the `.cuelist` inside that folder just works — **no relink**.
   can't be included ("the recipient will need to relink these") and let the user
   **Continue (skip them)** or **Cancel**. When everything resolves, export runs
   with no prompt.
+- **Replacing an existing folder (#907):** the folder may hold the only copy of
+  the media being exported, because a bundle opened elsewhere plays from its own
+  `media/`. The new folder is finished in a temporary one and swapped in only
+  when it is complete; any failure leaves the old folder as it was. The user is
+  asked to pick a new name instead when replacing could delete files still in
+  use: media is missing (the missing files may be the ones inside), the project
+  is empty, the folder holds a locked file or another open project, or a file the
+  project uses would not end up at the same path. Media already in the folder
+  keeps its name, because the open project finds it by path afterwards. The
+  PotPlayer export follows the same rules (`ExportFolder`).
 - **Product = a folder** (no zip; zip is a possible future add-on).
 - The bundle's `.cuelist` keeps each item's original bookmark as-is (a cache);
   `bundlePath` is authoritative for recipients.
@@ -87,8 +97,8 @@ reviewable.
     renaming, `bundlePath` assignment, missing-list.
 - **`BundleExportAction` — impure shell** (`OnlyCue/UI/`): resolve each item's
   URL (two-step locator), run `BundleLayout`, show the option-C confirm if
-  anything is missing, then create `dest/<name>/`, copy files into `media/`,
-  write the `.cuelist` (model with `bundlePath` stamped per item) via
+  anything is missing, then have `ExportFolder` put `dest/<name>/` in place while
+  `BundleWriter` copies files into `media/` and writes the `.cuelist` (model with `bundlePath` stamped per item) via
   `CueListDocument.encodeModel`. Uses `NSSavePanel` for destination + folder
   name. Not unit-tested (thin I/O).
 - **Menu:** File menu **"Export Bundle…"**, via the existing
@@ -117,7 +127,9 @@ reviewable.
   `bundlePath` values, missing-list for unresolved items.
 - **Open end (unit, PR2):** given a base dir + `bundlePath`, returns the
   existing `media/` URL, else nil.
-- **Not unit-tested:** `NSSavePanel`, file copying, folder writing — verified by
+- **`ExportFolder` (integration, #907):** replacing the folder that holds the
+  media, a copy or swap that fails, and every refusal, against a temp directory.
+- **Not unit-tested:** `NSSavePanel` and the alerts — verified by
   running the app (export a project, inspect the folder, open it on-path).
 
 ## Hard-rules check
