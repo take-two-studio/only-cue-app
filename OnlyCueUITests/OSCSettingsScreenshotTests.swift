@@ -49,11 +49,7 @@ final class OSCSettingsScreenshotTests: XCTestCase {
             SettingsWindowFinder.open(in: app, above: app.windows.count),
             "pressing ⌘, should open the Settings window"
         )
-        let oscTab = app.radioButtons["OSC"].exists ? app.radioButtons["OSC"] : app.buttons["OSC"]
-        XCTAssertTrue(oscTab.waitForExistence(timeout: 3), "Settings should have an OSC tab")
-        oscTab.click()
-        let toggle = app.descendants(matching: .any)["oscEnableToggle"].firstMatch
-        XCTAssertTrue(toggle.waitForExistence(timeout: 5), "the OSC pane should show")
+        SettingsWindowFinder.showPane("OSC", control: "oscEnableToggle", in: app)
 
         Thread.sleep(forTimeInterval: 0.8)
         try captureScreenshot(named: screenshotName, window: SettingsWindowFinder.window(in: app))

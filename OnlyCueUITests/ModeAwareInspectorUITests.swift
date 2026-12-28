@@ -3,10 +3,6 @@ import XCTest
 /// The right inspector swaps content with the editor mode.
 final class ModeAwareInspectorUITests: OnlyCueUITestCase {
 
-    private func launchSeeded() -> XCUIApplication {
-        launchApp(seed: .lyricsWithPlacedLines)
-    }
-
     private func element(_ app: XCUIApplication, _ identifier: String) -> XCUIElement {
         app.descendants(matching: .any).matching(identifier: identifier).firstMatch
     }
@@ -23,7 +19,7 @@ final class ModeAwareInspectorUITests: OnlyCueUITestCase {
     /// When the user switches to Lyric mode
     /// Then the lyrics inspector pane is present.
     func test_lyricMode_showsLyricsInspector() throws {
-        let app = launchSeeded()
+        let app = launchApp(seed: .lyricsWithPlacedLines)
         XCTAssertTrue(element(app, "cueListPane").waitForExistence(timeout: 15))
         selectMode(app, "Lyric Mode")
         XCTAssertTrue(

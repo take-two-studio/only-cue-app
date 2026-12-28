@@ -49,6 +49,27 @@ enum SettingsWindowFinder {
         return false
     }
 
+    /// Clicks a Settings tab and waits for `control`, one of that pane's own
+    /// controls. Fails if the pane never shows, so that no caller goes on to
+    /// check or photograph a different one (#909).
+    static func showPane(
+        _ title: String,
+        control: String,
+        in app: XCUIApplication,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) {
+        let tab = app.radioButtons[title].exists ? app.radioButtons[title] : app.buttons[title]
+        XCTAssertTrue(tab.waitForExistence(timeout: 3), "Settings should have a \(title) tab", file: file, line: line)
+        tab.click()
+        XCTAssertTrue(
+            app.descendants(matching: .any)[control].firstMatch.waitForExistence(timeout: 5),
+            "\(title) should show \(control)",
+            file: file,
+            line: line
+        )
+    }
+
     /// Polls until the app has more than `baseline` windows (the Settings window
     /// opened on top of the document window), or the timeout elapses.
     static func waitForNewWindow(in app: XCUIApplication, above baseline: Int, timeout: TimeInterval) -> Bool {

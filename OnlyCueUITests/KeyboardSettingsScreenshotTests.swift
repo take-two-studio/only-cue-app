@@ -46,15 +46,7 @@ final class KeyboardSettingsScreenshotTests: XCTestCase {
             "pressing ⌘, should open the Settings window"
         )
 
-        // Switch to the Keyboard tab. SwiftUI tab items expose as radio buttons
-        // (or plain buttons) on macOS — try by label; if neither is in the a11y
-        // tree the screenshot just captures the default (OSC) pane, which is
-        // still a useful baseline.
-        let keyboardTab = app.radioButtons["Keyboard"].exists ? app.radioButtons["Keyboard"] : app.buttons["Keyboard"]
-        if keyboardTab.waitForExistence(timeout: 3) {
-            keyboardTab.click()
-            _ = app.buttons["keymapChord.importMedia"].waitForExistence(timeout: 3)
-        }
+        SettingsWindowFinder.showPane("Keyboard", control: "keymapChord.importMedia", in: app)
 
         Thread.sleep(forTimeInterval: 0.9)
         try captureScreenshot(named: screenshotName, window: SettingsWindowFinder.window(in: app))

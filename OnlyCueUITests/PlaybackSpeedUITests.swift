@@ -3,7 +3,7 @@ import XCTest
 final class PlaybackSpeedUITests: OnlyCueUITestCase {
 
     func test_speedUpMenuItem_showsBadgeWithIncreasedRate() throws {
-        let app = launchSeeded()
+        let app = launchApp(seed: .threeCuesAt1And3And6)
         _ = try waitForSeedWindow(in: app)
 
         clickPlaybackItem(in: app, title: "Speed Up")
@@ -28,9 +28,5 @@ final class PlaybackSpeedUITests: OnlyCueUITestCase {
         let item = app.menuItems[title]
         XCTAssertTrue(item.waitForExistence(timeout: 2))
         item.click()
-    }
-
-    private func launchSeeded() -> XCUIApplication {
-        launchApp(seed: .threeCuesAt1And3And6)
     }
 }

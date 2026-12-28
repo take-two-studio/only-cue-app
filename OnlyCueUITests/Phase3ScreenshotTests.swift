@@ -79,15 +79,9 @@ final class Phase3ScreenshotTests: XCTestCase {
         app.terminate()
     }
 
-    /// Sheet · Edit Media (Figma `320:2254`) — the functional
-    /// `MediaEditSheetUITests` already proves the right-click +
-    /// context-menu path; that path is gated off CI for the same
-    /// click-absorption flake. Capture the sheet from a state the
-    /// runner can reach without context-menu interactions.
+    /// Sheet · Edit Media (Figma `320:2254`), opened from the media row's
+    /// context menu.
     func test_editMedia_darkMode_visualBaseline() throws {
-        // Local-only capture: drive the same right-click flow as the
-        // functional test. Skipped on CI; the audit doc notes the
-        // surface as captured-locally.
         let app = XCUIApplication()
         app.launchArguments += [
             "-ApplePersistenceIgnoreState", "YES",
