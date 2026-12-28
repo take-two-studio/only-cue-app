@@ -8,13 +8,13 @@ import Foundation
 /// no `.cuelist` is produced — PotPlayer auto-loads a `.pbf` only when it sits
 /// beside the video sharing its base name. Cues are filtered to Types whose
 /// `isExportEnabled` is true; a video with no surviving cue still gets an empty
-/// `.pbf`. `destination` must not already exist (the action clears any prior).
+/// `.pbf`. `destination` must not already exist (`ExportFolder` replaces any prior).
 enum PotPlayerBundleWriter {
 
     /// Names that stay apart once `.pbf` replaces the extension: `Song.wav` and
     /// `Song.mp4` become `Song.wav` and `Song-2.mp4` (#916).
-    static func layout(for sources: [BundleLayout.Source]) -> BundleLayout {
-        BundleLayout.plan(sources, uniqueStems: true)
+    static func layout(for sources: [BundleLayout.Source], in destination: URL? = nil) -> BundleLayout {
+        BundleLayout.plan(sources, uniqueStems: true, keepingNamesIn: destination)
     }
 
     static func write(

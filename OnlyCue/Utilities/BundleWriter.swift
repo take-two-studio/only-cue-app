@@ -4,7 +4,7 @@ import Foundation
 /// `media/`, copy each unique source file in, and write the `.cuelist` with
 /// `bundlePath` stamped onto every item. Split from `BundleExportAction` so the
 /// I/O is integration-testable without NSSavePanel. `destination` must not
-/// already exist — the caller clears any prior folder (NSSavePanel overwrite).
+/// already exist — `ExportFolder` passes a temporary one and replaces any prior folder.
 enum BundleWriter {
 
     static func write(

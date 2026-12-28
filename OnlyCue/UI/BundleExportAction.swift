@@ -16,7 +16,7 @@ import AppKit
 enum BundleExportAction {
 
     @MainActor
-    static func export(from document: CueListDocument) {
+    static func export(from document: CueListDocument, documentDirectory: URL?) {
         let model = document.model
 
         // Locate every item's source file with the two-step locator (#636/#638).
@@ -43,25 +43,39 @@ enum BundleExportAction {
         guard panel.runModal() == .OK, let destination = panel.url else { return }
 
         do {
-            try write(layout: layout, model: model, to: destination)
+            let media = destination.appendingPathComponent("media", isDirectory: true)
+            let layout = BundleLayout.plan(sources, keepingNamesIn: media)
+            try ExportFolder.write(
+                layout: layout,
+                to: destination,
+                documentDirectory: documentDirectory,
+                openDocuments: NSDocumentController.shared.documents.compactMap(\.fileURL)
+            ) {
+                try BundleWriter.write(layout: layout, model: model, to: $0)
+            }
+            // The folder's name also names the `.cuelist` inside it.
+            let cuelist = destination.appendingPathComponent(destination.lastPathComponent + ".cuelist")
+            keepOpenDocumentInStep(with: cuelist, layout: layout, document: document)
+        } catch is ExportFolder.WouldLoseFilesError {
+            presentError(message: ExportFolder.wouldLoseFilesMessage)
         } catch {
-            // Don't leave a half-written bundle behind on a mid-copy failure.
-            try? FileManager.default.removeItem(at: destination)
             presentError(message: String(localized: "The bundle could not be exported."))
         }
     }
 
-    /// Writes `<destination>/` with `media/` and the `.cuelist`. `destination`'s
-    /// last path component names both the folder (from `NSSavePanel`) and the
-    /// `.cuelist` inside it.
+    /// After a bundle replaced itself, its open project's file is a new one.
+    /// Without this, the next save would report that another app changed the file,
+    /// and would drop the `bundlePath` of media added since the last export (#907).
     @MainActor
-    private static func write(layout: BundleLayout, model: ProjectModel, to destination: URL) throws {
-        let fileManager = FileManager.default
-        // NSSavePanel already confirmed any overwrite; start from a clean folder.
-        if fileManager.fileExists(atPath: destination.path) {
-            try fileManager.removeItem(at: destination)
-        }
-        try BundleWriter.write(layout: layout, model: model, to: destination)
+    private static func keepOpenDocumentInStep(with cuelist: URL, layout: BundleLayout, document: CueListDocument) {
+        let path = cuelist.resolvingSymlinksInPath().path
+        // `ExportFolder` refuses to replace a folder holding another open project.
+        guard let open = NSDocumentController.shared.documents.first(where: {
+            $0.fileURL?.resolvingSymlinksInPath().path == path
+        }) else { return }
+        let attributes = try? FileManager.default.attributesOfItem(atPath: path)
+        open.fileModificationDate = attributes?[.modificationDate] as? Date
+        CueCommands.recordBundlePaths(layout.bundlePathByItem, in: document)
     }
 
     /// Option-C confirmation. Returns true to export the rest anyway.

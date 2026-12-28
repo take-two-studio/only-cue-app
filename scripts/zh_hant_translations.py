@@ -334,6 +334,8 @@ T = {
     "This cue list is from a different song": "此 cue list 來自不同的歌曲",
     "This cue list was created by a newer version of OnlyCue and can't be opened.":
         "此 cue list 由較新版本的 OnlyCue 建立，無法開啟。",
+    "This folder was not replaced, because that could delete files you still need. Export again with a new name.":
+        "未取代此資料夾，因為這樣可能會刪除仍需要的檔案。請改用新名稱再匯出一次。",
     "This song already has cues": "此歌曲已有 cue",
     "Timecode Settings": "Timecode 設定",
     "Timecode Settings…": "Timecode 設定…",

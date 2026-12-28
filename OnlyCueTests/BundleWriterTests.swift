@@ -66,4 +66,16 @@ final class BundleWriterTests: XCTestCase {
         XCTAssertEqual(decoded.items.first { $0.id == idA }?.media.bundlePath, "media/a.wav")
         XCTAssertEqual(decoded.items.first { $0.id == idB }?.media.bundlePath, "media/b.wav")
     }
+
+    /// #907 — a project that replaced its own bundle keeps saving there.
+    @MainActor
+    func test_recordBundlePaths_updatesOnlyTheExportedItems() {
+        let document = CueListDocument()
+        let exported = makeItem(id: UUID(), name: "a.wav")
+        document.model.items = [exported, makeItem(id: UUID(), name: "b.wav")]
+
+        CueCommands.recordBundlePaths([exported.id: "media/a.wav"], in: document)
+
+        XCTAssertEqual(document.model.items.map(\.media.bundlePath), ["media/a.wav", nil])
+    }
 }
