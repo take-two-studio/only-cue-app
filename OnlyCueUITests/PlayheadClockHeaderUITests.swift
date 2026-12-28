@@ -2,24 +2,11 @@ import XCTest
 
 final class PlayheadClockHeaderUITests: OnlyCueUITestCase {
 
-    /// With a seeded document open, the playhead clock sits at the top of
-    /// the cue list pane and is visible.
-    func testClockVisibleAtTopOfCueListPane() throws {
-        let app = launchWithSeed(.threeCuesAt1And3And6)
-        let window = try waitForSeedWindow(in: app)
-
-        let clock = window.descendants(matching: .any)
-            .matching(identifier: "playheadClock").firstMatch
-        XCTAssertTrue(
-            clock.waitForExistence(timeout: 15),
-            "playheadClock should be visible above the cue list."
-        )
-    }
-
-    /// The playhead clock renders SMPTE timecode (`HH:MM:SS:FF` or
-    /// `HH:MM:SS;FF` for drop-frame) at the project's framerate.
-    func testClockRendersAsSMPTE() throws {
-        let app = launchWithSeed(.threeCuesAt1And3And6)
+    /// Given a document with cues
+    /// Then the clock sits above the cue list (#293) and reads as SMPTE timecode
+    /// And it stays there when a cue is selected
+    func test_clock_sitsAboveTheList_readsAsSMPTE_andStaysWhenACueIsSelected() throws {
+        let app = launchApp(seed: .threeCuesAt1And3And6)
         let window = try waitForSeedWindow(in: app)
 
         // Scope to .staticText: the clock view wraps its Text in a VStack with
@@ -28,33 +15,35 @@ final class PlayheadClockHeaderUITests: OnlyCueUITestCase {
         let clock = window.descendants(matching: .staticText)
             .matching(identifier: "playheadClock").firstMatch
         XCTAssertTrue(clock.waitForExistence(timeout: 15))
-        let text = clock.label.isEmpty ? (clock.value as? String ?? "") : clock.label
-        XCTAssertNotNil(
-            text.range(of: #"^\d{2}:\d{2}:\d{2}[:;]\d{2}$"#, options: .regularExpression),
-            "expected HH:MM:SS:FF (or ;FF) form, got label='\(clock.label)' value='\(clock.value ?? "nil")'"
-        )
-    }
-
-    /// Selecting a cue must not hide the clock — it stays pinned at the top.
-    func testClockVisibleWhenCueSelected() throws {
-        let app = launchWithSeed(.threeCuesAt1And3And6)
-        let window = try waitForSeedWindow(in: app)
-
         let firstRow = window.descendants(matching: .any)
             .matching(NSPredicate(format: "identifier BEGINSWITH 'cueRow-'"))
             .firstMatch
         XCTAssertTrue(firstRow.waitForExistence(timeout: 15), "First cue row should appear")
-        firstRow.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.5)).click()
 
-        let clock = window.descendants(matching: .any)
-            .matching(identifier: "playheadClock").firstMatch
-        XCTAssertTrue(
-            clock.waitForExistence(timeout: 5),
-            "playheadClock should remain visible when a cue is selected."
-        )
-    }
+        XCTContext.runActivity(named: "The clock sits above the list") { _ in
+            // Small tolerance for sub-pixel rendering and divider spacing.
+            let tolerance: CGFloat = 2
+            XCTAssertLessThanOrEqual(
+                clock.frame.maxY,
+                firstRow.frame.minY + tolerance,
+                "Clock (maxY=\(clock.frame.maxY)) should render above row (minY=\(firstRow.frame.minY))."
+            )
+        }
 
-    private func launchWithSeed(_ key: SeedKey) -> XCUIApplication {
-        launchApp(seed: key)
+        XCTContext.runActivity(named: "The clock reads as SMPTE timecode") { _ in
+            let text = clock.label.isEmpty ? (clock.value as? String ?? "") : clock.label
+            XCTAssertNotNil(
+                text.range(of: #"^\d{2}:\d{2}:\d{2}[:;]\d{2}$"#, options: .regularExpression),
+                "expected HH:MM:SS:FF (or ;FF) form, got label='\(clock.label)' value='\(clock.value ?? "nil")'"
+            )
+        }
+
+        XCTContext.runActivity(named: "The clock stays when a cue is selected") { _ in
+            firstRow.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.5)).click()
+            XCTAssertTrue(
+                clock.waitForExistence(timeout: 5),
+                "playheadClock should remain visible when a cue is selected."
+            )
+        }
     }
 }

@@ -15,7 +15,7 @@ import XCTest
 /// appears on the enable switch alone, before an engine ever starts.
 final class LTCStatusPillUITests: OnlyCueUITestCase {
 
-    func testPillIsHiddenWhenLTCOutputIsDisabled() throws {
+    func testPillsAreHidden_whenLTCAndMTCOutputAreDisabled() throws {
         let app = launchApp(seed: .threeCuesAt1And3And6)
         let window = try waitForSeedWindow(in: app)
 
@@ -26,8 +26,10 @@ final class LTCStatusPillUITests: OnlyCueUITestCase {
             .matching(identifier: "playheadClock").firstMatch
         XCTAssertTrue(clock.waitForExistence(timeout: 15), "playheadClock must exist")
 
-        let pill = window.descendants(matching: .any).matching(identifier: "ltcPill").firstMatch
-        XCTAssertFalse(pill.exists, "the LTC pill must not appear when LTC output is off")
+        let ltcPill = window.descendants(matching: .any).matching(identifier: "ltcPill").firstMatch
+        XCTAssertFalse(ltcPill.exists, "the LTC pill must not appear when LTC output is off")
+        let mtcPill = window.descendants(matching: .any).matching(identifier: "mtcPill").firstMatch
+        XCTAssertFalse(mtcPill.exists, "the MTC pill must not appear when MTC output is off")
     }
 
     func testPillAppearsWhenLTCOutputIsEnabled() throws {

@@ -9,25 +9,11 @@ import XCTest
 /// `MTCStatusLabel.isPillVisible` alone — that function already passes in
 /// `MTCStatusLabelTests` while the wiring above it could still be wrong.
 ///
-/// Both launches are hermetic via `UITestMTCHandler`, so neither reads nor writes
+/// The launch is hermetic via `UITestMTCHandler`, so it neither reads nor writes
 /// the user's real `mtcOutput.v1`, and no MIDI hardware is required: the pill
-/// appears on the enable switch alone, before a destination is chosen.
+/// appears on the enable switch alone, before a destination is chosen. The hidden
+/// state is checked in `LTCStatusPillUITests`, for both pills in one launch.
 final class MTCStatusPillUITests: OnlyCueUITestCase {
-
-    func testPillIsHiddenWhenMTCOutputIsDisabled() throws {
-        let app = launchApp(seed: .threeCuesAt1And3And6)
-        let window = try waitForSeedWindow(in: app)
-
-        // Wait for the clock first: it shares the header, so its presence means
-        // the header has rendered and an absent pill is a real absence rather
-        // than a not-yet-drawn view.
-        let clock = window.descendants(matching: .staticText)
-            .matching(identifier: "playheadClock").firstMatch
-        XCTAssertTrue(clock.waitForExistence(timeout: 15), "playheadClock must exist")
-
-        let pill = window.descendants(matching: .any).matching(identifier: "mtcPill").firstMatch
-        XCTAssertFalse(pill.exists, "the MTC pill must not appear when MTC output is off")
-    }
 
     func testPillAppearsWhenMTCOutputIsEnabled() throws {
         let app = launchApp(seed: .threeCuesAt1And3And6, extraArguments: ["--ui-test-mtc-enabled"])
