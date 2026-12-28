@@ -1,0 +1,64 @@
+# Show 模式鎖住媒體清單
+
+狀態：已核准（2026-12-28），issue #912
+
+## 目的
+
+Show 模式是唯讀的，但媒體清單沒有檢查模式。演出中仍能移除、重排、編輯歌曲，誤點另一首歌會切掉正在播的。
+這次補上媒體清單與匯入的檢查，不改檔案格式。
+
+不做：setlist 與待命歌曲（#911）；Undo、Manage Types、timecode 設定等其他全專案指令。
+
+## 規則
+
+| 操作 | Show 模式 |
+| --- | --- |
+| Edit Media、Color、Mute LTC、來源音訊、Remove | 選單項目停用（變灰），不隱藏 |
+| 列上的鉛筆 | 不顯示 |
+| 拖曳排序、Delete | 沒有作用 |
+| 拖檔案進視窗、Import Media 選單與按鈕 | 不匯入；選單與按鈕停用 |
+| 點另一首歌，正在播放 | 忽略，播放不中斷，不跳提示 |
+| 點另一首歌，已暫停、停止或播完 | 切換到那首歌 |
+| 已開啟的 Edit Media | 進入 Show 模式時關閉，不儲存草稿 |
+| Show in Finder、Send to grandMA2、匯出 plugin、捲動 | 照常 |
+| 上一首／下一首、GO、Follow MA2、Auto-Next、relink | 照常 |
+
+Cue 與 Lyric 模式不變。
+
+## 做法（macOS）
+
+- `EditorMode.swift`：新增純函式 `MediaListGate.allowsActivation(editorMode:isPlaying:)`，比照 `CueCreationGate`。
+  能否編輯直接用現有的 `EditorMode.isReadOnly`。
+- `ItemListPane`：接收 `editorMode` 與 `engine`，依規則停用控制項。點歌的判斷放在 `selectionBinding`，
+  不放在 `CueCommands.setActiveItem`，因為 Follow MA2 也用它。
+- `importURLs`：在 Show 模式直接返回。拖放和檔案選擇視窗都經過這裡，所以選檔途中切到 Show 模式也擋得住。
+- `AppCommands`：用視窗已經發布的 `moduleMenu.mode` 停用 Import Media。`DocumentView` 收到通知時再檢查一次，
+  因為每個開著的文件都會收到（#889）。
+- `DocumentEmptyState`：停用 Import Media 按鈕。
+
+風險：點歌被忽略後，清單元件可能仍以為新的那列已選取，暫停後再點同一首就沒有反應。UI 測試要涵蓋這個順序。
+
+## 做法（Windows）
+
+規則放在共用的 view model，在 Mac 上就能測試：
+
+- `MediaLibraryViewModel`：`SetColor`、`SetPlaysOriginalSourceAudio`、`ImportAsync`、`ImportPathsAsync` 在 Show 模式不動作；
+  `ActivateAsync` 在播放中忽略，並重新整理清單，讓選取回到原本的歌。`Remove`、`Move` 已有檢查。
+- `DocumentViewModel.RequestSheet`：Show 模式拒絕開啟 Edit Media，雙擊與選單都經過這裡。
+- `EditMediaViewModel`：Show 模式拒絕儲存。
+
+WinUI 介面（選單變灰、匯入按鈕停用、自動關閉 Edit Media）需要在 Windows 上驗證，另開後續 issue。
+在那之前，這些控制項看起來可以按，但按了不會有作用。
+
+## 測試
+
+- Swift 單元測試：`MediaListGate` 的三種模式 × 播放／未播放。
+- UI 測試，共用一次啟動：
+  1. Cue 模式下 Remove 與 Import Media 可用。
+  2. 切到 Show 模式：Remove、Edit Media、Color、來源音訊、Import Media 停用，Show in Finder、Send to grandMA2 可用，沒有鉛筆。
+  3. 播放中點第二首：歌曲不變，仍在播放。暫停後再點同一首：切換過去。
+  4. 開著 Edit Media 時進入 Show 模式：視窗關閉，名稱不變。
+- C# view model 測試：上列每個規則，加上 Cue 模式照常。
+- 手動確認：Show 模式下拖曳排序、拖檔案進視窗。這兩項 XCUITest 不易穩定重現。
+
+文件：更新 `docs/ui-sections.md` 與 `docs/architecture.md` 的 Editor modes 一節。
