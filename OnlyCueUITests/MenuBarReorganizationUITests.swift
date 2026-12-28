@@ -37,6 +37,15 @@ final class MenuBarReorganizationUITests: OnlyCueUITestCase {
                 XCTAssertFalse(menu.menuItems[title].exists, "the View menu should not offer '\(title)'")
             }
         }
+
+        inMenu("Tools", of: app) { menu in
+            for title in [
+                "Manage Types…", "Edit Note Overlay Appearance…", "OSC Monitor…",
+                "MIDI Monitor…", "MSC Monitor…", "Timecode Settings…"
+            ] {
+                XCTAssertTrue(menu.menuItems[title].exists, "the Tools menu should offer '\(title)'")
+            }
+        }
     }
 
     private func checkFileMenu(_ menu: XCUIElement) {

@@ -28,7 +28,8 @@ final class KeyboardSettingsScreenshotTests: XCTestCase {
 
     private func runKeyboardSettingsCapture(appearance: String?, screenshotName: String) throws {
         let app = XCUIApplication()
-        app.launchArguments += ["-ApplePersistenceIgnoreState", "YES"]
+        // The tab is found by its English title.
+        app.launchArguments += ["-ApplePersistenceIgnoreState", "YES", "-AppleLanguages", "(en)"]
         // Both appearances start from the same preferences, not the previous test's.
         app.launchArguments += ["--ui-test-reset", "--ui-test-first-launch=suppress"]
         if let appearance {

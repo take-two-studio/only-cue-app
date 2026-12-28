@@ -14,6 +14,10 @@ final class WaveformFollowUITests: OnlyCueUITestCase {
         let app = launchApp(seed: .threeCuesAt1And3And6)
         XCTAssertTrue(app.buttons["transportPlayPause"].waitForExistence(timeout: 15))
 
+        // Loading a waveform resets the zoom, so let it finish first.
+        let playhead = app.descendants(matching: .any).matching(identifier: "playheadOverlay").firstMatch
+        XCTAssertTrue(playhead.waitForExistence(timeout: 15), "the waveform should load")
+
         // Zoom in deep (≈1.5^8 ≈ 26×) so the 30s clip scrolls fast during
         // playback — the high-zoom regime that used to hang the app by
         // re-rasterizing the wide waveform Canvas every frame (#681). It must
@@ -27,7 +31,6 @@ final class WaveformFollowUITests: OnlyCueUITestCase {
         app.buttons["transportPlayPause"].click() // pause to sample a stable frame
 
         let preview = app.descendants(matching: .any).matching(identifier: "module-waveform").firstMatch
-        let playhead = app.descendants(matching: .any).matching(identifier: "playheadOverlay").firstMatch
         XCTAssertTrue(preview.waitForExistence(timeout: 5))
         XCTAssertTrue(playhead.waitForExistence(timeout: 5))
 
