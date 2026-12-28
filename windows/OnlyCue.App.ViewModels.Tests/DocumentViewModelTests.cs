@@ -173,6 +173,102 @@ public sealed class DocumentViewModelTests : IDisposable
         Assert.Equal(Path.Combine(_dir, "b.wav"), _engine.LoadedPath);
     }
 
+    // MARK: - Show mode locks the media list (#912)
+
+    [Fact]
+    public async Task ShowMode_WhilePlaying_IgnoresAnotherSong()
+    {
+        using var vm = MakeVm(DocumentWithItems("a.wav", "b.wav"));
+        await vm.ReloadActiveAsync();
+        var playing = vm.Model.ActiveItemId;
+        vm.EditorMode = EditorModeKind.Show;
+        _engine.Play();
+        var listWasRebuilt = false;
+        vm.MediaLibrary.Rows.CollectionChanged += (_, _) => listWasRebuilt = true;
+
+        await vm.MediaLibrary.ActivateAsync(vm.MediaLibrary.Rows[1]);
+
+        Assert.Equal(playing, vm.Model.ActiveItemId);
+        Assert.True(_engine.IsPlaying);
+        Assert.Equal(Path.Combine(_dir, "a.wav"), _engine.LoadedPath);
+        // The list control already selected the clicked row. It takes the
+        // selection from the model again only when the rows are rebuilt.
+        Assert.True(listWasRebuilt);
+    }
+
+    [Theory]
+    [InlineData(EditorModeKind.Show, false)]
+    [InlineData(EditorModeKind.Cue, true)]
+    public async Task AnotherSong_CanBeChosen_WhilePausedOrOutsideShowMode(EditorModeKind mode, bool isPlaying)
+    {
+        using var vm = MakeVm(DocumentWithItems("a.wav", "b.wav"));
+        await vm.ReloadActiveAsync();
+        vm.EditorMode = mode;
+        if (isPlaying)
+        {
+            _engine.Play();
+        }
+
+        await vm.MediaLibrary.ActivateAsync(vm.MediaLibrary.Rows[1]);
+
+        Assert.Equal(vm.Model.Items[1].Id, vm.Model.ActiveItemId);
+    }
+
+    [Theory]
+    [InlineData(EditorModeKind.Show, false)]
+    [InlineData(EditorModeKind.Cue, true)]
+    public void ColorAndSourceAudio_ChangeOnlyOutsideShowMode(EditorModeKind mode, bool changes)
+    {
+        using var vm = MakeVm(DocumentWithItems("a.wav"));
+        var item = vm.Model.Items[0];
+        vm.EditorMode = mode;
+
+        vm.MediaLibrary.SetColor(item.Id, "#FF6B6B");
+        vm.MediaLibrary.SetPlaysOriginalSourceAudio(item.Id, true);
+
+        Assert.Equal(changes ? "#FF6B6B" : null, vm.Model.Items[0].ColorHex);
+        Assert.Equal(changes, vm.Model.Items[0].PlaysOriginalSourceAudio);
+        Assert.Equal(changes, vm.IsDirty);
+    }
+
+    [Theory]
+    [InlineData(EditorModeKind.Show, 0)]
+    [InlineData(EditorModeKind.Cue, 2)]
+    public async Task Import_WorksOnlyOutsideShowMode(EditorModeKind mode, int imports)
+    {
+        using var vm = MakeVm();
+        var imported = 0;
+        vm.MediaLibrary.Importer = _ =>
+        {
+            imported++;
+            return Task.FromResult<string?>(null);
+        };
+        _dialogs.OpenFilesAnswers.Enqueue(["picked.wav"]);
+        vm.EditorMode = mode;
+
+        await vm.MediaLibrary.ImportAsync();
+        await vm.MediaLibrary.ImportPathsAsync(["dropped.wav"]);
+
+        Assert.Equal(imports, imported);
+        // Refused before the file picker opens, not after.
+        Assert.Equal(imports == 0 ? 1 : 0, _dialogs.OpenFilesAnswers.Count);
+    }
+
+    [Fact]
+    public void ShowMode_RefusesEditMedia_ButOpensOtherSheets()
+    {
+        using var vm = MakeVm(DocumentWithItems("a.wav"));
+        var requested = new List<SheetKind>();
+        vm.SheetRequested += (_, request) => requested.Add(request.Kind);
+
+        vm.RequestSheet(SheetKind.EditMedia, vm.Model.Items[0].Id);
+        vm.EditorMode = EditorModeKind.Show;
+        vm.RequestSheet(SheetKind.EditMedia, vm.Model.Items[0].Id);
+        vm.RequestSheet(SheetKind.SendToMa2);
+
+        Assert.Equal([SheetKind.EditMedia, SheetKind.SendToMa2], requested);
+    }
+
     [Fact]
     public async Task DeleteSelected_RemovesEverySelectedCue()
     {
