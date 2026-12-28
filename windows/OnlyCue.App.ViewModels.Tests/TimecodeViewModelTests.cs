@@ -1,4 +1,5 @@
 using OnlyCue.App.ViewModels.Document;
+using OnlyCue.App.ViewModels.Localization;
 using OnlyCue.Core;
 using OnlyCue.Core.Document;
 using OnlyCue.Core.Ltc;
@@ -122,6 +123,27 @@ public sealed class TimecodeViewModelTests
         Assert.True(vm.Timecode.IsReadoutVisible);
         Assert.Equal("SMPTE", vm.Timecode.ReadoutPrefix);
         Assert.True(vm.Timecode.ShowsLtcStrip);
+    }
+
+    /// <summary>#868 — "Not found" would claim a scan that never happened.</summary>
+    [Fact]
+    public async Task UnreadableAudio_HasItsOwnStatus_ForTheActiveClipAndForOthers()
+    {
+        _resolver.FailsToRead = true;
+        using var vm = MakeVm();
+        await vm.ReloadActiveAsync();
+        var active = vm.ActiveItem!;
+        var other = active.DeepClone();
+        other.Id = Guid.NewGuid();
+        var expected = L.T("Could not read the audio");
+
+        Assert.Equal(expected, vm.Timecode.StatusFor(active));
+        Assert.Equal(expected, vm.Timecode.StatusFor(active, await vm.Timecode.ProbeAsync(active, default)));
+        Assert.Equal(expected, vm.Timecode.StatusFor(other, await vm.Timecode.ProbeAsync(other, default)));
+
+        _resolver.FailsToRead = false;
+        await vm.ReloadActiveAsync();
+        Assert.Equal(L.T("Not found"), vm.Timecode.StatusFor(active));
     }
 
     [Fact]
