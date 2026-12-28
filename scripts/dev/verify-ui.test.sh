@@ -28,15 +28,20 @@ not_recorded() { ! recorded; }
 
 repo="$tmp/repo"
 bin="$tmp/bin"
-mkdir -p "$bin" "$repo/scripts/dev" "$repo/scripts/ci" "$repo/OnlyCue"
+mkdir -p "$bin" "$repo/scripts/dev" "$repo/scripts/ci" "$repo/OnlyCue" "$repo/OnlyCueUITests"
 cp "$repo_root"/scripts/dev/verify-ui.sh "$repo_root"/scripts/dev/verify-record.sh \
    "$repo_root"/scripts/dev/ui-baseline-suites.txt \
-   "$repo_root"/scripts/dev/covering-windows.swift "$repo/scripts/dev/"
+   "$repo_root"/scripts/dev/covering-windows.swift \
+   "$repo_root"/scripts/dev/ui-test-times.sh "$repo/scripts/dev/"
 cp "$repo_root/scripts/ci/run-with-watchdog.sh" "$repo/scripts/ci/"
 # The real one would clean this Mac. It has its own tests.
 printf '#!/bin/bash\necho "clean $*" >>"%s"\n' "$tmp/calls" >"$repo/scripts/dev/clean-test-artifacts.sh"
 chmod +x "$repo/scripts/dev/clean-test-artifacts.sh"
 echo app >"$repo/OnlyCue/App.swift"
+printf 'final class AlphaUITests: OnlyCueUITestCase {\n    func test_a() {}\n}\n' \
+  >"$repo/OnlyCueUITests/AlphaUITests.swift"
+printf 'final class BravoUITests: OnlyCueUITestCase {\n    func test_b() {}\n}\n' \
+  >"$repo/OnlyCueUITests/BravoUITests.swift"
 echo "logs/" >"$repo/.gitignore"
 git -C "$repo" init -q -b dev
 git -C "$repo" add -A
@@ -119,6 +124,28 @@ check "keeps the build, which holds the screenshots" not_called "^clean --build"
 check "protects the build from a later make verify" [ -e "$repo/logs/keep-ui-build" ]
 check "leaves no record" not_recorded
 
+echo "one suite can be run on its own"
+run no no 0 --only AlphaUITests BravoUITests/test_b
+check "exits 0" exits 0
+check "selects the suite" called "-only-testing:OnlyCueUITests/AlphaUITests "
+check "selects the test" called "-only-testing:OnlyCueUITests/BravoUITests/test_b "
+check "runs nothing else" not_called "ShowModeUITests"
+check "leaves no record" not_recorded
+check "keeps the build" not_called "^clean --build"
+
+echo "a name that matches nothing is refused, because xcodebuild would pass"
+run no no 0 --only GoneUITests
+check "refuses an unknown suite" exits 2
+check "names the suite" says "GoneUITests"
+check "never builds" not_called xcodebuild
+run no no 0 --only AlphaUITests/test_b
+check "refuses a test from another suite" exits 2
+check "names the test" says "AlphaUITests/test_b"
+run no no 0 --only
+check "refuses an empty selection" exits 2
+run no no 0 --onyl AlphaUITests
+check "refuses an unknown option" exits 2
+
 echo "a passing suite"
 run no no 0
 check "exits 0" exits 0
@@ -153,6 +180,25 @@ test_output="    t = 5s Window at {{1, 3}, {6, 1}} from Application 'com.example
 run no no 65
 check "exits non-zero" exits 65
 check "names it" says "Covered during the run by: com.example.floater"
+
+timed() { # number status
+  echo "Test Case '-[OnlyCueUITests.AlphaUITests test_$1]' $2 ($1.000 seconds)."
+}
+
+echo "the slowest tests are listed, whatever the result"
+test_output="$(for n in {1..11}; do timed "$n" passed; done; timed 12 failed; timed 12 passed)"
+run no no 65
+check "keeps the exit status" exits 65
+check "totals every attempt" says "UI tests: 90 s, 13 runs"
+check "lists the slowest first" says "  12.0 s  failed   AlphaUITests.test_12"
+check "lists the tenth" says "AlphaUITests.test_4"
+check "stops at ten" lacks "AlphaUITests.test_3"
+
+echo "no summary when no test ran"
+test_output=""
+run no no 65
+check "keeps the exit status" exits 65
+check "prints none" lacks "UI tests:"
 
 printf '\n%s passed, %s failed\n' "$passed" "$failed"
 [ "$failed" -eq 0 ]
