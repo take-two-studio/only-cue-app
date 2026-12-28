@@ -1,5 +1,6 @@
 using OnlyCue.Core.Document;
 using OnlyCue.Core.Ltc;
+using OnlyCue.Core.Media;
 using OnlyCue.Core.Tempo;
 using OnlyCue.Core.Tests.Media;
 
@@ -8,7 +9,7 @@ namespace OnlyCue.Core.Tests.Ltc;
 /// <summary>Pins the LTC half of Swift <c>MediaImporter</c> (<c>stripedTimecode</c>,
 /// <c>resolvedStripedTimecode</c>, <c>fullFileStripedTimecode</c>,
 /// <c>audioChannelCount</c>): selection-driven scan, run-wide caching, remembered
-/// fallback, and "unresolvable reads as nothing".</summary>
+/// fallback, and unreadable audio reported rather than taken for "no LTC" (#868).</summary>
 public sealed class StripedTimecodeResolverTests
 {
     private const int SampleRate = 48_000;
@@ -80,12 +81,38 @@ public sealed class StripedTimecodeResolverTests
     }
 
     [Fact]
-    public async Task UnresolvableMedia_ReadsAsNothing()
+    public async Task UnresolvableMedia_IsAReadFailure()
     {
         var item = new MediaItem { Id = Guid.NewGuid() };
 
-        Assert.Null(await Resolver().StripedTimecodeAsync(item));
+        await Assert.ThrowsAsync<AudioDecodeException>(() => Resolver().StripedTimecodeAsync(item));
+        Assert.Null(await Resolver().FullFileStripedTimecodeAsync(item, 0));
         Assert.Equal(0, await Resolver().AudioChannelCountAsync(item));
+    }
+
+    [Fact]
+    public async Task UnreadableAudio_IsReadAgainNextTime()
+    {
+        var item = Clip([Ltc()], LtcChannelSelection.Auto);
+        var path = _paths[item.Id];
+        var resolver = Resolver();
+
+        _paths[item.Id] = "mem://not-media";
+        await Assert.ThrowsAsync<AudioDecodeException>(() => resolver.StripedTimecodeAsync(item));
+        item.RememberedLtc = LtcTestTracks.Track(0);
+        Assert.Same(item.RememberedLtc, await resolver.ResolvedStripedTimecodeAsync(item));
+
+        _paths[item.Id] = path;
+        Assert.NotNull(await resolver.StripedTimecodeAsync(item));
+    }
+
+    [Fact]
+    public async Task AFileWithoutAudio_HasNoLtc()
+    {
+        var item = new MediaItem { Id = Guid.NewGuid() };
+        _paths[item.Id] = _decoder.AddNoAudio(5);
+
+        Assert.Null(await Resolver().StripedTimecodeAsync(item));
     }
 
     [Fact]

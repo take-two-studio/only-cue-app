@@ -1,5 +1,6 @@
 using OnlyCue.App.ViewModels.Infrastructure;
 using OnlyCue.Core.Document;
+using OnlyCue.Core.Media;
 
 namespace OnlyCue.App.ViewModels.Tests;
 
@@ -215,9 +216,17 @@ internal sealed class FakeStripedTimecodeResolver : OnlyCue.Core.Ltc.IStripedTim
 
     public int DetectCalls { get; private set; }
 
+    /// <summary>Fails the scan the way an unreadable file does.</summary>
+    public bool FailsToRead { get; set; }
+
     public Task<StripedTimecodeTrack?> StripedTimecodeAsync(MediaItem? item, CancellationToken cancellationToken = default)
     {
         DetectCalls++;
+        if (FailsToRead)
+        {
+            return Task.FromException<StripedTimecodeTrack?>(new AudioDecodeException(AudioDecodeError.ReaderFailed, "not media"));
+        }
+
         var denied = item?.LtcChannelSelection.DeniesLtc == true;
         return Task.FromResult(denied ? null : Track);
     }

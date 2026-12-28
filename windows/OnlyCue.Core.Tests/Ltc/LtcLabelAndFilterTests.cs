@@ -107,6 +107,20 @@ public sealed class LtcDetectionLabelTests
         Assert.Equal("Not found", LtcDetectionLabel.Status(null, false, LtcChannelSelection.Auto, null, 2));
 
     [Fact]
+    public void Status_UnreadableAudio_DoesNotClaimAScan()
+    {
+        Assert.Equal(
+            "Could not read the audio",
+            LtcDetectionLabel.Status(null, false, LtcChannelSelection.Auto, null, 2, couldNotRead: true));
+        Assert.Equal(
+            "Could not read the audio",
+            LtcDetectionLabel.Status(null, false, LtcChannelSelection.Channel(1), 1, 2, couldNotRead: true));
+        Assert.Equal(
+            "No LTC",
+            LtcDetectionLabel.Status(null, false, LtcChannelSelection.Denied, null, 2, couldNotRead: true));
+    }
+
+    [Fact]
     public void NoLtc_SaysSo() =>
         Assert.Equal("No LTC", LtcDetectionLabel.Status(null, false, LtcChannelSelection.Denied, null, 2));
 
