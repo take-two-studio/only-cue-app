@@ -19,8 +19,7 @@ final class WaveformFollowUITests: OnlyCueUITestCase {
         // re-rasterizing the wide waveform Canvas every frame (#681). It must
         // now run smoothly and hold the playhead near 1/3.
         for _ in 0..<8 {
-            app.menuBars.menuBarItems["View"].click()
-            app.menuItems["Zoom In Horizontally"].click()
+            app.typeKey("=", modifierFlags: .command)
         }
         // Play long enough for the playhead to pass the 1/3 mark and be held there.
         app.buttons["transportPlayPause"].click()
@@ -39,7 +38,7 @@ final class WaveformFollowUITests: OnlyCueUITestCase {
         XCTAssertEqual(
             fraction,
             1.0 / 3.0,
-            accuracy: 0.12,
+            accuracy: 0.05, // without the zoom it would be near 0.22
             "the playhead should be held near 1/3 of the viewport during playback"
         )
 
