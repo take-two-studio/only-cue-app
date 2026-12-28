@@ -18,16 +18,8 @@ final class ModeAwareInspectorUITests: OnlyCueUITestCase {
         app.menuItems[menuTitle].click()
     }
 
-    /// Scenario: Cue mode shows the cue list inspector
-    /// Given a seeded document in Cue mode
-    /// Then the cue list inspector is present.
-    func test_cueMode_showsCueListInspector() throws {
-        let app = launchSeeded()
-        XCTAssertTrue(element(app, "cueListPane").waitForExistence(timeout: 15))
-    }
-
     /// Scenario: Lyric mode shows the lyrics inspector
-    /// Given a seeded document
+    /// Given a seeded document showing the cue list
     /// When the user switches to Lyric mode
     /// Then the lyrics inspector pane is present.
     func test_lyricMode_showsLyricsInspector() throws {

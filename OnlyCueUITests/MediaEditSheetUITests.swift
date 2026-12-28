@@ -10,52 +10,67 @@ import XCTest
 /// the headless context-menu chord can't be synthesised.
 final class MediaEditSheetUITests: OnlyCueUITestCase {
 
-    func test_editSheet_showsIdentityAndPreviewStrip() throws {
+    /// Given a clip in the media list
+    /// When the user opens Edit Media
+    /// Then the sheet shows the clip's identity, its preview and its LTC state
+    /// And the start timecode field holds a full timecode
+    func test_editSheet_showsItsFields_andHoldsAFullTimecode() throws {
         let app = launchWithSeed(.threeCuesAt1And3And6)
-
         try openEditSheet(in: app)
 
-        let nameField = app.textFields["mediaEditNameField"]
-        XCTAssertTrue(nameField.waitForExistence(timeout: 3), "Sheet should open.")
+        XCTContext.runActivity(named: "Identity and preview") { _ in
+            let nameField = app.textFields["mediaEditNameField"]
+            XCTAssertTrue(nameField.waitForExistence(timeout: 3), "Sheet should open.")
+            XCTAssertTrue(
+                app.descendants(matching: .any)
+                    .matching(identifier: "mediaEditPreviewStrip").firstMatch.exists,
+                "Hero preview strip should be present in the Edit Media sheet."
+            )
+            XCTAssertTrue(
+                app.descendants(matching: .any)
+                    .matching(identifier: "mediaEditIdentity").firstMatch.exists,
+                "File-identity row should be present in the Edit Media sheet."
+            )
+        }
 
-        XCTAssertTrue(
-            app.descendants(matching: .any)
-                .matching(identifier: "mediaEditPreviewStrip").firstMatch.exists,
-            "Hero preview strip should be present in the Edit Media sheet."
-        )
-        XCTAssertTrue(
-            app.descendants(matching: .any)
-                .matching(identifier: "mediaEditIdentity").firstMatch.exists,
-            "File-identity row should be present in the Edit Media sheet."
-        )
-    }
+        // #793 — the designer confirms here whether a stripe was found, and
+        // overrides the automatic channel.
+        XCTContext.runActivity(named: "LTC channel and status") { _ in
+            XCTAssertTrue(
+                app.descendants(matching: .any)
+                    .matching(identifier: "mediaEditLTCChannelPicker").firstMatch
+                    .waitForExistence(timeout: 3),
+                "LTC channel picker should be present in the Edit Media sheet (#793)."
+            )
+            let status = app.descendants(matching: .any)
+                .matching(identifier: "mediaEditLTCStatus").firstMatch
+            XCTAssertTrue(
+                status.waitForExistence(timeout: 3),
+                "LTC status line should be present in the Edit Media sheet (#793)."
+            )
+            let value = (status.value as? String) ?? status.label
+            XCTAssertFalse(value.isEmpty, "LTC status line should carry a non-empty value, got empty string.")
+        }
 
-    /// #793 — the edit sheet must surface the LTC channel picker and a non-empty
-    /// LTC status line so the designer can confirm whether a stripe was found and
-    /// override the automatic channel selection.
-    func test_editSheet_showsLTCChannelPickerAndStatus() throws {
-        let app = launchWithSeed(.threeCuesAt1And3And6)
+        XCTContext.runActivity(named: "Start timecode") { _ in
+            let field = app.textFields["mediaEditStartTimecodeField"]
+            XCTAssertTrue(field.waitForExistence(timeout: 3), "Start timecode field should exist.")
+            field.click()
+            field.typeKey("a", modifierFlags: .command)
+            field.typeText("01:23:45:12")
+            let value = (field.value as? String) ?? ""
+            XCTAssertEqual(value, "01:23:45:12", "the field should hold a full timecode, got \(value)")
 
-        try openEditSheet(in: app)
-
-        XCTAssertTrue(
-            app.descendants(matching: .any)
-                .matching(identifier: "mediaEditLTCChannelPicker").firstMatch
-                .waitForExistence(timeout: 3),
-            "LTC channel picker should be present in the Edit Media sheet (#793)."
-        )
-
-        let statusEl = app.descendants(matching: .any)
-            .matching(identifier: "mediaEditLTCStatus").firstMatch
-        XCTAssertTrue(
-            statusEl.waitForExistence(timeout: 3),
-            "LTC status line should be present in the Edit Media sheet (#793)."
-        )
-        let statusValue = (statusEl.value as? String) ?? statusEl.label
-        XCTAssertFalse(
-            statusValue.isEmpty,
-            "LTC status line should carry a non-empty value, got empty string."
-        )
+            // Regression (#649): the input box must be wide enough to show a full
+            // timecode, not squeezed to a few characters by an external prompt label.
+            // (Before the fix the box measured ~35pt; the fix moves the hint to an
+            // in-field prompt so the frame width goes to the input box.)
+            XCTAssertGreaterThan(
+                field.frame.width,
+                100,
+                "the timecode input box should fill its width (was \(field.frame.width))"
+            )
+        }
     }
 
     /// #864
@@ -105,40 +120,6 @@ final class MediaEditSheetUITests: OnlyCueUITestCase {
         let status = app.staticTexts["mediaEditLTCStatus"]
         expectation(for: NSPredicate(format: "value == %@", "Could not read the audio"), evaluatedWith: status)
         waitForExpectations(timeout: 15)
-    }
-
-    /// #649 — the Start timecode field must be wide enough to show and enter a
-    /// full `HH:MM:SS:FF` value. Types a full timecode and reads it back, and
-    /// captures a screenshot of the sheet for review.
-    func test_editSheet_startTimecodeField_holdsFullTimecode() throws {
-        let app = launchWithSeed(.threeCuesAt1And3And6)
-        try openEditSheet(in: app)
-
-        let tcField = app.textFields["mediaEditStartTimecodeField"]
-        XCTAssertTrue(tcField.waitForExistence(timeout: 3), "Start timecode field should exist.")
-
-        tcField.click()
-        // Clear then type a full timecode.
-        tcField.typeKey("a", modifierFlags: .command)
-        tcField.typeText("01:23:45:12")
-
-        let value = (tcField.value as? String) ?? ""
-        XCTAssertEqual(value, "01:23:45:12", "the field should hold a full timecode, got \(value)")
-
-        // Regression (#649): the input box must be wide enough to show a full
-        // timecode, not squeezed to a few characters by an external prompt label.
-        // (Before the fix the box measured ~35pt; the fix moves the hint to an
-        // in-field prompt so the frame width goes to the input box.)
-        XCTAssertGreaterThan(
-            tcField.frame.width,
-            100,
-            "the timecode input box should fill its width (was \(tcField.frame.width))"
-        )
-
-        let attachment = XCTAttachment(screenshot: app.windows.firstMatch.screenshot())
-        attachment.name = "media-edit-timecode-field"
-        attachment.lifetime = .keepAlways
-        add(attachment)
     }
 
     /// Opens the per-media edit sheet by right-clicking the sidebar row and

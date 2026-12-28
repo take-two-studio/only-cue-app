@@ -1,7 +1,7 @@
 import XCTest
 
 /// #914 — a clip's start timecode has to survive a project frame rate change,
-/// as the Timecode Settings sheet shows it.
+/// as the Timecode Settings sheet shows it, and the clock follows the new rate.
 final class TimecodeRateChangeUITests: OnlyCueUITestCase {
 
     func test_rateChange_keepsTheStart_andOneUndoRestoresBoth() throws {
@@ -15,6 +15,8 @@ final class TimecodeRateChangeUITests: OnlyCueUITestCase {
         let start = window.textFields["startTimecodeField"].firstMatch
         XCTAssertTrue(start.waitForExistence(timeout: 5))
         XCTAssertEqual(picker.value as? String, "30 fps (non-drop)")
+        // Next to the clock, which reads the same frame rate.
+        let caption = window.staticTexts["playheadFramerateCaption"]
 
         start.click()
         start.typeKey("a", modifierFlags: .command)
@@ -23,10 +25,12 @@ final class TimecodeRateChangeUITests: OnlyCueUITestCase {
         picker.click()
         app.menuItems["25 fps"].click()
         expect(start, "01:00:00:24")
+        expect(caption, "25 fps")
 
         app.typeKey("z", modifierFlags: .command)
         expect(picker, "30 fps (non-drop)")
         expect(start, "01:00:00:29")
+        expect(caption, "30 fps")
     }
 
     private func expect(_ element: XCUIElement, _ value: String, line: UInt = #line) {
