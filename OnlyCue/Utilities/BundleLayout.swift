@@ -36,6 +36,7 @@ struct BundleLayout: Equatable {
         var entries: [Entry] = []
         var bundlePathByItem: [MediaItem.ID: String] = [:]
         var missing: [MediaItem.ID] = []
+        // Keyed by the real file, which several paths can lead to.
         var indexBySource: [URL: Int] = [:]
         var usedNames: Set<String> = []
 
@@ -46,7 +47,7 @@ struct BundleLayout: Equatable {
                 let name = resolved.lastPathComponent
                 if resolved.deletingLastPathComponent().path == folder,
                    claim(name, uniqueStems: uniqueStems, used: &usedNames) {
-                    keptNames[url] = name
+                    keptNames[resolved] = name
                 }
             }
         }
@@ -56,12 +57,13 @@ struct BundleLayout: Equatable {
                 missing.append(source.id)
                 continue
             }
-            if let idx = indexBySource[url] {
+            let file = url.resolvingSymlinksInPath()
+            if let idx = indexBySource[file] {
                 entries[idx].itemIDs.append(source.id)
                 bundlePathByItem[source.id] = "media/" + entries[idx].destName
             } else {
-                let destName = keptNames[url] ?? uniqueName(source.name, uniqueStems: uniqueStems, used: &usedNames)
-                indexBySource[url] = entries.count
+                let destName = keptNames[file] ?? uniqueName(source.name, uniqueStems: uniqueStems, used: &usedNames)
+                indexBySource[file] = entries.count
                 entries.append(Entry(source: url, destName: destName, itemIDs: [source.id]))
                 bundlePathByItem[source.id] = "media/" + destName
             }

@@ -45,8 +45,9 @@ enum PotPlayerBundleWriter {
             // MediaImporter. A plain fallback URL returns false and needs no bracket.
             let scoped = entry.source.startAccessingSecurityScopedResource()
             defer { if scoped { entry.source.stopAccessingSecurityScopedResource() } }
+            // Copying a symbolic link would only copy the link, not the media.
             try fileManager.copyItem(
-                at: entry.source,
+                at: entry.source.resolvingSymlinksInPath(),
                 to: destination.appendingPathComponent(entry.destName)
             )
 

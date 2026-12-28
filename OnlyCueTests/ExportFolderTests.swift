@@ -86,6 +86,22 @@ final class ExportFolderTests: XCTestCase {
         return result
     }
 
+    private func assertRefuses(
+        layout: BundleLayout,
+        model: ProjectModel,
+        documentDirectory: URL? = nil,
+        openDocuments: [URL] = [],
+        line: UInt = #line
+    ) throws {
+        let before = try contents(of: show)
+        XCTAssertThrowsError(try export(
+            layout, model, to: show, documentDirectory: documentDirectory, openDocuments: openDocuments
+        ), line: line) {
+            XCTAssertTrue($0 is ExportFolder.WouldLoseFilesError, line: line)
+        }
+        XCTAssertEqual(try contents(of: show), before, line: line)
+    }
+
     // MARK: - Replacing
 
     func test_write_replacingTheBundleThatHoldsTheMedia_keepsEveryFile() throws {
@@ -294,20 +310,75 @@ final class ExportFolderTests: XCTestCase {
         try export(layout, model, to: new)
         XCTAssertNoThrow(try fileManager.removeItem(at: new))
     }
+}
 
-    private func assertRefuses(
-        layout: BundleLayout,
-        model: ProjectModel,
-        documentDirectory: URL? = nil,
-        openDocuments: [URL] = [],
-        line: UInt = #line
-    ) throws {
-        let before = try contents(of: show)
-        XCTAssertThrowsError(try export(
-            layout, model, to: show, documentDirectory: documentDirectory, openDocuments: openDocuments
-        ), line: line) {
-            XCTAssertTrue($0 is ExportFolder.WouldLoseFilesError, line: line)
+// MARK: - Symbolic links
+
+extension ExportFolderTests {
+
+    /// Copying the link instead of the file would leave a link to itself once the
+    /// folder holding the only real file is replaced.
+    func test_write_whenMediaIsALinkIntoTheFolder_keepsTheFile() throws {
+        let model = try makeBundle(files: ["1.mp4"])
+        let link = tempRoot.appendingPathComponent("1.mp4")
+        try fileManager.createSymbolicLink(at: link, withDestinationURL: show.appendingPathComponent("media/1.mp4"))
+        let sources = [BundleLayout.Source(id: model.items[0].id, name: "1.mp4", url: link)]
+
+        try export(BundleWriter.layout(for: sources, in: show), model, to: show)
+
+        XCTAssertEqual(try contents(of: show)["media/1.mp4"], Data("1.mp4".utf8))
+    }
+
+    func test_write_whenTwoClipsReachOneFileByDifferentPaths_copiesItOnce() throws {
+        let model = try makeBundle(files: ["1.mp4", "2.mp4"])
+        let file = show.appendingPathComponent("media/1.mp4")
+        let link = tempRoot.appendingPathComponent("1.mp4")
+        try fileManager.createSymbolicLink(at: link, withDestinationURL: file)
+        let sources = zip(model.items, [file, link]).map { item, url in
+            BundleLayout.Source(id: item.id, name: "1.mp4", url: url)
         }
-        XCTAssertEqual(try contents(of: show), before, line: line)
+
+        try export(BundleWriter.layout(for: sources, in: show), model, to: show)
+
+        XCTAssertEqual(try contents(of: show).keys.sorted(), ["Show.cuelist", "media/1.mp4"])
+    }
+
+    func test_write_whenMediaIsALinkToALockedFile_copiesItAndLeavesTheOriginalLocked() throws {
+        let model = try makeBundle(files: ["1.mp4"])
+        let original = tempRoot.appendingPathComponent("original.mp4")
+        try Data("original".utf8).write(to: original)
+        try fileManager.setAttributes([.immutable: true], ofItemAtPath: original.path)
+        defer { try? fileManager.setAttributes([.immutable: false], ofItemAtPath: original.path) }
+        let link = tempRoot.appendingPathComponent("1.mp4")
+        try fileManager.createSymbolicLink(at: link, withDestinationURL: original)
+        let sources = [BundleLayout.Source(id: model.items[0].id, name: "1.mp4", url: link)]
+
+        let bundle = tempRoot.appendingPathComponent("Bundle", isDirectory: true)
+        try export(BundleWriter.layout(for: sources, in: bundle), model, to: bundle)
+        let potPlayer = tempRoot.appendingPathComponent("PotPlayer", isDirectory: true)
+        let layout = PotPlayerBundleWriter.layout(for: sources, in: potPlayer)
+        try ExportFolder.write(layout: layout, to: potPlayer, documentDirectory: nil, openDocuments: []) {
+            try PotPlayerBundleWriter.write(layout: layout, model: model, to: $0)
+        }
+
+        XCTAssertEqual(try fileManager.attributesOfItem(atPath: original.path)[.immutable] as? Bool, true)
+        for copy in [bundle.appendingPathComponent("media/1.mp4"), potPlayer.appendingPathComponent("1.mp4")] {
+            let type = try fileManager.attributesOfItem(atPath: copy.path)[.type] as? FileAttributeType
+            XCTAssertEqual(type, .typeRegular)
+        }
+    }
+
+    func test_write_replacingALinkToAFolder_replacesTheFolder() throws {
+        let model = try makeBundle(files: ["1.mp4"])
+        let real = tempRoot.appendingPathComponent("Real", isDirectory: true)
+        try fileManager.moveItem(at: show, to: real)
+        try fileManager.createSymbolicLink(at: show, withDestinationURL: real)
+        let layout = plan(model)
+
+        try export(layout, model, to: show)
+
+        XCTAssertEqual(try contents(of: real)["media/1.mp4"], Data("1.mp4".utf8))
+        XCTAssertNotEqual(try contents(of: real)["Show.cuelist"], Data("old".utf8))
+        XCTAssertNoThrow(try fileManager.destinationOfSymbolicLink(atPath: show.path))
     }
 }

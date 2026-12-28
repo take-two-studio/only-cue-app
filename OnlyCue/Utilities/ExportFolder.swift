@@ -40,14 +40,16 @@ enum ExportFolder {
         fileManager: FileManager = .default,
         contents: (URL) throws -> Void
     ) throws {
-        let replacing = fileManager.fileExists(atPath: destination.path)
+        // The swap cannot replace a symbolic link, only the folder it points to.
+        let target = destination.resolvingSymlinksInPath()
+        let replacing = fileManager.fileExists(atPath: target.path)
         if replacing {
             let othersInside = openDocuments.contains {
                 path(of: $0, inside: destination) != nil
                     && resolvedPath($0.deletingLastPathComponent()) != documentDirectory.map(resolvedPath)
             }
             guard layout.missing.isEmpty, !layout.entries.isEmpty, !othersInside,
-                  !holdsLockedItem(destination, fileManager: fileManager)
+                  !holdsLockedItem(target, fileManager: fileManager)
             else { throw WouldLoseFilesError() }
         }
 
@@ -55,7 +57,7 @@ enum ExportFolder {
         let staging = try fileManager.url(
             for: .itemReplacementDirectory,
             in: .userDomainMask,
-            appropriateFor: destination.deletingLastPathComponent(),
+            appropriateFor: target.deletingLastPathComponent(),
             create: true
         )
         defer { try? fileManager.removeItem(at: staging) }
@@ -69,7 +71,7 @@ enum ExportFolder {
         }
 
         guard replacing else {
-            try fileManager.moveItem(at: finished, to: destination)
+            try fileManager.moveItem(at: finished, to: target)
             return
         }
 
@@ -83,7 +85,7 @@ enum ExportFolder {
         let keepsDocument = openDocuments.compactMap { path(of: $0, inside: destination) }.allSatisfy(isKept)
         guard keepsMedia, keepsDocument else { throw WouldLoseFilesError() }
 
-        _ = try fileManager.replaceItemAt(destination, withItemAt: finished)
+        _ = try fileManager.replaceItemAt(target, withItemAt: finished)
     }
 
     // MARK: - Helpers
