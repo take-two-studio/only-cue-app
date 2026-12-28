@@ -118,6 +118,10 @@ scripts/ci/run-with-watchdog.sh --log "$log" --stall-timeout 600 --hard-timeout 
 status=${PIPESTATUS[0]}
 scripts/dev/ui-test-times.sh "$log"
 
+if [ "$status" -eq 0 ] && ! grep -q "^Test Case '.*' passed (" "$log"; then
+  echo "verify-ui: no test ran." >&2
+  status=1
+fi
 if [ "$status" -ne 0 ]; then
   echo "verify-ui: failed. Raw log: $log" >&2
   blockers="$(sed -n "s/.*Window at .* from Application '\([^']*\)'.*/\1/p" "$log" | sort -u | paste -sd, -)"
