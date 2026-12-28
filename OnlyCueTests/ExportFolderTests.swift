@@ -125,6 +125,7 @@ final class ExportFolderTests: XCTestCase {
         let model = try makeBundle(files: ["1.mp4"])
         let video = show.appendingPathComponent("1.mp4")
         try fileManager.moveItem(at: show.appendingPathComponent("media/1.mp4"), to: video)
+        try fileManager.removeItem(at: show.appendingPathComponent("Show.cuelist"))
         let layout = PotPlayerBundleWriter.layout(
             for: [.init(id: model.items[0].id, name: "1.mp4", url: video)],
             in: show

@@ -27,7 +27,9 @@ enum ExportFolder {
     /// - there is something to export, and nothing in the folder is locked;
     /// - no other open project is saved in it;
     /// - the exported media and the open project that are inside it end up at the
-    ///   same path. The project finds them by path afterwards.
+    ///   same path. The project finds them by path afterwards;
+    /// - a project that is saved in the folder, or plays from it, loses no file in
+    ///   it. Undo can bring back a removed clip, but not its media.
     ///
     /// - Parameters:
     ///   - documentDirectory: where the project being exported is saved, if it is.
@@ -60,13 +62,20 @@ enum ExportFolder {
             appropriateFor: target.deletingLastPathComponent(),
             create: true
         )
-        defer { try? fileManager.removeItem(at: staging) }
+        defer {
+            // After a swap this holds the old folder.
+            removeAccessRules(in: staging, fileManager: fileManager)
+            try? fileManager.removeItem(at: staging)
+        }
 
         let finished = staging.appendingPathComponent(destination.lastPathComponent, isDirectory: true)
         do {
-            // Copies keep the lock of a locked original, which would block both
-            // the cleanup here and the next replacement.
-            defer { unlockItems(in: finished, fileManager: fileManager) }
+            // Copies keep the lock and access rules of the original, which could
+            // block both the cleanup here and the next replacement.
+            defer {
+                unlockItems(in: finished, fileManager: fileManager)
+                removeAccessRules(in: finished, fileManager: fileManager)
+            }
             try contents(finished)
         }
 
@@ -85,10 +94,26 @@ enum ExportFolder {
         let keepsDocument = openDocuments.compactMap { path(of: $0, inside: destination) }.allSatisfy(isKept)
         guard keepsMedia, keepsDocument else { throw WouldLoseFilesError() }
 
-        _ = try fileManager.replaceItemAt(target, withItemAt: finished)
+        let isInUse = (openDocuments + layout.entries.map(\.source)).contains { path(of: $0, inside: destination) != nil }
+        if isInUse, losesFiles(of: target, in: finished, layout: layout, fileManager: fileManager) {
+            throw WouldLoseFilesError()
+        }
+
+        try swap(target, with: finished, fileManager: fileManager)
     }
 
     // MARK: - Helpers
+
+    /// The system swaps the folders, then deletes the old one. When only the
+    /// deletion failed, the export is complete.
+    private static func swap(_ old: URL, with new: URL, fileManager: FileManager) throws {
+        let newFolder = fileNumber(of: new, fileManager: fileManager)
+        do {
+            _ = try fileManager.replaceItemAt(old, withItemAt: new)
+        } catch {
+            guard let newFolder, fileNumber(of: old, fileManager: fileManager) == newFolder else { throw error }
+        }
+    }
 
     private static func resolvedPath(_ url: URL) -> String {
         url.resolvingSymlinksInPath().path
@@ -101,6 +126,31 @@ enum ExportFolder {
         let path = resolvedPath(url)
         guard path.lowercased().hasPrefix(base.lowercased()) else { return nil }
         return String(path.dropFirst(base.count))
+    }
+
+    /// Whether a visible file in `old` is not in `new`, or a different file has
+    /// taken its name there.
+    private static func losesFiles(of old: URL, in new: URL, layout: BundleLayout, fileManager: FileManager) -> Bool {
+        let files = fileManager.enumerator(
+            at: old,
+            includingPropertiesForKeys: [.isDirectoryKey],
+            options: [.skipsHiddenFiles, .producesRelativePathURLs]
+        )
+        for case let file as URL in files ?? .init() {
+            if (try? file.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true { continue }
+            let copy = new.appendingPathComponent(file.relativePath).path
+            guard fileManager.fileExists(atPath: copy) else { return true }
+            // The project file and bookmarks are rewritten, so only media is compared.
+            guard let entry = layout.entries.first(where: { $0.destName == file.lastPathComponent }),
+                  resolvedPath(entry.source) != resolvedPath(file)
+            else { continue }
+            if !fileManager.contentsEqual(atPath: file.path, andPath: copy) { return true }
+        }
+        return false
+    }
+
+    private static func fileNumber(of url: URL, fileManager: FileManager) -> Int? {
+        (try? fileManager.attributesOfItem(atPath: url.path))?[.systemFileNumber] as? Int
     }
 
     /// Whether the system would refuse to delete something in `folder`, which
@@ -118,6 +168,17 @@ enum ExportFolder {
     private static func unlockItems(in folder: URL, fileManager: FileManager) {
         for case let url as URL in fileManager.enumerator(at: folder, includingPropertiesForKeys: nil) ?? .init() {
             try? fileManager.setAttributes([.immutable: false], ofItemAtPath: url.path)
+        }
+    }
+
+    /// Removes access control lists, which can forbid deleting a file. Leaves the
+    /// file a symbolic link points to alone.
+    private static func removeAccessRules(in folder: URL, fileManager: FileManager) {
+        guard let empty = acl_init(0) else { return }
+        defer { acl_free(UnsafeMutableRawPointer(empty)) }
+        acl_set_link_np(folder.path, ACL_TYPE_EXTENDED, empty)
+        for case let url as URL in fileManager.enumerator(at: folder, includingPropertiesForKeys: nil) ?? .init() {
+            acl_set_link_np(url.path, ACL_TYPE_EXTENDED, empty)
         }
     }
 }

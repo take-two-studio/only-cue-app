@@ -55,7 +55,10 @@ opening the `.cuelist` inside that folder just works — **no relink**.
   asked to pick a new name instead when replacing could delete files still in
   use: media is missing (the missing files may be the ones inside), the project
   is empty, the folder holds a locked file or another open project, or a file the
-  project uses would not end up at the same path. Media already in the folder
+  project uses would not end up at the same path. The same applies when the project
+  is saved in the folder or plays from it, and a file there would be dropped or
+  replaced by a different one: Undo can bring back a removed clip, but not its
+  media. Undo also keeps the `bundlePath`s the export recorded. Media already in the folder
   keeps its name, because the open project finds it by path afterwards. The
   PotPlayer export follows the same rules (`ExportFolder`).
 - **Product = a folder** (no zip; zip is a possible future add-on).
