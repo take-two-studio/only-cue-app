@@ -39,6 +39,10 @@ dotnet run --project windows/OnlyCue.App -- "C:\Shows\Act I.cuelist"
 `--uitest` starts with an in-memory settings store, no update check and no
 first-launch prompt (what the UI tests use).
 
+Only one copy runs at a time, so `dotnet run` hands over to an installed OnlyCue that is
+open. `--uitest` stays separate; for a separate copy with normal settings, pass
+`--instance=<any name>`. Both then write the same settings file.
+
 ## Test
 
 ```powershell
@@ -72,7 +76,7 @@ powershell -ExecutionPolicy Bypass -File windows/scripts/publish.ps1   # -> wind
 
 The zip is a self-contained folder: unzip and run `OnlyCue.exe`, no install and no
 runtime download. `OnlyCue-<version>-Setup.exe` installs the same files for the current
-user; building it needs Inno Setup 7 (`winget install JRSoftware.InnoSetup.7`), and its
+user and opens `.cuelist` files on a double-click; building it needs Inno Setup 7 (`winget install JRSoftware.InnoSetup.7`), and its
 tests skip themselves without it. MSIX and code signing wait on a certificate (spec W7).
 
 ## Differences from macOS

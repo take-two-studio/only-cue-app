@@ -118,8 +118,12 @@ Settings → General → Language switches and relaunches, as on macOS.
   show every item in the zip (#925).
 - The installer is per user, so it needs no administrator password. A newer version
   installs over the old one. Setup and uninstall stop while OnlyCue is running, and
-  uninstall keeps settings and documents. It does not register `.cuelist`: a second
-  launch starts a second copy of the app.
+  uninstall keeps settings and documents. It registers `.cuelist` for the user, and uninstall
+  removes that (#933). The zip registers nothing.
+- One copy of the app runs per Windows session. A later launch, such as a double-clicked
+  document, hands its paths to the running copy, which opens them and comes to the
+  front. If the running copy does not answer in 5 seconds, or one of the two runs as
+  administrator, a second copy starts.
 - The app is unpackaged
   (`WindowsPackageType=None`, `WindowsAppSDKSelfContained=true`), so it runs from
   the folder with no runtime install. MSIX + signing stays open: it needs a
