@@ -53,10 +53,8 @@ enum BundleExportAction {
                 try BundleWriter.write(layout: layout, model: model, to: $0)
             }
             keepOpenDocumentInStep(with: BundleWriter.cuelistURL(in: destination), layout: layout, document: document)
-        } catch is ExportFolder.WouldLoseFilesError {
-            presentError(message: ExportFolder.wouldLoseFilesMessage)
         } catch {
-            presentError(message: String(localized: "The bundle could not be exported."))
+            presentError(message: ExportFolder.message(for: error) ?? String(localized: "The bundle could not be exported."))
         }
     }
 

@@ -334,6 +334,8 @@ T = {
     "This cue list is from a different song": "此 cue list 來自不同的歌曲",
     "This cue list was created by a newer version of OnlyCue and can't be opened.":
         "此 cue list 由較新版本的 OnlyCue 建立，無法開啟。",
+    "The folder could not be replaced or put back. Your old folder is safe at %@. Move it somewhere else before you export again.":
+        "無法取代資料夾，也無法將它放回原處。舊資料夾已保留在 %@。請先將它移到其他位置，再重新匯出。",
     "This folder was not replaced, because that could delete files you still need. Export again with a new name.":
         "未取代此資料夾，因為這樣可能會刪除仍需要的檔案。請改用新名稱再匯出一次。",
     "This song already has cues": "此歌曲已有 cue",

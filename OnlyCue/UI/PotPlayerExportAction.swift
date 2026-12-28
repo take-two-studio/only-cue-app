@@ -45,10 +45,8 @@ enum PotPlayerExportAction {
             ) {
                 try PotPlayerBundleWriter.write(layout: layout, model: model, to: $0)
             }
-        } catch is ExportFolder.WouldLoseFilesError {
-            presentError(message: ExportFolder.wouldLoseFilesMessage)
         } catch {
-            presentError(message: String(localized: "The PotPlayer bookmarks could not be exported."))
+            presentError(message: ExportFolder.message(for: error) ?? String(localized: "The PotPlayer bookmarks could not be exported."))
         }
     }
 

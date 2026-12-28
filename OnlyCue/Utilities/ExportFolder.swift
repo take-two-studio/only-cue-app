@@ -11,16 +11,36 @@ enum ExportFolder {
     /// Replacing the destination could delete files the user still needs.
     struct WouldLoseFilesError: Error {}
 
-    static var wouldLoseFilesMessage: String {
-        String(localized: """
-        This folder was not replaced, because that could delete files you still \
-        need. Export again with a new name.
-        """)
+    /// Replacing the destination stopped halfway, and the old folder could not be put
+    /// back. It is kept at `location`.
+    struct OldFolderMovedError: Error {
+        let location: URL
+    }
+
+    /// Renames a file, like `renamex_np`. Tests replace it to fail partway.
+    typealias Rename = (_ from: String, _ to: String, _ flags: UInt32) -> Int32
+
+    /// What to tell the user about `error`, or `nil` when it is not one of these.
+    static func message(for error: Error) -> String? {
+        switch error {
+        case is WouldLoseFilesError:
+            return String(localized: """
+            This folder was not replaced, because that could delete files you still \
+            need. Export again with a new name.
+            """)
+        case let error as OldFolderMovedError:
+            return String(localized: """
+            The folder could not be replaced or put back. Your old folder is safe at \
+            \(error.location.path). Move it somewhere else before you export again.
+            """)
+        default:
+            return nil
+        }
     }
 
     /// Runs `contents` with a temporary folder URL named like `destination`, then
     /// moves the result to `destination`, replacing what is there. If anything
-    /// throws, `destination` is left as it was.
+    /// throws, `destination` is left as it was, except for `OldFolderMovedError`.
     ///
     /// An existing folder is only replaced when that is safe:
     /// - no media is missing, as the missing files may be the ones inside it;
@@ -40,6 +60,7 @@ enum ExportFolder {
         documentDirectory: URL?,
         openDocuments: [URL],
         fileManager: FileManager = .default,
+        rename: Rename = { renamex_np($0, $1, $2) },
         contents: (URL) throws -> Void
     ) throws {
         // The swap cannot replace a symbolic link, only the folder it points to.
@@ -62,10 +83,13 @@ enum ExportFolder {
             appropriateFor: target.deletingLastPathComponent(),
             create: true
         )
+        var holdsOnlyOldFolder = false
         defer {
             // After a swap this holds the old folder.
-            removeAccessRules(in: staging, fileManager: fileManager)
-            try? fileManager.removeItem(at: staging)
+            if !holdsOnlyOldFolder {
+                removeAccessRules(in: staging, fileManager: fileManager)
+                try? fileManager.removeItem(at: staging)
+            }
         }
 
         let finished = staging.appendingPathComponent(destination.lastPathComponent, isDirectory: true)
@@ -81,37 +105,65 @@ enum ExportFolder {
 
         guard replacing else {
             try fileManager.moveItem(at: finished, to: target)
+            inheritAccessRules(in: target, scratch: staging, fileManager: fileManager)
             return
         }
 
-        func isKept(_ path: String) -> Bool {
-            fileManager.fileExists(atPath: finished.appendingPathComponent(path).path)
-        }
-        let keepsMedia = layout.entries.allSatisfy { entry in
-            guard let path = path(of: entry.source, inside: destination) else { return true }
-            return (path as NSString).lastPathComponent == entry.destName && isKept(path)
-        }
-        let keepsDocument = openDocuments.compactMap { path(of: $0, inside: destination) }.allSatisfy(isKept)
-        guard keepsMedia, keepsDocument else { throw WouldLoseFilesError() }
+        guard isSafeToReplace(target, with: finished, layout: layout, openDocuments: openDocuments, fileManager: fileManager)
+        else { throw WouldLoseFilesError() }
 
-        let isInUse = (openDocuments + layout.entries.map(\.source)).contains { path(of: $0, inside: destination) != nil }
-        if isInUse, losesFiles(of: target, in: finished, layout: layout, fileManager: fileManager) {
-            throw WouldLoseFilesError()
+        do {
+            try swap(target, with: finished, rename: rename)
+        } catch let error as OldFolderMovedError {
+            holdsOnlyOldFolder = true
+            throw error
         }
-
-        try swap(target, with: finished, fileManager: fileManager)
+        inheritAccessRules(in: target, scratch: staging, fileManager: fileManager)
     }
 
     // MARK: - Helpers
 
-    /// The system swaps the folders, then deletes the old one. When only the
-    /// deletion failed, the export is complete.
-    private static func swap(_ old: URL, with new: URL, fileManager: FileManager) throws {
-        let newFolder = fileNumber(of: new, fileManager: fileManager)
+    /// Whether everything in `old` that is still in use has its place in `new`.
+    private static func isSafeToReplace(
+        _ old: URL,
+        with new: URL,
+        layout: BundleLayout,
+        openDocuments: [URL],
+        fileManager: FileManager
+    ) -> Bool {
+        func isKept(_ path: String) -> Bool {
+            fileManager.fileExists(atPath: new.appendingPathComponent(path).path)
+        }
+        let keepsMedia = layout.entries.allSatisfy { entry in
+            guard let path = path(of: entry.source, inside: old) else { return true }
+            return (path as NSString).lastPathComponent == entry.destName && isKept(path)
+        }
+        let keepsDocument = openDocuments.compactMap { path(of: $0, inside: old) }.allSatisfy(isKept)
+        guard keepsMedia, keepsDocument else { return false }
+
+        let isInUse = (openDocuments + layout.entries.map(\.source)).contains { path(of: $0, inside: old) != nil }
+        return !isInUse || !losesFiles(of: old, in: new, layout: layout, fileManager: fileManager)
+    }
+
+    /// Puts `new` where `old` is, and leaves `old` in the folder `new` was in. Only
+    /// renames, which never copy or delete anything.
+    private static func swap(_ old: URL, with new: URL, rename: Rename) throws {
+        if rename(old.path, new.path, UInt32(RENAME_SWAP)) == 0 { return }
+
+        // Some volumes, such as exFAT, cannot swap in one step. They only support a
+        // rename without flags, which does not overwrite a folder that holds files.
+        let previous = new.deletingLastPathComponent()
+            .appendingPathComponent(new.lastPathComponent + " (previous)", isDirectory: true)
+        func move(_ from: URL, to destination: URL) throws {
+            guard rename(from.path, destination.path, 0) != 0 else { return }
+            throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+        }
+        try move(old, to: previous)
         do {
-            _ = try fileManager.replaceItemAt(old, withItemAt: new)
+            try move(new, to: old)
         } catch {
-            guard let newFolder, fileNumber(of: old, fileManager: fileManager) == newFolder else { throw error }
+            guard (try? move(previous, to: old)) != nil else { throw OldFolderMovedError(location: previous) }
+            throw error
         }
     }
 
@@ -154,10 +206,6 @@ enum ExportFolder {
         return false
     }
 
-    private static func fileNumber(of url: URL, fileManager: FileManager) -> Int? {
-        (try? fileManager.attributesOfItem(atPath: url.path))?[.systemFileNumber] as? Int
-    }
-
     /// Whether the system would refuse to delete something in `folder`, which
     /// would leave the replacement half done.
     private static func holdsLockedItem(_ folder: URL, fileManager: FileManager) -> Bool {
@@ -173,17 +221,6 @@ enum ExportFolder {
     private static func unlockItems(in folder: URL, fileManager: FileManager) {
         for case let url as URL in fileManager.enumerator(at: folder, includingPropertiesForKeys: nil) ?? .init() {
             try? fileManager.setAttributes([.immutable: false], ofItemAtPath: url.path)
-        }
-    }
-
-    /// Removes access control lists, which can forbid deleting a file. Leaves the
-    /// file a symbolic link points to alone.
-    private static func removeAccessRules(in folder: URL, fileManager: FileManager) {
-        guard let empty = acl_init(0) else { return }
-        defer { acl_free(UnsafeMutableRawPointer(empty)) }
-        acl_set_link_np(folder.path, ACL_TYPE_EXTENDED, empty)
-        for case let url as URL in fileManager.enumerator(at: folder, includingPropertiesForKeys: nil) ?? .init() {
-            acl_set_link_np(url.path, ACL_TYPE_EXTENDED, empty)
         }
     }
 }
