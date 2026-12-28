@@ -98,6 +98,22 @@ public sealed class SheetViewModelTests : IDisposable
         Assert.True(item.LtcMuted);
     }
 
+    /// <summary>#912: a sheet left open when Show mode starts drops its draft.</summary>
+    [Fact]
+    public void EditMedia_InShowMode_ClosesWithoutSaving()
+    {
+        using var vm = MakeVm();
+        var item = vm.Model.ActiveItem!;
+        var before = item.AlternateName;
+        var sheet = new EditMediaViewModel(vm, item.Id) { AlternateName = "Changed during the show" };
+        vm.EditorMode = EditorModeKind.Show;
+
+        Assert.True(sheet.Save());
+
+        Assert.Equal(before, vm.Model.ActiveItem!.AlternateName);
+        Assert.False(vm.IsDirty);
+    }
+
     [Fact]
     public void EditMedia_RejectsAMalformedStartTimecode()
     {
