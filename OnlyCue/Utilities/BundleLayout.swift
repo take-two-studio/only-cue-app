@@ -41,11 +41,13 @@ struct BundleLayout: Equatable {
 
         var keptNames: [URL: String] = [:]
         if let folder = folder?.resolvingSymlinksInPath().path {
-            for url in sources.compactMap(\.url) where keptNames[url] == nil {
+            for url in sources.compactMap(\.url) {
                 let resolved = url.resolvingSymlinksInPath()
-                guard resolved.deletingLastPathComponent().path == folder else { continue }
                 let name = resolved.lastPathComponent
-                if claim(name, uniqueStems: uniqueStems, used: &usedNames) { keptNames[url] = name }
+                if resolved.deletingLastPathComponent().path == folder,
+                   claim(name, uniqueStems: uniqueStems, used: &usedNames) {
+                    keptNames[url] = name
+                }
             }
         }
 

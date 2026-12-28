@@ -58,6 +58,23 @@ final class ExportFolderTests: XCTestCase {
         })
     }
 
+    private func export(
+        _ layout: BundleLayout,
+        _ model: ProjectModel,
+        to folder: URL,
+        documentDirectory: URL? = nil,
+        openDocuments: [URL] = [],
+        fileManager: FileManager = .default
+    ) throws {
+        try ExportFolder.write(
+            layout: layout,
+            to: folder,
+            documentDirectory: documentDirectory,
+            openDocuments: openDocuments,
+            fileManager: fileManager
+        ) { try BundleWriter.write(layout: layout, model: model, to: $0) }
+    }
+
     private func contents(of folder: URL) throws -> [String: Data] {
         var result: [String: Data] = [:]
         for path in try fileManager.subpathsOfDirectory(atPath: folder.path) {
@@ -75,9 +92,7 @@ final class ExportFolderTests: XCTestCase {
         let model = try makeBundle(files: ["1.mp4", "2.mp4"])
         let layout = plan(model)
 
-        try ExportFolder.write(layout: layout, to: show) {
-            try BundleWriter.write(layout: layout, model: model, to: $0)
-        }
+        try export(layout, model, to: show)
 
         let files = try contents(of: show)
         XCTAssertEqual(files["media/1.mp4"], Data("1.mp4".utf8))
@@ -99,7 +114,7 @@ final class ExportFolderTests: XCTestCase {
             in: show
         )
 
-        try ExportFolder.write(layout: layout, to: show) {
+        try ExportFolder.write(layout: layout, to: show, documentDirectory: nil, openDocuments: []) {
             try PotPlayerBundleWriter.write(layout: layout, model: model, to: $0)
         }
 
@@ -111,9 +126,7 @@ final class ExportFolderTests: XCTestCase {
         try Data("stale".utf8).write(to: show.appendingPathComponent("media/removed.mp4"))
         let layout = plan(model)
 
-        try ExportFolder.write(layout: layout, to: show) {
-            try BundleWriter.write(layout: layout, model: model, to: $0)
-        }
+        try export(layout, model, to: show)
 
         XCTAssertEqual(try contents(of: show).keys.sorted(), ["Show.cuelist", "media/1.mp4"])
     }
@@ -126,9 +139,7 @@ final class ExportFolderTests: XCTestCase {
         try fileManager.removeItem(at: show.appendingPathComponent("media/2.mp4"))
         let before = try contents(of: show)
 
-        XCTAssertThrowsError(try ExportFolder.write(layout: layout, to: show) {
-            try BundleWriter.write(layout: layout, model: model, to: $0)
-        })
+        XCTAssertThrowsError(try export(layout, model, to: show))
 
         XCTAssertEqual(try contents(of: show), before)
         XCTAssertEqual(try fileManager.contentsOfDirectory(atPath: tempRoot.path), ["Show"])
@@ -141,7 +152,7 @@ final class ExportFolderTests: XCTestCase {
         let new = tempRoot.appendingPathComponent("New", isDirectory: true)
         var staging: URL?
 
-        XCTAssertThrowsError(try ExportFolder.write(layout: layout, to: new) {
+        XCTAssertThrowsError(try ExportFolder.write(layout: layout, to: new, documentDirectory: nil, openDocuments: []) {
             staging = $0.deletingLastPathComponent()
             try BundleWriter.write(layout: layout, model: model, to: $0)
         })
@@ -166,9 +177,7 @@ final class ExportFolderTests: XCTestCase {
         let layout = plan(model)
         let before = try contents(of: show)
 
-        XCTAssertThrowsError(try ExportFolder.write(layout: layout, to: show, fileManager: FailingSwap()) {
-            try BundleWriter.write(layout: layout, model: model, to: $0)
-        })
+        XCTAssertThrowsError(try export(layout, model, to: show, fileManager: FailingSwap()))
 
         XCTAssertEqual(try contents(of: show), before)
     }
@@ -179,14 +188,8 @@ final class ExportFolderTests: XCTestCase {
     /// about to replace, so a "successful" export would delete them.
     func test_write_withMissingMedia_refusesToReplace() throws {
         let model = try makeBundle(files: ["1.mp4", "2.mp4"])
-        let before = try contents(of: show)
-
         for missing: Set<String> in [["1.mp4", "2.mp4"], ["2.mp4"]] {
-            let layout = plan(model, missing: missing)
-            XCTAssertThrowsError(try ExportFolder.write(layout: layout, to: show) {
-                try BundleWriter.write(layout: layout, model: model, to: $0)
-            }) { XCTAssertTrue($0 is ExportFolder.WouldLoseFilesError) }
-            XCTAssertEqual(try contents(of: show), before)
+            try assertRefuses(layout: plan(model, missing: missing), model: model)
         }
     }
 
@@ -195,9 +198,7 @@ final class ExportFolderTests: XCTestCase {
         let layout = plan(model, missing: ["2.mp4"])
         let new = tempRoot.appendingPathComponent("New", isDirectory: true)
 
-        try ExportFolder.write(layout: layout, to: new) {
-            try BundleWriter.write(layout: layout, model: model, to: $0)
-        }
+        try export(layout, model, to: new)
 
         XCTAssertEqual(try contents(of: new).keys.sorted(), ["New.cuelist", "media/1.mp4"])
     }
@@ -208,20 +209,16 @@ final class ExportFolderTests: XCTestCase {
     /// clip must not end up under a name another clip had.
     func test_write_replacingAReorderedBundle_keepsEachFileUnderItsName() throws {
         var model = try makeBundle(files: ["Song.mp4", "Song-2.mp4", "Song-3.mp4"])
-        for index in model.items.indices { model.items[index].media.displayName = "Song.mp4" }
         let media = show.appendingPathComponent("media", isDirectory: true)
-        let names = [model.items[0].id: "Song.mp4", model.items[1].id: "Song-2.mp4", model.items[2].id: "Song-3.mp4"]
         model.items = [model.items[2], model.items[1]]
-        let layout = BundleLayout.plan(
-            model.items.map { item in
-                .init(id: item.id, name: "Song.mp4", url: names[item.id].map(media.appendingPathComponent))
+        let layout = BundleWriter.layout(
+            for: model.items.map { item in
+                .init(id: item.id, name: "Song.mp4", url: media.appendingPathComponent(item.media.displayName))
             },
-            keepingNamesIn: media
+            in: show
         )
 
-        try ExportFolder.write(layout: layout, to: show) {
-            try BundleWriter.write(layout: layout, model: model, to: $0)
-        }
+        try export(layout, model, to: show)
 
         let files = try contents(of: show)
         XCTAssertEqual(files["media/Song-3.mp4"], Data("Song-3.mp4".utf8))
@@ -242,7 +239,7 @@ final class ExportFolderTests: XCTestCase {
         let layout = plan(model)
         let before = try contents(of: show)
 
-        XCTAssertThrowsError(try ExportFolder.write(layout: layout, to: show) {
+        XCTAssertThrowsError(try ExportFolder.write(layout: layout, to: show, documentDirectory: nil, openDocuments: []) {
             try PotPlayerBundleWriter.write(layout: layout, model: model, to: $0)
         }) { XCTAssertTrue($0 is ExportFolder.WouldLoseFilesError) }
         XCTAssertEqual(try contents(of: show), before)
@@ -252,12 +249,8 @@ final class ExportFolderTests: XCTestCase {
         let model = try makeBundle(files: ["1.mp4"])
         let layout = plan(model)
 
-        try ExportFolder.write(
-            layout: layout,
-            to: show,
-            documentDirectory: show,
-            openDocuments: [show.appendingPathComponent("Show.cuelist")]
-        ) { try BundleWriter.write(layout: layout, model: model, to: $0) }
+        let open = [show.appendingPathComponent("Show.cuelist")]
+        try export(layout, model, to: show, documentDirectory: show, openDocuments: open)
 
         XCTAssertNotEqual(try contents(of: show)["Show.cuelist"], Data("old".utf8))
     }
@@ -298,9 +291,7 @@ final class ExportFolderTests: XCTestCase {
         try assertRefuses(layout: layout, model: model)
 
         let new = tempRoot.appendingPathComponent("New", isDirectory: true)
-        try ExportFolder.write(layout: layout, to: new) {
-            try BundleWriter.write(layout: layout, model: model, to: $0)
-        }
+        try export(layout, model, to: new)
         XCTAssertNoThrow(try fileManager.removeItem(at: new))
     }
 
@@ -312,12 +303,9 @@ final class ExportFolderTests: XCTestCase {
         line: UInt = #line
     ) throws {
         let before = try contents(of: show)
-        XCTAssertThrowsError(try ExportFolder.write(
-            layout: layout,
-            to: show,
-            documentDirectory: documentDirectory,
-            openDocuments: openDocuments
-        ) { try BundleWriter.write(layout: layout, model: model, to: $0) }, line: line) {
+        XCTAssertThrowsError(try export(
+            layout, model, to: show, documentDirectory: documentDirectory, openDocuments: openDocuments
+        ), line: line) {
             XCTAssertTrue($0 is ExportFolder.WouldLoseFilesError, line: line)
         }
         XCTAssertEqual(try contents(of: show), before, line: line)

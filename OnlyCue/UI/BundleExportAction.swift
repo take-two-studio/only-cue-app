@@ -27,10 +27,10 @@ enum BundleExportAction {
                 url: MediaReveal.revealURL(for: item.media)
             )
         }
-        let layout = BundleLayout.plan(sources)
 
         // Option C: warn before writing when some files can't be included.
-        if !layout.missing.isEmpty, !confirmMissing(count: layout.missing.count) {
+        let missingCount = sources.filter { $0.url == nil }.count
+        if missingCount > 0, !confirmMissing(count: missingCount) {
             return
         }
 
@@ -43,8 +43,7 @@ enum BundleExportAction {
         guard panel.runModal() == .OK, let destination = panel.url else { return }
 
         do {
-            let media = destination.appendingPathComponent("media", isDirectory: true)
-            let layout = BundleLayout.plan(sources, keepingNamesIn: media)
+            let layout = BundleWriter.layout(for: sources, in: destination)
             try ExportFolder.write(
                 layout: layout,
                 to: destination,
@@ -53,9 +52,7 @@ enum BundleExportAction {
             ) {
                 try BundleWriter.write(layout: layout, model: model, to: $0)
             }
-            // The folder's name also names the `.cuelist` inside it.
-            let cuelist = destination.appendingPathComponent(destination.lastPathComponent + ".cuelist")
-            keepOpenDocumentInStep(with: cuelist, layout: layout, document: document)
+            keepOpenDocumentInStep(with: BundleWriter.cuelistURL(in: destination), layout: layout, document: document)
         } catch is ExportFolder.WouldLoseFilesError {
             presentError(message: ExportFolder.wouldLoseFilesMessage)
         } catch {

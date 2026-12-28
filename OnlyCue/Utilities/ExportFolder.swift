@@ -35,16 +35,16 @@ enum ExportFolder {
     static func write(
         layout: BundleLayout,
         to destination: URL,
-        documentDirectory: URL? = nil,
-        openDocuments: [URL] = [],
+        documentDirectory: URL?,
+        openDocuments: [URL],
         fileManager: FileManager = .default,
         contents: (URL) throws -> Void
     ) throws {
         let replacing = fileManager.fileExists(atPath: destination.path)
-        let documentsInside = openDocuments.filter { path(of: $0, inside: destination) != nil }
         if replacing {
-            let othersInside = documentsInside.contains {
-                resolvedPath($0.deletingLastPathComponent()) != documentDirectory.map(resolvedPath)
+            let othersInside = openDocuments.contains {
+                path(of: $0, inside: destination) != nil
+                    && resolvedPath($0.deletingLastPathComponent()) != documentDirectory.map(resolvedPath)
             }
             guard layout.missing.isEmpty, !layout.entries.isEmpty, !othersInside,
                   !holdsLockedItem(destination, fileManager: fileManager)
@@ -80,7 +80,7 @@ enum ExportFolder {
             guard let path = path(of: entry.source, inside: destination) else { return true }
             return (path as NSString).lastPathComponent == entry.destName && isKept(path)
         }
-        let keepsDocument = documentsInside.allSatisfy { path(of: $0, inside: destination).map(isKept) ?? true }
+        let keepsDocument = openDocuments.compactMap { path(of: $0, inside: destination) }.allSatisfy(isKept)
         guard keepsMedia, keepsDocument else { throw WouldLoseFilesError() }
 
         _ = try fileManager.replaceItemAt(destination, withItemAt: finished)

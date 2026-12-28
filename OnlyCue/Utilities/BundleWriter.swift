@@ -7,13 +7,28 @@ import Foundation
 /// already exist — `ExportFolder` passes a temporary one and replaces any prior folder.
 enum BundleWriter {
 
+    /// - Parameter destination: the bundle folder being written, whose `media/`
+    ///   files keep their names.
+    static func layout(for sources: [BundleLayout.Source], in destination: URL) -> BundleLayout {
+        BundleLayout.plan(sources, keepingNamesIn: mediaFolder(in: destination))
+    }
+
+    private static func mediaFolder(in bundle: URL) -> URL {
+        bundle.appendingPathComponent("media", isDirectory: true)
+    }
+
+    /// The project file inside `bundle`, named after the folder.
+    static func cuelistURL(in bundle: URL) -> URL {
+        bundle.appendingPathComponent(bundle.lastPathComponent + ".cuelist")
+    }
+
     static func write(
         layout: BundleLayout,
         model: ProjectModel,
         to destination: URL,
         fileManager: FileManager = .default
     ) throws {
-        let mediaDir = destination.appendingPathComponent("media", isDirectory: true)
+        let mediaDir = mediaFolder(in: destination)
         try fileManager.createDirectory(at: mediaDir, withIntermediateDirectories: true)
 
         for entry in layout.entries {
@@ -33,7 +48,6 @@ enum BundleWriter {
             return copy
         }
 
-        let cuelistURL = destination.appendingPathComponent(destination.lastPathComponent + ".cuelist")
-        try CueListDocument.encodeModel(stamped).write(to: cuelistURL)
+        try CueListDocument.encodeModel(stamped).write(to: cuelistURL(in: destination))
     }
 }
