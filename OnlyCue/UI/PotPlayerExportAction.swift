@@ -21,9 +21,9 @@ enum PotPlayerExportAction {
                 url: MediaReveal.revealURL(for: item.media)
             )
         }
-        let layout = PotPlayerBundleWriter.layout(for: sources)
 
-        if !layout.missing.isEmpty, !confirmMissing(count: layout.missing.count) {
+        let missingCount = sources.filter { $0.url == nil }.count
+        if missingCount > 0, !confirmMissing(count: missingCount) {
             return
         }
 
