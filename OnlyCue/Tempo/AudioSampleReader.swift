@@ -81,8 +81,7 @@ enum AudioSampleReader {
             AVLinearPCMIsBigEndianKey: false,
             AVLinearPCMIsNonInterleaved: false
         ]
-        // Above stereo, `AVAssetReader` rejects a channel count with no layout.
-        if outputChannels > 2 { settings[AVChannelLayoutKey] = discreteLayoutData(channels: outputChannels) }
+        settings[AVChannelLayoutKey] = discreteLayoutData(channels: outputChannels)
         let output = AVAssetReaderTrackOutput(track: track, outputSettings: settings)
         output.alwaysCopiesSampleData = false
         reader.add(output)
@@ -133,7 +132,11 @@ enum AudioSampleReader {
 
     /// A discrete (unpositioned) channel layout — the honest description of a
     /// track whose channels are separate feeds rather than a surround mix.
-    private static func discreteLayoutData(channels: Int) -> Data {
+    /// `AVAssetReader` refuses more than two channels without one, and stereo too
+    /// when the file's own layout is malformed (#868). `nil` for a mono down-mix,
+    /// which needs none. Shared with the waveform reader.
+    static func discreteLayoutData(channels: Int) -> Data? {
+        guard channels > 1 else { return nil }
         var layout = AudioChannelLayout()
         layout.mChannelLayoutTag = kAudioChannelLayoutTag_DiscreteInOrder | UInt32(channels)
         return Data(bytes: &layout, count: MemoryLayout<AudioChannelLayout>.size)
