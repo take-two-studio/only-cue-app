@@ -13,6 +13,12 @@ Append-only session log. Newer entries on top.
 - **PotPlayer export keeps every bookmark file** (#916, macOS and Windows). `Song.wav` and `Song.mp4` used to share one `Song.pbf`; the second is now exported as `Song-2.mp4` with `Song-2.pbf`.
 - **LTC and waveform of stereo movies with a padded `chan` atom** (#868). macOS refused to read them, and Edit Media said "Not found". Audio that really cannot be read now has its own status, on Windows too, and is tried again next time.
 
+PRs #927, #929, #930 and #931. Not released yet.
+
+**Still to check by hand:** LTC detection on the two show files from #864 and the ProRes delivery from #868 (client material); an exported folder in PotPlayer itself; all four changes in the running Windows app.
+
+**Open follow-ups:** #934 (a damaged file is decoded again on every clip switch), #935 (an exported file can take another clip's name), #936 (a stale comment in the Windows Edit Media sheet). #919 covers `⌫` bound to GO or Stop.
+
 ---
 
 ## 2026-12-25 — macOS 0.33.0: a modular document window (#872, #881, #891)
