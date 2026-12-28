@@ -158,6 +158,10 @@ check "leaves no record" not_recorded
 check "keeps the build" not_called "^clean --build"
 run no no 0 --only AlphaUITests
 check "fails a partial run too" exits 1
+test_output="$(timed 1 skipped)"
+run no no 0
+check "fails when every test was skipped" exits 1
+check "leaves no record of that either" not_recorded
 test_output="$(timed 1 passed)"
 
 echo "a passing suite"
