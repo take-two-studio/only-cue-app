@@ -128,23 +128,28 @@ enum ExportFolder {
         return String(path.dropFirst(base.count))
     }
 
-    /// Whether a visible file in `old` is not in `new`, or a different file has
-    /// taken its name there.
+    /// Whether `old` holds a visible file that the export did not write again. A copy
+    /// of media from outside the folder may get another name.
     private static func losesFiles(of old: URL, in new: URL, layout: BundleLayout, fileManager: FileManager) -> Bool {
         let files = fileManager.enumerator(
             at: old,
             includingPropertiesForKeys: [.isDirectoryKey],
             options: [.skipsHiddenFiles, .producesRelativePathURLs]
         )
+        let mediaNames = Set(layout.entries.map { $0.destName.lowercased() })
         for case let file as URL in files ?? .init() {
             if (try? file.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true { continue }
-            let copy = new.appendingPathComponent(file.relativePath).path
-            guard fileManager.fileExists(atPath: copy) else { return true }
-            // The project file and bookmarks are rewritten, so only media is compared.
-            guard let entry = layout.entries.first(where: { $0.destName == file.lastPathComponent }),
-                  resolvedPath(entry.source) != resolvedPath(file)
-            else { continue }
-            if !fileManager.contentsEqual(atPath: file.path, andPath: copy) { return true }
+            // The project file and bookmarks. Ignores case, as Mac volumes normally do.
+            let isRewritten = !mediaNames.contains(file.lastPathComponent.lowercased())
+                && fileManager.fileExists(atPath: new.appendingPathComponent(file.relativePath).path)
+            let isKept = isRewritten || layout.entries.contains { entry in
+                let source = resolvedPath(entry.source)
+                if source == resolvedPath(file) { return true }
+                // A clip that plays from outside the folder does not need the old copy.
+                return path(of: entry.source, inside: old) == nil
+                    && fileManager.contentsEqual(atPath: source, andPath: file.path)
+            }
+            if !isKept { return true }
         }
         return false
     }
