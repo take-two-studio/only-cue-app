@@ -38,7 +38,11 @@ enum BundleWriter {
             // fallback URL returns false and needs no bracket.
             let scoped = entry.source.startAccessingSecurityScopedResource()
             defer { if scoped { entry.source.stopAccessingSecurityScopedResource() } }
-            try fileManager.copyItem(at: entry.source, to: mediaDir.appendingPathComponent(entry.destName))
+            // Copying a symbolic link would only copy the link, not the media.
+            try fileManager.copyItem(
+                at: entry.source.resolvingSymlinksInPath(),
+                to: mediaDir.appendingPathComponent(entry.destName)
+            )
         }
 
         var stamped = model
