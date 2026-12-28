@@ -115,7 +115,8 @@ extension CueCommands {
     }
 
     /// Records where an export put each item in the bundle the project is saved in.
-    /// Not undoable, like `refreshBookmark`: undo would not move the files back.
+    /// Not undoable, like `refreshBookmark`: undo would not move the files back, so
+    /// `restoreItems` keeps these paths.
     static func recordBundlePaths(_ paths: [MediaItem.ID: String], in document: CueListDocument) {
         for index in document.model.items.indices {
             guard let path = paths[document.model.items[index].id] else { continue }
@@ -144,7 +145,8 @@ extension CueCommands {
             undoManager: undoManager,
             actionName: "Relink Media",
             beforeItems: beforeItems,
-            beforeActive: beforeActive
+            beforeActive: beforeActive,
+            relinkedID: itemID
         )
     }
 
@@ -155,7 +157,8 @@ extension CueCommands {
         undoManager: UndoManager?,
         actionName: String,
         beforeItems: [MediaItem],
-        beforeActive: MediaItem.ID?
+        beforeActive: MediaItem.ID?,
+        relinkedID: MediaItem.ID? = nil
     ) {
         undoManager?.beginUndoGrouping()
         defer { undoManager?.endUndoGrouping() }
@@ -166,18 +169,22 @@ extension CueCommands {
                 activeID: beforeActive,
                 document: doc,
                 undoManager: undoManager,
-                actionName: actionName
+                actionName: actionName,
+                relinkedID: relinkedID
             )
         }
         undoManager?.setActionName(actionName)
     }
 
+    /// - Parameter relinkedID: the item whose file the undone action changed. Its
+    ///   `bundlePath` belongs to that file, so it is restored with it.
     fileprivate static func restoreItems(
         to oldItems: [MediaItem],
         activeID oldActive: MediaItem.ID?,
         document: CueListDocument,
         undoManager: UndoManager?,
-        actionName: String
+        actionName: String,
+        relinkedID: MediaItem.ID? = nil
     ) {
         let currentItems = document.model.items
         let currentActive = document.model.activeItemID
@@ -185,7 +192,16 @@ extension CueCommands {
         undoManager?.beginUndoGrouping()
         defer { undoManager?.endUndoGrouping() }
 
-        document.model.items = oldItems
+        let currentPaths = Dictionary(
+            currentItems.map { ($0.id, $0.media.bundlePath) },
+            uniquingKeysWith: { first, _ in first }
+        )
+        document.model.items = oldItems.map { item in
+            guard item.id != relinkedID, let path = currentPaths[item.id] else { return item }
+            var item = item
+            item.media.bundlePath = path
+            return item
+        }
         document.model.activeItemID = oldActive
 
         undoManager?.registerUndo(withTarget: document) { doc in
@@ -194,7 +210,8 @@ extension CueCommands {
                 activeID: currentActive,
                 document: doc,
                 undoManager: undoManager,
-                actionName: actionName
+                actionName: actionName,
+                relinkedID: relinkedID
             )
         }
         undoManager?.setActionName(actionName)
