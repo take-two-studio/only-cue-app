@@ -9,7 +9,7 @@ final class MA2BatchSheetUITests: OnlyCueUITestCase {
     /// Then the batch sheet opens with its push button
     func test_sendToGrandMA2_opensTheBatchSheet() throws {
         let app = launchApp(seed: .setListActI)
-        _ = try waitForSeedWindow(in: app)
+        XCTAssertTrue(app.staticTexts["currentTimeReadout"].waitForExistence(timeout: 15), "the clip should load")
 
         app.menuBars.menuBarItems["File"].click()
         app.menuItems["Send to grandMA2…"].click()
