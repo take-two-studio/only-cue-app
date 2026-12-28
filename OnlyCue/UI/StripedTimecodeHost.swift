@@ -69,7 +69,7 @@ private struct StripedTimecodeHost: ViewModifier {
                 let count = await MediaImporter.audioChannelCount(for: item)
                 guard !Task.isCancelled else { return }
                 channelCount = count > 0 ? count : nil
-                let decoded = await MediaImporter.stripedTimecode(for: item)
+                let decoded = try? await MediaImporter.stripedTimecode(for: item)
                 // The scan can outlive its clip: switching from a slow file (LTC
                 // late on the last of 8 channels) to one with a cached answer
                 // lets the outgoing task finish *after* the incoming one. Without

@@ -153,32 +153,39 @@ enum MediaImporter {
         return nil
     }
 
-    /// Decode the LTC carried by `item`'s audio (resolving its security-scoped
-    /// bookmark), or `nil` if there's none / the file can't be read. Used by the
-    /// document window to make the timecode readout follow the file's own LTC.
-    ///
-    /// Every channel is scanned, not just the down-mix, because timecode is
-    /// normally striped onto one channel of a delivery mix. The result — hit or
-    /// miss — is cached for the run, so flipping between clips doesn't re-read
-    /// audio (#712).
     /// The LTC to use for `item`: the live detection, or the song's remembered
     /// value when the heuristic scan comes up empty (#754). Every LTC consumer
     /// (readout, detected badge, music-only muting, waveform) resolves through
     /// this so a flaky scan can't silently drop them.
     @MainActor
-    static func resolvedStripedTimecode(for item: MediaItem?) async -> StripedTimecodeTrack? {
-        guard let item else { return nil }
-        return LTCFallback.resolve(
-            detected: await stripedTimecode(for: item),
+    static func resolvedStripedTimecode(
+        for item: MediaItem?
+    ) async -> (track: StripedTimecodeTrack?, couldNotRead: Bool) {
+        guard let item else { return (nil, false) }
+        var detected: StripedTimecodeTrack?
+        var couldNotRead = false
+        do { detected = try await stripedTimecode(for: item) } catch { couldNotRead = true }
+        let track = LTCFallback.resolve(
+            detected: detected,
             remembered: item.rememberedLTC,
             selection: item.ltcChannelSelection
         )
+        return (track, couldNotRead)
     }
 
+    /// Decode the LTC carried by `item`'s audio (resolving its security-scoped
+    /// bookmark), or `nil` if there's none. Throws when the file can't be read.
+    /// Used by the document window to make the timecode readout follow the file's
+    /// own LTC.
+    ///
+    /// Every channel is scanned, not just the down-mix, because timecode is
+    /// normally striped onto one channel of a delivery mix. The result — hit or
+    /// miss — is cached for the run, so flipping between clips doesn't re-read
+    /// audio (#712).
     @MainActor
-    static func stripedTimecode(for item: MediaItem?) async -> StripedTimecodeTrack? {
+    static func stripedTimecode(for item: MediaItem?) async throws -> StripedTimecodeTrack? {
         guard let item else { return nil }
-        return await StripedTimecodeCache.shared.track(for: item.id, selection: item.ltcChannelSelection) {
+        return try await StripedTimecodeCache.shared.track(for: item.id, selection: item.ltcChannelSelection) {
             switch item.ltcChannelSelection {
             case .none:
                 // The user asserted there is none. Believe them and skip the scan.
@@ -187,17 +194,17 @@ enum MediaImporter {
                 // Named channel: no windowed scan at all — go straight to the
                 // full-file pass, which is also what finds LTC starting past
                 // the 60 s scan ceiling.
-                return await fullFileTrack(for: item, channel: channel)
+                return try await fullFileTrack(for: item, channel: channel)
             case .auto:
-                return await autoDetectedTrack(for: item)
+                return try await autoDetectedTrack(for: item)
             }
         }
     }
 
     /// The historical windowed scan across every channel (Phase 1).
     @MainActor
-    private static func autoDetectedTrack(for item: MediaItem) async -> StripedTimecodeTrack? {
-        await withResolvedMedia(item) { url in
+    private static func autoDetectedTrack(for item: MediaItem) async throws -> StripedTimecodeTrack? {
+        try await withResolvedMedia(item) { url in
             guard let detection = try await LTCAudioReader.detectTimecodes(from: url) else {
                 return nil
             }
@@ -213,14 +220,14 @@ enum MediaImporter {
         for item: MediaItem?, channel: Int
     ) async -> StripedTimecodeTrack? {
         guard let item else { return nil }
-        return await fullFileTrack(for: item, channel: channel)
+        return try? await fullFileTrack(for: item, channel: channel)
     }
 
     @MainActor
     private static func fullFileTrack(
         for item: MediaItem, channel: Int
-    ) async -> StripedTimecodeTrack? {
-        await withResolvedMedia(item) { url in
+    ) async throws -> StripedTimecodeTrack? {
+        try await withResolvedMedia(item) { url in
             guard let result = try await LTCAudioReader.analyzeFullFile(
                 from: url, channel: channel
             ) else { return nil }
@@ -238,25 +245,27 @@ enum MediaImporter {
     @MainActor
     static func audioChannelCount(for item: MediaItem?) async -> Int {
         guard let item else { return 0 }
-        return await withResolvedMedia(item) { url in
+        let count = try? await withResolvedMedia(item) { url in
             try await AudioSampleReader.channelCount(of: url)
-        } ?? 0
+        }
+        return count ?? 0
     }
 
     /// Resolves the security-scoped bookmark, runs `body`, and always releases
     /// access. Extracted because four call sites now need the same dance
-    /// (ADR-006: media is referenced by bookmark, never embedded).
+    /// (ADR-006: media is referenced by bookmark, never embedded). A file with no
+    /// audio track is an answer, `nil`; any other failure to read it throws.
     @MainActor
     private static func withResolvedMedia<T>(
         _ item: MediaItem,
         _ body: (URL) async throws -> T?
-    ) async -> T? {
+    ) async throws -> T? {
+        let resolution = try Bookmarks.resolve(item.media.bookmarkData)
+        let didAccess = resolution.url.startAccessingSecurityScopedResource()
+        defer { if didAccess { resolution.url.stopAccessingSecurityScopedResource() } }
         do {
-            let resolution = try Bookmarks.resolve(item.media.bookmarkData)
-            let didAccess = resolution.url.startAccessingSecurityScopedResource()
-            defer { if didAccess { resolution.url.stopAccessingSecurityScopedResource() } }
             return try await body(resolution.url)
-        } catch {
+        } catch AudioSampleReader.Error.noAudioTrack {
             return nil
         }
     }

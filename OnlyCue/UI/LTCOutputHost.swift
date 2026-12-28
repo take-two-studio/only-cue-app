@@ -99,7 +99,7 @@ private struct LTCOutputHost: ViewModifier {
                 )
                 // Resolve via the remembered-LTC fallback (#754): a flaky scan
                 // must not drop the music-only tap and bleed the tone to the room.
-                let decoded = await MediaImporter.resolvedStripedTimecode(for: item)
+                let decoded = await MediaImporter.resolvedStripedTimecode(for: item).track
                 guard !Task.isCancelled else { return }
                 stripedTrack = decoded
             }

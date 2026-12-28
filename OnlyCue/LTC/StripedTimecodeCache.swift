@@ -29,14 +29,16 @@ final class StripedTimecodeCache {
     private var entries: [Key: StripedTimecodeTrack?] = [:]
 
     /// The track for `id` under `selection`, decoding via `decode` only on the first ask.
+    /// A `decode` that throws is not remembered: failing to read the audio says
+    /// nothing about whether it carries LTC (#868).
     func track(
         for id: MediaItem.ID,
         selection: LTCChannelSelection,
-        decode: () async -> StripedTimecodeTrack?
-    ) async -> StripedTimecodeTrack? {
+        decode: () async throws -> StripedTimecodeTrack?
+    ) async rethrows -> StripedTimecodeTrack? {
         let key = Key(id: id, selection: selection)
         if let cached = entries[key] { return cached }
-        let decoded = await decode()
+        let decoded = try await decode()
         // A cancelled scan reports whatever it had reached, which is not an
         // answer about the file — remembering it would make an interrupted
         // clip switch permanently mislabel that file for the rest of the run.

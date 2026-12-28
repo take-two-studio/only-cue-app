@@ -7,13 +7,14 @@ namespace OnlyCue.Core.Ltc;
 /// The LTC half of Swift <c>MediaImporter</c> (<c>OnlyCue/Commands/MediaImporter.swift</c>):
 /// <c>stripedTimecode</c>, <c>resolvedStripedTimecode</c>, <c>fullFileStripedTimecode</c>
 /// and <c>audioChannelCount</c>. Every LTC consumer (readout, badge, music-only filter,
-/// waveform) resolves through it. Media resolution is injected (spec W3); unresolvable
-/// or unreadable media reads as "nothing", never as an error.
+/// waveform) resolves through it. Media resolution is injected (spec W3).
 /// </summary>
 /// <summary>What <see cref="StripedTimecodeHost"/> needs from the decoder side —
 /// an interface so a host can be driven by a fake in view-model tests.</summary>
 public interface IStripedTimecodeResolver
 {
+    /// <summary>Throws <see cref="AudioDecodeException"/> when the audio cannot be
+    /// read, which is not the same as carrying no LTC (#868).</summary>
     Task<StripedTimecodeTrack?> StripedTimecodeAsync(MediaItem? item, CancellationToken cancellationToken = default);
 
     Task<StripedTimecodeTrack?> FullFileStripedTimecodeAsync(MediaItem? item, int channel, CancellationToken cancellationToken = default);
@@ -43,7 +44,16 @@ public sealed class StripedTimecodeResolver : IStripedTimecodeResolver
             return null;
         }
 
-        var detected = await StripedTimecodeAsync(item, cancellationToken).ConfigureAwait(false);
+        StripedTimecodeTrack? detected = null;
+        try
+        {
+            detected = await StripedTimecodeAsync(item, cancellationToken).ConfigureAwait(false);
+        }
+        catch (AudioDecodeException)
+        {
+            // The remembered track is all there is to go on.
+        }
+
         return LtcFallback.Resolve(detected, item.RememberedLtc, item.LtcChannelSelection);
     }
 
@@ -68,9 +78,19 @@ public sealed class StripedTimecodeResolver : IStripedTimecodeResolver
             cancellationToken);
     }
 
-    /// <summary>Phase 2 (#793): one channel decoded across the whole file.</summary>
-    public Task<StripedTimecodeTrack?> FullFileStripedTimecodeAsync(MediaItem? item, int channel, CancellationToken cancellationToken = default) =>
-        item is null ? Task.FromResult<StripedTimecodeTrack?>(null) : FullFileTrackAsync(item, channel, cancellationToken);
+    /// <summary>Phase 2 (#793): one channel decoded across the whole file, or
+    /// <c>null</c> when that fails, since phase 1 already has an answer.</summary>
+    public async Task<StripedTimecodeTrack?> FullFileStripedTimecodeAsync(MediaItem? item, int channel, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            return item is null ? null : await FullFileTrackAsync(item, channel, cancellationToken).ConfigureAwait(false);
+        }
+        catch (AudioDecodeException)
+        {
+            return null;
+        }
+    }
 
     /// <summary>The file's channel count for the channel picker; 0 when unresolvable.</summary>
     public async Task<int> AudioChannelCountAsync(MediaItem? item, CancellationToken cancellationToken = default) =>
@@ -90,15 +110,30 @@ public sealed class StripedTimecodeResolver : IStripedTimecodeResolver
                 ? StripedTimecodeTrackFactory.FromFullFileFrames(result.Frames, result.Channel, LtcAudioReader.SampleRate)
                 : null);
 
+    /// <summary>No audio track is an answer, <c>null</c>; any other failure to read
+    /// the file throws <see cref="AudioDecodeException"/>.</summary>
     private async Task<T?> WithResolvedMedia<T>(MediaItem item, Func<string, Task<T?>> body)
     {
+        if (_resolvePath(item) is not { } path)
+        {
+            throw new AudioDecodeException(AudioDecodeError.ReaderFailed, $"{item.Media.DisplayName} could not be located");
+        }
+
         try
         {
-            return _resolvePath(item) is { } path ? await body(path).ConfigureAwait(false) : default;
+            return await body(path).ConfigureAwait(false);
         }
-        catch (Exception error) when (error is AudioDecodeException or OperationCanceledException or IOException or UnauthorizedAccessException)
+        catch (AudioDecodeException error) when (error.Error == AudioDecodeError.NoAudioTrack)
         {
             return default;
+        }
+        catch (OperationCanceledException)
+        {
+            return default;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            throw new AudioDecodeException(AudioDecodeError.ReaderFailed, $"{path} could not be read", error);
         }
     }
 
@@ -182,6 +217,10 @@ public sealed class StripedTimecodeHost
     /// <summary>The striped track for the readout (Swift <c>EnvironmentValues.stripedTimecode</c>).</summary>
     public StripedTimecodeTrack? Track { get; private set; }
 
+    /// <summary>The last scan could not read the audio, so a missing
+    /// <see cref="Track"/> does not mean there is no LTC (#868).</summary>
+    public bool CouldNotRead { get; private set; }
+
     /// <summary>The probed channel count, or <c>null</c> until known.</summary>
     public int? ChannelCount { get; private set; }
 
@@ -192,6 +231,7 @@ public sealed class StripedTimecodeHost
 
     public async Task RunAsync(MediaItem? item, CancellationToken cancellationToken)
     {
+        CouldNotRead = false;
         Publish(null, null);
         var count = await _resolver.AudioChannelCountAsync(item, cancellationToken).ConfigureAwait(true);
         if (cancellationToken.IsCancellationRequested)
@@ -200,12 +240,23 @@ public sealed class StripedTimecodeHost
         }
 
         ChannelCount = count > 0 ? count : null;
-        var decoded = await _resolver.StripedTimecodeAsync(item, cancellationToken).ConfigureAwait(true);
+        StripedTimecodeTrack? decoded = null;
+        var couldNotRead = false;
+        try
+        {
+            decoded = await _resolver.StripedTimecodeAsync(item, cancellationToken).ConfigureAwait(true);
+        }
+        catch (AudioDecodeException)
+        {
+            couldNotRead = true;
+        }
+
         if (cancellationToken.IsCancellationRequested)
         {
             return;
         }
 
+        CouldNotRead = couldNotRead;
         if (decoded is not null && item is not null && item.RememberedLtc is null)
         {
             _rememberLtc(decoded, item.Id);

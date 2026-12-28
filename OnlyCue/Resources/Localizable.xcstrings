@@ -761,6 +761,16 @@
         }
       }
     },
+    "Could not read the audio": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法讀取音訊"
+          }
+        }
+      }
+    },
     "Couldn't check for updates": {
       "localizations": {
         "zh-Hant": {
