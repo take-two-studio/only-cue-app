@@ -181,27 +181,6 @@ final class ExportFolderTests: XCTestCase {
         XCTAssertFalse(fileManager.fileExists(atPath: try XCTUnwrap(staging).path))
     }
 
-    func test_write_whenTheSwapFails_leavesTheOldFolderUnchanged() throws {
-        final class FailingSwap: FileManager {
-            override func replaceItem(
-                at originalItemURL: URL,
-                withItemAt newItemURL: URL,
-                backupItemName: String?,
-                options: FileManager.ItemReplacementOptions = [],
-                resultingItemURL: AutoreleasingUnsafeMutablePointer<NSURL?>?
-            ) throws {
-                throw CocoaError(.fileWriteUnknown)
-            }
-        }
-        let model = try makeBundle(files: ["1.mp4"])
-        let layout = plan(model)
-        let before = try contents(of: show)
-
-        XCTAssertThrowsError(try export(layout, model, to: show, fileManager: FailingSwap()))
-
-        XCTAssertEqual(try contents(of: show), before)
-    }
-
     // MARK: - Missing media
 
     /// The files an export could not locate may be the ones in the folder it is

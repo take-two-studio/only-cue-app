@@ -122,8 +122,8 @@ extension ExportFolderTests {
         XCTAssertEqual(chmod.terminationStatus, 0)
     }
 
-    /// The system swaps the folders before it fails to delete the old one.
-    func test_write_whenTheOldFolderCannotBeDeleted_succeedsOnceTheNewOneIsInPlace() throws {
+    /// The access rule would stop the old folder from being cleaned up.
+    func test_write_whenAFileInTheOldFolderMustNotBeDeleted_replacesIt() throws {
         let model = try makeBundle(files: ["1.mp4"])
         try denyDelete(show.appendingPathComponent("media/1.mp4"))
         let layout = plan(model)
@@ -149,5 +149,125 @@ extension ExportFolderTests {
         XCTAssertNoThrow(try fileManager.removeItem(at: new))
         // Lets tearDown delete the fixture.
         try Process.run(URL(fileURLWithPath: "/bin/chmod"), arguments: ["-RN", show.path]).waitUntilExit()
+    }
+}
+
+// MARK: - Shared folders
+
+extension ExportFolderTests {
+
+    private func accessRules(of url: URL) throws -> String {
+        let pipe = Pipe()
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/bin/ls")
+        process.arguments = ["-lde", url.path]
+        process.standardOutput = pipe
+        try process.run()
+        let output = pipe.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        return String(bytes: output, encoding: .utf8)?
+            .split(separator: "\n").dropFirst().joined(separator: "\n") ?? ""
+    }
+
+    /// A team folder can let everyone edit what is put in it. The export is built
+    /// elsewhere, so it has to be given those rules.
+    func test_write_inASharedFolder_getsTheAccessRulesOfThatFolder() throws {
+        let model = try makeBundle(files: ["1.mp4"])
+        let shared = tempRoot.appendingPathComponent("Shared", isDirectory: true)
+        try fileManager.createDirectory(at: shared, withIntermediateDirectories: true)
+        let rule = "everyone allow read,write,append,delete,add_file,add_subdirectory,delete_child,file_inherit,directory_inherit"
+        let chmod = try Process.run(URL(fileURLWithPath: "/bin/chmod"), arguments: ["+a", rule, shared.path])
+        chmod.waitUntilExit()
+        // What the system gives a folder and a file created there directly.
+        let direct = shared.appendingPathComponent("Direct/media", isDirectory: true)
+        try fileManager.createDirectory(at: direct, withIntermediateDirectories: true)
+        try Data().write(to: direct.appendingPathComponent("1.mp4"))
+        let expected = try ["Direct", "Direct/media", "Direct/media/1.mp4"].map {
+            try accessRules(of: shared.appendingPathComponent($0))
+        }
+        XCTAssertTrue(expected.allSatisfy { $0.contains("inherited allow") })
+
+        let bundle = shared.appendingPathComponent("Show", isDirectory: true)
+        // The second export replaces the first.
+        for _ in 1...2 {
+            try export(plan(model), model, to: bundle)
+
+            let actual = try ["Show", "Show/media", "Show/media/1.mp4"].map {
+                try accessRules(of: shared.appendingPathComponent($0))
+            }
+            XCTAssertEqual(actual, expected)
+        }
+    }
+}
+
+// MARK: - Interrupted replacements
+
+extension ExportFolderTests {
+
+    /// Renames like the system, except for the calls numbered in `failing` (from 1).
+    /// Call 1 swaps the folders in one step. When that fails, 2 moves the old folder
+    /// away, 3 moves the new one in, and 4 puts the old one back. Those cannot use flags,
+    /// which exFAT does not support.
+    private func rename(failing: Set<Int>) -> ExportFolder.Rename {
+        var call = 0
+        return { from, to, flags in
+            call += 1
+            guard failing.contains(call) || (call > 1 && flags != 0) else { return renamex_np(from, to, flags) }
+            errno = EIO
+            return -1
+        }
+    }
+
+    /// Exports over the bundle and returns the temporary folder that was used.
+    private func replaceBundle(_ model: ProjectModel, rename: @escaping ExportFolder.Rename) -> (staging: URL?, error: Error?) {
+        let layout = plan(model)
+        var staging: URL?
+        do {
+            try ExportFolder.write(layout: layout, to: show, documentDirectory: nil, openDocuments: [], rename: rename) {
+                staging = $0.deletingLastPathComponent()
+                try BundleWriter.write(layout: layout, model: model, to: $0)
+            }
+            return (staging, nil)
+        } catch {
+            return (staging, error)
+        }
+    }
+
+    /// exFAT and some network drives.
+    func test_write_onAVolumeThatCannotSwap_replacesTheFolder() throws {
+        let model = try makeBundle(files: ["1.mp4"])
+
+        let result = replaceBundle(model, rename: rename(failing: [1]))
+
+        XCTAssertNil(result.error)
+        XCTAssertEqual(try contents(of: show)["media/1.mp4"], Data("1.mp4".utf8))
+        XCTAssertNotEqual(try contents(of: show)["Show.cuelist"], Data("old".utf8))
+        XCTAssertFalse(fileManager.fileExists(atPath: try XCTUnwrap(result.staging).path))
+    }
+
+    func test_write_whenTheReplacementFails_leavesTheOldFolderUnchanged() throws {
+        let model = try makeBundle(files: ["1.mp4"])
+        let before = try contents(of: show)
+
+        for failing: Set<Int> in [[1, 2], [1, 3]] {
+            let result = replaceBundle(model, rename: rename(failing: failing))
+
+            XCTAssertNotNil(result.error)
+            XCTAssertFalse(result.error is ExportFolder.OldFolderMovedError)
+            XCTAssertEqual(try contents(of: show), before)
+            XCTAssertFalse(fileManager.fileExists(atPath: try XCTUnwrap(result.staging).path))
+        }
+    }
+
+    func test_write_whenTheOldFolderCannotBePutBack_keepsItAndSaysWhere() throws {
+        let model = try makeBundle(files: ["1.mp4"])
+        let before = try contents(of: show)
+
+        let result = replaceBundle(model, rename: rename(failing: [1, 3, 4]))
+        defer { result.staging.map { try? fileManager.removeItem(at: $0) } }
+
+        let error = try XCTUnwrap(result.error as? ExportFolder.OldFolderMovedError)
+        XCTAssertEqual(try contents(of: error.location), before)
+        XCTAssertEqual(ExportFolder.message(for: error)?.contains(error.location.path), true)
     }
 }
