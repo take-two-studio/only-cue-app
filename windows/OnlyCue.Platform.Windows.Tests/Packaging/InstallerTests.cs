@@ -9,6 +9,8 @@ public sealed class InstallerTests : IDisposable
 {
     private const string AppName = "OnlyCue Installer Test";
     private const string AppId = "5B0E6E0B-3C0E-4B7B-9C39-0D1F6A3C9280";
+    private const string Extension = ".cuelist-installer-test";
+    private const string FileType = "OnlyCue.InstallerTest";
     private const string UninstallKey =
         @"Software\Microsoft\Windows\CurrentVersion\Uninstall\{" + AppId + "}_is1";
 
@@ -50,6 +52,9 @@ public sealed class InstallerTests : IDisposable
         Assert.True(File.Exists(Path.Combine(Installed, "zh-Hant", "strings.mui")));
         Assert.True(File.Exists(Shortcut));
         Assert.Equal((AppName, "1.0.0"), Registered());
+        Assert.Equal(FileType, Class(Extension));
+        Assert.Equal($"\"{Executable}\" \"%1\"", Class(FileType + @"\shell\open\command"));
+        Assert.Equal($"{Executable},0", Class(FileType + @"\DefaultIcon"));
 
         File.WriteAllText(Path.Combine(Source, "OnlyCue.exe"), "two");
         Assert.Equal(0, Install(Build("1.1.0")));
@@ -64,6 +69,8 @@ public sealed class InstallerTests : IDisposable
         Assert.False(Directory.Exists(Path.Combine(Installed, "zh-Hant")));
         Assert.False(File.Exists(Shortcut));
         Assert.Null(Registered());
+        Assert.Null(Class(Extension));
+        Assert.Null(Class(FileType));
         Assert.Equal("mine", File.ReadAllText(document));
     }
 
@@ -89,7 +96,7 @@ public sealed class InstallerTests : IDisposable
     {
         var (exitCode, output) = PowerShellScript.Run(
             "installer.ps1", "-Source", Source, "-Version", version, "-Output", _root,
-            "-AppName", AppName, "-AppId", AppId);
+            "-AppName", AppName, "-AppId", AppId, "-Extension", Extension, "-FileType", FileType);
         Assert.True(exitCode == 0, output);
         return Path.Combine(_root, $"OnlyCue-{version}-Setup.exe");
     }
@@ -109,6 +116,13 @@ public sealed class InstallerTests : IDisposable
         }
 
         return exitCode;
+    }
+
+    /// <summary>The default value of a key under the current user's file types.</summary>
+    private static string? Class(string path)
+    {
+        using var key = Registry.CurrentUser.OpenSubKey(@"Software\Classes\" + path);
+        return key?.GetValue(null) as string;
     }
 
     private static (string? Name, string? Version)? Registered()
