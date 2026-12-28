@@ -29,6 +29,8 @@ final class ExportSheetScreenshotTests: XCTestCase {
         let app = XCUIApplication()
         // English menus whatever the Mac's language: they are found by title.
         app.launchArguments += ["-ApplePersistenceIgnoreState", "YES", "-AppleLanguages", "(en)"]
+        // Both appearances start from the same preferences, not the previous test's.
+        app.launchArguments += ["--ui-test-reset", "--ui-test-first-launch=suppress"]
         if let appearance {
             app.launchArguments += ["--ui-test-appearance=\(appearance)"]
         }

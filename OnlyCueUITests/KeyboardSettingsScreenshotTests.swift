@@ -29,6 +29,8 @@ final class KeyboardSettingsScreenshotTests: XCTestCase {
     private func runKeyboardSettingsCapture(appearance: String?, screenshotName: String) throws {
         let app = XCUIApplication()
         app.launchArguments += ["-ApplePersistenceIgnoreState", "YES"]
+        // Both appearances start from the same preferences, not the previous test's.
+        app.launchArguments += ["--ui-test-reset", "--ui-test-first-launch=suppress"]
         if let appearance {
             app.launchArguments += ["--ui-test-appearance=\(appearance)"]
         }

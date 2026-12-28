@@ -1,14 +1,16 @@
 #!/bin/bash
-# Fails when ui-baseline-suites.txt names a suite that does not exist (#812).
+# Fails when ui-baseline-suites.txt names a suite that does not exist (#812) or
+# leaves out a screenshot suite (#909).
 #
 # `make verify-ui` skips the suites in that list and `make ui-baseline` runs
 # them, so one shared list means no suite can fall between the two. What can
 # still go wrong is a stale name: xcodebuild accepts a skip for a suite that no
-# longer exists without complaint.
+# longer exists without complaint. And a new screenshot suite would run in the
+# gate, which it slows down without checking anything there.
 #
 #     scripts/ci/check-ui-test-coverage.sh [--list <file>] [--suite-dir <dir>]
 #
-# Exits 0 when every name resolves, 1 when one does not, 2 on a usage error.
+# Exits 0 when the list is right, 1 when it is not, 2 on a usage error.
 
 set -uo pipefail
 
@@ -42,6 +44,13 @@ while read -r suite; do
     status=1
   fi
 done <"$list"
+
+while read -r suite; do
+  if ! grep -qxF "$suite" "$list"; then
+    echo "check-ui-test-coverage.sh: screenshot suite not in the list: '$suite'" >&2
+    status=1
+  fi
+done < <(grep -rhoE 'class [A-Za-z0-9_]+ScreenshotTests\b' "$suite_dir" --include='*.swift' | awk '{ print $2 }' | sort -u)
 
 dupes="$(sort "$list" | uniq -d)"
 if [ -n "$dupes" ]; then
