@@ -90,6 +90,23 @@ final class MediaEditSheetUITests: OnlyCueUITestCase {
         XCTAssertTrue(badge.waitForNonExistence(timeout: 5), "Undo should remove the filter.")
     }
 
+    /// #868
+    ///
+    /// Given a clip whose audio cannot be read
+    /// When the user continues without it and opens Edit Media
+    /// Then the LTC status says so, not "Not found"
+    func test_unreadableAudio_isNotReportedAsMissingLTC() throws {
+        let app = launchWithSeed(.unreadableAudio)
+        let proceed = app.buttons["Continue without media"]
+        XCTAssertTrue(proceed.waitForExistence(timeout: 15), "The app should say the file could not be opened.")
+        proceed.click()
+        try openEditSheet(in: app)
+
+        let status = app.staticTexts["mediaEditLTCStatus"]
+        expectation(for: NSPredicate(format: "value == %@", "Could not read the audio"), evaluatedWith: status)
+        waitForExpectations(timeout: 15)
+    }
+
     /// #649 — the Start timecode field must be wide enough to show and enter a
     /// full `HH:MM:SS:FF` value. Types a full timecode and reads it back, and
     /// captures a screenshot of the sheet for review.
