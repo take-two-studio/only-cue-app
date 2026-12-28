@@ -112,6 +112,8 @@ final class DocumentViewModeScreenshotTests: XCTestCase {
         app.launchArguments += [
             "-ApplePersistenceIgnoreState", "YES",
             "--ui-test-appearance=dark",
+            // Or the welcome sheet covers the empty document.
+            "--ui-test-first-launch=suppress",
             "--ui-test-window=\(Int(Self.captureWindowSize.width))x\(Int(Self.captureWindowSize.height))"
         ]
         if let seed {
