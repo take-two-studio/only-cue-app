@@ -27,5 +27,10 @@ expect "a blank line" 1 'AlphaTests\n\n'
 expect "no final newline" 1 'AlphaTests'
 expect "an empty list" 2 ''
 
+mkdir "$tmp/suites/nested"
+echo 'final class CharlieScreenshotTests: XCTestCase {}' >"$tmp/suites/nested/Charlie.swift"
+expect "a screenshot suite missing from the list" 1 'AlphaTests\n'
+expect "a listed screenshot suite" 0 'AlphaTests\nCharlieScreenshotTests\n'
+
 if "$check"; then echo "  ok    the committed list"; else failed=1; fi
 exit "$failed"

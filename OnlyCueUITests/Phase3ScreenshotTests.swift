@@ -1,16 +1,9 @@
 import XCTest
 
-/// Dark-mode screenshot baselines for the 7 Phase 3 surfaces — sheets,
-/// popovers, and the Notes Projected overlay. Each test drives the app
-/// into the right state and writes a window-scoped PNG; the
-/// `docs/design/figma-app-audit-phase3.md` doc pairs them with their
-/// Figma references.
-///
-/// Run each method individually via `-only-testing:` per the established
-/// pattern (Settings tabs persist last-selected state across sequential
-/// suite runs). These are captured locally and excluded from CI via
-/// `-skip-testing:` in `ci.yml` — UI tests are gated off PR CI as
-/// established by #387.
+/// Dark-mode screenshot baselines for the Phase 3 sheets and the Notes
+/// Projected overlay. Each test drives the app into the right state and writes
+/// a PNG; the `docs/design/figma-app-audit-phase3.md` doc pairs them with their
+/// Figma references. Run by `make ui-baseline`, not by `make verify-ui`.
 final class Phase3ScreenshotTests: XCTestCase {
 
     override func setUpWithError() throws {
@@ -120,18 +113,6 @@ final class Phase3ScreenshotTests: XCTestCase {
         Thread.sleep(forTimeInterval: 1.2)
         try captureScreenshot(named: "sheet-edit-media-dark", window: app.windows.firstMatch)
         app.terminate()
-    }
-
-    /// Popover · Cue Notes (Figma `321:2351`) — Phase 3.5: requires
-    /// row-level inspector chord that's brittle on CI.
-    func test_cueNotesPopover_darkMode_visualBaseline() throws {
-        // Implementation deferred — see audit doc Phase 3 status.
-    }
-
-    /// Popover · Cue Tempo (Figma `321:2355`) — Phase 3.5: same
-    /// scoping as Cue Notes popover.
-    func test_cueTempoPopover_darkMode_visualBaseline() throws {
-        // Implementation deferred — see audit doc Phase 3 status.
     }
 
     // MARK: - Helpers
