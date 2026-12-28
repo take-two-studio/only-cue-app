@@ -57,11 +57,20 @@ public sealed partial class MediaLibraryViewModel : ObservableObject
         OnPropertyChanged(nameof(IsEmpty));
     }
 
-    /// <summary>Makes <paramref name="row"/> the active item and loads it.</summary>
+    /// <summary>Makes <paramref name="row"/> the active item and loads it. In Show
+    /// mode a click does not cut off the song that is playing (#912).</summary>
     public async Task ActivateAsync(MediaItemRowViewModel row)
     {
         if (row.Id == _owner.Model.ActiveItemId)
         {
+            return;
+        }
+
+        if (_owner.IsShowMode && _owner.Engine.IsPlaying)
+        {
+            // The list control already selected the row; put the selection back,
+            // after the control has finished reporting the click.
+            _owner.Services.Dispatcher.Post(Refresh);
             return;
         }
 
@@ -74,6 +83,11 @@ public sealed partial class MediaLibraryViewModel : ObservableObject
 
     public async Task ImportAsync()
     {
+        if (_owner.IsShowMode)
+        {
+            return;
+        }
+
         var paths = await _owner.Services.Dialogs.PickOpenFilesAsync(L.T("Import Media…"), [MediaFilter]);
         if (paths.Count > 0)
         {
@@ -83,7 +97,7 @@ public sealed partial class MediaLibraryViewModel : ObservableObject
 
     public async Task ImportPathsAsync(IReadOnlyList<string> paths)
     {
-        if (Importer is null || paths.Count == 0)
+        if (_owner.IsShowMode || Importer is null || paths.Count == 0)
         {
             return;
         }
@@ -139,8 +153,15 @@ public sealed partial class MediaLibraryViewModel : ObservableObject
     }
 
     /// <summary>Music only / Original (with timecode), from the clip menu (v0.20).</summary>
-    public void SetPlaysOriginalSourceAudio(Guid itemId, bool playsOriginal) =>
+    public void SetPlaysOriginalSourceAudio(Guid itemId, bool playsOriginal)
+    {
+        if (_owner.IsShowMode)
+        {
+            return;
+        }
+
         CueCommands.SetPlaysOriginalSourceAudio(itemId, playsOriginal, _owner.Document, _owner.Undo);
+    }
 
     /// <summary>Where the clip's media is on this PC, for Show in Explorer.</summary>
     public string? ResolvePath(Guid itemId) =>
@@ -148,8 +169,15 @@ public sealed partial class MediaLibraryViewModel : ObservableObject
             ? _owner.Services.PathResolver.Resolve(item, _owner.DocumentDirectory)
             : null;
 
-    public void SetColor(Guid itemId, string? colorHex) =>
+    public void SetColor(Guid itemId, string? colorHex)
+    {
+        if (_owner.IsShowMode)
+        {
+            return;
+        }
+
         CueCommands.SetMediaColor(itemId, colorHex, _owner.Document, _owner.Undo);
+    }
 }
 
 /// <summary>One sidebar row (<c>ItemRowView</c>).</summary>

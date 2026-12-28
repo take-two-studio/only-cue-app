@@ -160,8 +160,15 @@ public sealed partial class DocumentViewModel : ObservableObject, IDisposable
     /// itself (export, MA2 push, type management, …).</summary>
     public event EventHandler<SheetRequest>? SheetRequested;
 
-    public void RequestSheet(SheetKind kind, object? argument = null) =>
+    public void RequestSheet(SheetKind kind, object? argument = null)
+    {
+        if (kind == SheetKind.EditMedia && IsShowMode)
+        {
+            return; // the media list is read-only during a show (#912)
+        }
+
         SheetRequested?.Invoke(this, new SheetRequest(kind, argument));
+    }
 
     partial void OnEditorModeChanged(EditorModeKind value)
     {

@@ -173,8 +173,15 @@ public sealed partial class EditMediaViewModel : ObservableObject
     [ObservableProperty]
     private string? _error;
 
+    /// <summary>Returns whether the sheet can close. If Show mode started while it
+    /// was open, it closes and the draft is dropped (#912).</summary>
     public bool Save()
     {
+        if (_document.IsShowMode)
+        {
+            return true;
+        }
+
         var rate = _document.Model.TimecodeSettings.Framerate;
         if (Timecode.Parse(StartTimecodeText.Trim(), rate) is not { } start)
         {
