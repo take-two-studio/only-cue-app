@@ -28,6 +28,7 @@ using OnlyCue.Core.Tempo;
 using OnlyCue.Platform.Windows.Ltc;
 using OnlyCue.Platform.Windows.Media;
 using OnlyCue.Platform.Windows.Midi;
+using OnlyCue.Platform.Windows.Shell;
 using OnlyCue.Services.Net;
 using OnlyCue.Services.Settings;
 using OnlyCue.Services.Update;
@@ -42,6 +43,7 @@ namespace OnlyCue.App;
 /// </summary>
 public sealed class AppShell
 {
+    private readonly SingleInstance? _instance;
     private readonly List<DocumentWindow> _documents = [];
     private readonly DispatcherQueue _queue;
     private readonly IUiDispatcher _dispatcher;
@@ -58,8 +60,9 @@ public sealed class AppShell
     private readonly HashSet<DocumentWindow> _collapsed = [];
     private DocumentWindow? _active;
 
-    public AppShell(bool isUiTest)
+    public AppShell(bool isUiTest, SingleInstance? instance)
     {
+        _instance = instance;
         IsUiTest = isUiTest;
         _queue = DispatcherQueue.GetForCurrentThread();
         _dispatcher = new WinUiDispatcher(_queue);
@@ -138,13 +141,7 @@ public sealed class AppShell
 
     public async Task LaunchAsync(IReadOnlyList<string> paths)
     {
-        var opened = false;
-        foreach (var path in paths.Where(File.Exists))
-        {
-            opened |= await OpenPathAsync(path);
-        }
-
-        if (!opened)
+        if (!await OpenPathsAsync(paths))
         {
             ShowStart();
         }
@@ -153,6 +150,39 @@ public sealed class AppShell
         {
             _ = CheckForUpdatesAsync(interactive: false);
         }
+    }
+
+    /// <summary>A later launch (#933): opens its documents here and comes to the front.
+    /// Without documents, shows what is already open.</summary>
+    public async Task ActivateAsync(IReadOnlyList<string> paths)
+    {
+        if (!await OpenPathsAsync(paths))
+        {
+            if (_documents.Count > 0)
+            {
+                ShowMainWindow();
+            }
+            else
+            {
+                ShowStart();
+            }
+        }
+
+        if (((Window?)_active ?? _start) is { } window)
+        {
+            WindowFocus.BringToFront(window);
+        }
+    }
+
+    private async Task<bool> OpenPathsAsync(IReadOnlyList<string> paths)
+    {
+        var opened = false;
+        foreach (var path in paths.Where(File.Exists))
+        {
+            opened |= await OpenPathAsync(path);
+        }
+
+        return opened;
     }
 
     public void ShowStart()
@@ -212,7 +242,13 @@ public sealed class AppShell
             string.Equals(window.ViewModel.FilePath, path, StringComparison.OrdinalIgnoreCase));
         if (existing is not null)
         {
+            if (_collapsed.Remove(existing))
+            {
+                existing.AppWindow.Show();
+            }
+
             existing.Activate();
+            _active = existing;
             return true;
         }
 
@@ -367,7 +403,7 @@ public sealed class AppShell
 
     /// <summary>Relaunches (Language change). The new instance starts only after
     /// every document agreed to close, so a cancelled save prompt never leaves
-    /// two instances running.</summary>
+    /// two instances running. It keeps this one's switches, not its documents.</summary>
     public async void Relaunch()
     {
         if (!await CloseAllDocumentsAsync())
@@ -375,9 +411,11 @@ public sealed class AppShell
             return;
         }
 
+        // Otherwise the new copy would hand over to this one, which is closing.
+        _instance?.Dispose();
         if (Environment.ProcessPath is { } exe)
         {
-            Process.Start(new ProcessStartInfo(exe) { UseShellExecute = false });
+            Process.Start(new ProcessStartInfo(exe, Environment.GetCommandLineArgs().Skip(1).Where(LaunchOptions.IsSwitch)) { UseShellExecute = false });
         }
 
         Shutdown();

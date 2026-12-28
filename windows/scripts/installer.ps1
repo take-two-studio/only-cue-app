@@ -13,9 +13,11 @@ param(
     [Parameter(Mandatory = $true)][string]$Source,
     [Parameter(Mandatory = $true)][string]$Version,
     [Parameter(Mandatory = $true)][string]$Output,
-    # The tests install under another name and id.
+    # The tests install under another name, id and file type.
     [string]$AppName = "OnlyCue",
-    [string]$AppId = "73B54D19-9806-4B9C-B659-CEE4058DBAA3"
+    [string]$AppId = "73B54D19-9806-4B9C-B659-CEE4058DBAA3",
+    [string]$Extension = ".cuelist",
+    [string]$FileType = "OnlyCue.cuelist"
 )
 
 $ErrorActionPreference = "Stop"
@@ -30,6 +32,6 @@ if (-not $iscc) { throw "Inno Setup 7 is missing. Run: winget install JRSoftware
 $Source = (Resolve-Path $Source).ProviderPath
 $Output = (Resolve-Path $Output).ProviderPath
 $script = Join-Path (Split-Path -Parent $PSScriptRoot) "installer\OnlyCue.iss"
-& $iscc /Qp "/DAppName=$AppName" "/DAppId=$AppId" "/DAppVersion=$Version" "/DSource=$Source" "/DOutput=$Output" $script
+& $iscc /Qp "/DAppName=$AppName" "/DAppId=$AppId" "/DExtension=$Extension" "/DFileType=$FileType" "/DAppVersion=$Version" "/DSource=$Source" "/DOutput=$Output" $script
 if ($LASTEXITCODE -ne 0) { throw "ISCC failed ($LASTEXITCODE)" }
 Write-Host "Built $(Join-Path $Output "OnlyCue-$Version-Setup.exe")"

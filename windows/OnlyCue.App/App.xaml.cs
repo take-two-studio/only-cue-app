@@ -1,13 +1,18 @@
 using Microsoft.UI.Xaml;
+using OnlyCue.Platform.Windows.Shell;
 
 namespace OnlyCue.App;
 
 public partial class App : Application
 {
+    private readonly LaunchOptions _options;
+    private readonly SingleInstance? _instance;
     private AppShell? _shell;
 
-    public App()
+    public App(LaunchOptions options, SingleInstance? instance)
     {
+        _options = options;
+        _instance = instance;
         InitializeComponent();
         UnhandledException += (_, args) =>
         {
@@ -20,10 +25,31 @@ public partial class App : Application
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
-        var argv = Environment.GetCommandLineArgs().Skip(1).ToList();
-        var isUiTest = argv.Remove("--uitest");
-        _shell = new AppShell(isUiTest);
-        _ = _shell.LaunchAsync(argv.Where(arg => !arg.StartsWith("--", StringComparison.Ordinal)).ToList());
+        _shell = new AppShell(_options.IsUiTest, _instance);
+        _ = LaunchAsync(_shell);
+    }
+
+    /// <summary>Opens this launch's documents, then those of each later launch, one
+    /// launch at a time so that the same document never opens twice.</summary>
+    private async Task LaunchAsync(AppShell shell)
+    {
+        await shell.LaunchAsync(_options.Paths);
+        if (_instance is null)
+        {
+            return;
+        }
+
+        await foreach (var paths in _instance.Activations.ReadAllAsync())
+        {
+            try
+            {
+                await shell.ActivateAsync(paths);
+            }
+            catch (Exception exception)
+            {
+                LogCrash(exception);
+            }
+        }
     }
 
     private static void LogCrash(Exception exception)

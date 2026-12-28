@@ -102,6 +102,7 @@ public sealed class SettingsWindow : Window
         };
         AutomationProperties.SetAutomationId(language, "languagePicker");
         var restart = new Button { Content = L.T("Relaunch"), Style = Style("DSPrimaryButton"), Visibility = Visibility.Collapsed };
+        AutomationProperties.SetAutomationId(restart, "relaunchButton");
         restart.Click += (_, _) => _shell.Relaunch();
         language.SelectionChanged += (_, _) =>
         {
