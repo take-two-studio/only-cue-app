@@ -51,7 +51,10 @@ opening the `.cuelist` inside that folder just works — **no relink**.
 - **Replacing an existing folder (#907):** the folder may hold the only copy of
   the media being exported, because a bundle opened elsewhere plays from its own
   `media/`. The new folder is finished in a temporary one and swapped in only
-  when it is complete; any failure leaves the old folder as it was. The user is
+  when it is complete; any failure leaves the old folder as it was. Volumes that
+  cannot swap two folders at once (exFAT) move the old one away first; if it then
+  cannot be put back, it is kept and the user is told where. The new folder gets the
+  access rules its parent folder hands down, so exports in a shared folder stay shared. The user is
   asked to pick a new name instead when replacing could delete files still in
   use: media is missing (the missing files may be the ones inside), the project
   is empty, the folder holds a locked file or another open project, or a file the
