@@ -45,3 +45,12 @@ enum CueCreationGate {
         hasActiveItem && !editorMode.isReadOnly
     }
 }
+
+/// Whether clicking a song in the media list may switch to it. During a show a
+/// stray click must not cut off the song that is playing (#912). Only for the
+/// list: Next Song, Follow MA2 and Auto-Next switch songs while one is playing.
+enum MediaListGate {
+    static func allowsActivation(editorMode: EditorMode, isPlaying: Bool) -> Bool {
+        !(editorMode.isReadOnly && isPlaying)
+    }
+}
