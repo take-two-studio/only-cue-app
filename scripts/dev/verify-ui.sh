@@ -3,6 +3,7 @@
 #
 #     make verify-ui      # everything except ui-baseline-suites.txt
 #     make ui-baseline    # only ui-baseline-suites.txt (--baseline, not recorded)
+#     scripts/dev/verify-ui.sh --only <Suite[/test]>...    # just these, not recorded
 #
 # XCUITest drives the real desktop: it needs an unlocked session and takes over
 # the screen until it finishes.
@@ -14,6 +15,40 @@ bundle_id=com.chienchuanw.OnlyCue
 backup="$(cd "$(git rev-parse --git-common-dir)" && pwd)/onlycue-defaults-backup.plist"
 log=logs/verify-ui.log
 
+selection=()
+partial=0
+case "${1:-}" in
+  "")
+    selection=(-only-testing:OnlyCueUITests)
+    while read -r suite; do
+      selection+=("-skip-testing:OnlyCueUITests/$suite")
+    done <scripts/dev/ui-baseline-suites.txt
+    ;;
+  --baseline)
+    partial=1
+    while read -r suite; do
+      selection+=("-only-testing:OnlyCueUITests/$suite")
+    done <scripts/dev/ui-baseline-suites.txt
+    ;;
+  --only)
+    partial=1
+    shift
+    [ $# -gt 0 ] || { echo "verify-ui: --only needs at least one suite." >&2; exit 2; }
+    for name in "$@"; do
+      # xcodebuild runs nothing for an unknown name, and reports success.
+      suite="${name%%/*}"
+      files="$(grep -rlE "(class|extension) $suite[: ]" OnlyCueUITests --include='*.swift')"
+      if [ -z "$files" ] ||
+        { [ "$name" != "$suite" ] && ! echo "$files" | tr '\n' '\0' | xargs -0 grep -q "func ${name#*/}("; }; then
+        echo "verify-ui: no such UI test: $name" >&2
+        exit 2
+      fi
+      selection+=("-only-testing:OnlyCueUITests/$name")
+    done
+    ;;
+  *) echo "usage: verify-ui.sh [--baseline | --only <Suite[/test]>...]" >&2; exit 2 ;;
+esac
+
 if ioreg -n Root -d1 -a | grep -A1 CGSSessionScreenIsLocked | grep -q '<true/>'; then
   echo "verify-ui: the screen is locked, so no UI test can bring the app forward. Unlock it and retry." >&2
   exit 1
@@ -23,18 +58,6 @@ if pgrep -x OnlyCue >/dev/null; then
   echo "verify-ui: Quit OnlyCue first. The tests need to control it." >&2
   exit 1
 fi
-
-selection=(-only-testing:OnlyCueUITests)
-flag=-skip-testing
-baseline=0
-if [ "${1:-}" = "--baseline" ]; then
-  baseline=1
-  selection=()
-  flag=-only-testing
-fi
-while read -r suite; do
-  selection+=("$flag:OnlyCueUITests/$suite")
-done <scripts/dev/ui-baseline-suites.txt
 
 tested="$(scripts/dev/verify-record.sh begin verify-ui)"
 
@@ -73,7 +96,7 @@ done
 restore_preferences
 defaults export "$bundle_id" "$backup" || exit 1
 # A failure's result bundle is in the build, and so are a baseline run's
-# screenshots. Only a pass clears this, so `make verify` keeps them too.
+# screenshots. Only a full pass clears this, so `make verify` keeps them too.
 mkdir -p logs
 touch logs/keep-ui-build
 clean_build=""
@@ -93,12 +116,13 @@ scripts/ci/run-with-watchdog.sh --log "$log" --stall-timeout 600 --hard-timeout 
   -parallel-testing-enabled NO -test-iterations 2 -retry-tests-on-failure \
   | "${format[@]}"
 status=${PIPESTATUS[0]}
+scripts/dev/ui-test-times.sh "$log"
 
 if [ "$status" -ne 0 ]; then
   echo "verify-ui: failed. Raw log: $log" >&2
   blockers="$(sed -n "s/.*Window at .* from Application '\([^']*\)'.*/\1/p" "$log" | sort -u | paste -sd, -)"
   [ -z "$blockers" ] || echo "Covered during the run by: $blockers. Hide it and rerun." >&2
-elif [ "$baseline" -eq 0 ]; then
+elif [ "$partial" -eq 0 ]; then
   clean_build=--build
   rm -f logs/keep-ui-build
   scripts/dev/verify-record.sh finish verify-ui "$tested"
