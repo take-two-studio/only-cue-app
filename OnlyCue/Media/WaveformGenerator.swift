@@ -46,23 +46,11 @@ enum WaveformGenerator {
             AVLinearPCMIsFloatKey: false,
             AVLinearPCMIsNonInterleaved: false
         ]
-        // Above stereo, AVAssetReader requires a channel layout — use the same
-        // discrete (unpositioned) layout that AudioSampleReader uses.
-        if channels > 2 {
-            settings[AVChannelLayoutKey] = discreteLayoutData(channels: channels)
-        }
+        settings[AVChannelLayoutKey] = AudioSampleReader.discreteLayoutData(channels: channels)
         let output = AVAssetReaderTrackOutput(track: track, outputSettings: settings)
         output.alwaysCopiesSampleData = false
         reader.add(output)
         return reader
-    }
-
-    /// Discrete (unpositioned) AudioChannelLayout data, matching the helper in
-    /// `AudioSampleReader` so both use the same convention for >2 ch files.
-    private static func discreteLayoutData(channels: Int) -> Data {
-        var layout = AudioChannelLayout()
-        layout.mChannelLayoutTag = kAudioChannelLayoutTag_DiscreteInOrder | UInt32(channels)
-        return Data(bytes: &layout, count: MemoryLayout<AudioChannelLayout>.size)
     }
 
     /// The number of channels in `track`'s first format description, or 1 when
