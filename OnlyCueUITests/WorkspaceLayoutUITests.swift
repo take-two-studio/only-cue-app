@@ -74,7 +74,7 @@ final class WorkspaceLayoutUITests: OnlyCueUITestCase {
         let gap = element(app, "moduleDivider-1-0")
         XCTAssertFalse(gap.label.isEmpty, "VoiceOver needs a name for the gap")
         let grip = gap.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-        grip.press(forDuration: 0.1, thenDragTo: grip.withOffset(CGVector(dx: 0, dy: -80)))
+        grip.click(forDuration: 0.1, thenDragTo: grip.withOffset(CGVector(dx: 0, dy: -80)))
 
         _ = waitUntil(within: 5) { abs(waveform.frame.height - before.waveform - 80) <= 4 }
         XCTAssertEqual(waveform.settledFrame().height, before.waveform + 80, accuracy: 4)
@@ -94,7 +94,7 @@ final class WorkspaceLayoutUITests: OnlyCueUITestCase {
 
         let window = app.windows.firstMatch
         let edge = window.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5))
-        edge.press(forDuration: 0.1, thenDragTo: edge.withOffset(CGVector(dx: -600, dy: 0)))
+        edge.click(forDuration: 0.1, thenDragTo: edge.withOffset(CGVector(dx: -600, dy: 0)))
         _ = waitUntil(within: 5) { window.frame.width < 1000 }
         let narrow = window.settledFrame().width
         XCTAssertLessThan(narrow, 1000)
@@ -143,7 +143,7 @@ extension WorkspaceLayoutUITests {
         let waveform = element(app, "module-waveform")
         let widthBefore = waveform.settledFrame().width
 
-        middle(of: element(app, "moduleHeader-media")).press(forDuration: 0.1, thenDragTo: middle(of: cues))
+        middle(of: element(app, "moduleHeader-media")).click(forDuration: 0.1, thenDragTo: middle(of: cues))
 
         XCTAssertTrue(cues.disappears(within: 5), "Media should now cover the cue list")
         XCTAssertTrue(media.exists)
