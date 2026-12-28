@@ -44,6 +44,16 @@ extension ExportFolderTests {
         try assertRefuses(layout: layout, model: model)
     }
 
+    /// The remaining clip's file has the same content, but undo looks for the removed
+    /// clip's own file.
+    func test_write_whenARemovedClipsFileHasATwin_refusesToReplace() throws {
+        var model = try makeBundle(files: ["1.mp4", "2.mp4"])
+        try Data("1.mp4".utf8).write(to: show.appendingPathComponent("media/2.mp4"))
+        model.items.removeLast()
+
+        try assertRefuses(layout: plan(model), model: model)
+    }
+
     /// The usual case on the Mac that made the bundle: the clip still plays from
     /// its original, and the folder holds a copy of it.
     func test_write_whenTheFolderHoldsACopyOfTheClip_replacesTheProjectsOwnBundle() throws {
@@ -54,6 +64,41 @@ extension ExportFolderTests {
         let open = [show.appendingPathComponent("Show.cuelist")]
 
         XCTAssertNoThrow(try export(layout, model, to: show, documentDirectory: show, openDocuments: open))
+    }
+
+    /// Mac volumes normally treat these as one name, so the new file would take the
+    /// place of the old one.
+    func test_write_whenANewClipsNameDiffersOnlyInCase_refusesToReplace() throws {
+        let model = try makeBundle(files: ["Song.mp4"])
+        let other = tempRoot.appendingPathComponent("song.mp4")
+        try Data("other".utf8).write(to: other)
+        let layout = BundleWriter.layout(for: [.init(id: model.items[0].id, name: "song.mp4", url: other)], in: show)
+
+        try assertRefuses(
+            layout: layout,
+            model: model,
+            documentDirectory: show,
+            openDocuments: [show.appendingPathComponent("Show.cuelist")]
+        )
+    }
+
+    /// Clips that play from outside the folder are named after the project, so their
+    /// copies can trade names or get new ones. No file is lost.
+    func test_write_whenCopiesInTheFolderChangeNames_replacesTheProjectsOwnBundle() throws {
+        let model = try makeBundle(files: ["Song.mp4", "Song-2.mp4", "3.mp4"])
+        let sources = try zip(model.items, ["Song-2.mp4", "Song.mp4", "3.mp4"]).map { item, file in
+            let original = tempRoot.appendingPathComponent(file)
+            try fileManager.copyItem(at: show.appendingPathComponent("media").appendingPathComponent(file), to: original)
+            return BundleLayout.Source(id: item.id, name: file == "3.mp4" ? "Intro.mp4" : "Song.mp4", url: original)
+        }
+        let open = [show.appendingPathComponent("Show.cuelist")]
+
+        try export(BundleWriter.layout(for: sources, in: show), model, to: show, documentDirectory: show, openDocuments: open)
+
+        let files = try contents(of: show)
+        XCTAssertEqual(files["media/Song.mp4"], Data("Song-2.mp4".utf8))
+        XCTAssertEqual(files["media/Song-2.mp4"], Data("Song.mp4".utf8))
+        XCTAssertEqual(files["media/Intro.mp4"], Data("3.mp4".utf8))
     }
 
     func test_write_ignoresHiddenFilesInTheFolder() throws {
