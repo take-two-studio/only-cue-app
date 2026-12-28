@@ -179,7 +179,7 @@ extension CueCommands {
 
         func apply(to model: inout ProjectModel) {
             model.cuePointTypes = cuePointTypes
-            model.items = items
+            model.items = CueCommands.keepingBundlePaths(of: model.items, in: items)
         }
     }
 

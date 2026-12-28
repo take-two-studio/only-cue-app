@@ -104,6 +104,26 @@ final class CueCommandsRelinkTests: XCTestCase {
         XCTAssertEqual(doc.model.items[0].media.bundlePath, "media/b.wav")
     }
 
+    /// Deleting a type and importing a cue list restore whole items as well.
+    func test_undoAndRedoDeleteType_keepBundlePathsRecordedSince() {
+        let item = makeItem(name: "a.wav", cues: [])
+        let doc = makeDocument(items: [item])
+        let kept = CuePointType(id: UUID(), name: "Kept", colorHex: "#FFA94D")
+        let deleted = CuePointType(id: UUID(), name: "Deleted", colorHex: "#4ECDC4")
+        doc.model.cuePointTypes = [kept, deleted]
+        let undo = UndoManager()
+        CueCommands.removeCuePointType(id: deleted.id, reassignTo: kept.id, document: doc, undoManager: undo)
+        CueCommands.recordBundlePaths([item.id: "media/a.wav"], in: doc)
+
+        undo.undo()
+        XCTAssertEqual(doc.model.cuePointTypes, [kept, deleted])
+        XCTAssertEqual(doc.model.items[0].media.bundlePath, "media/a.wav")
+
+        undo.redo()
+        XCTAssertEqual(doc.model.cuePointTypes, [kept])
+        XCTAssertEqual(doc.model.items[0].media.bundlePath, "media/a.wav")
+    }
+
     /// The recorded path belongs to the new file, not to the one undo returns to.
     func test_undoRelink_restoresOnlyTheRelinkedItemsBundlePath() {
         var relinked = makeItem(name: "old.wav", cues: [])
