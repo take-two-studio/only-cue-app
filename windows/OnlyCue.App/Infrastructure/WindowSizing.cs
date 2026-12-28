@@ -29,6 +29,27 @@ public static partial class WindowSizing
     public static int Physical(Window window, double dips) => (int)Math.Round(dips * Scale(window));
 }
 
+/// <summary>Raises a window over other apps. <c>Window.Activate</c> alone does not
+/// restore a minimized window or pass another app.</summary>
+public static partial class WindowFocus
+{
+    public static void BringToFront(Window window)
+    {
+        if (window.AppWindow.Presenter is Microsoft.UI.Windowing.OverlappedPresenter
+            { State: Microsoft.UI.Windowing.OverlappedPresenterState.Minimized } presenter)
+        {
+            presenter.Restore();
+        }
+
+        window.Activate();
+        SetForegroundWindow(WinRT.Interop.WindowNative.GetWindowHandle(window));
+    }
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool SetForegroundWindow(nint hwnd);
+}
+
 /// <summary>Dark-only chrome (ADR-029/ADR-034): windows with the system title
 /// bar get its dark variant regardless of the Windows app theme.</summary>
 public static class WindowChrome

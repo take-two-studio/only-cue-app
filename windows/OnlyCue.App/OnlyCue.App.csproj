@@ -24,6 +24,8 @@
          windows-v<Version>. VersionParityTests keeps the two lines in step. -->
     <Version>0.32.0</Version>
     <FileVersion>0.32.0.50</FileVersion>
+    <!-- Program.cs is the entry point: one running copy (#933). -->
+    <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
   </PropertyGroup>

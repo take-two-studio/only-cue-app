@@ -1,5 +1,5 @@
 ; The Windows installer (spec W7, #928). Built by windows/scripts/installer.ps1, which
-; passes AppName, AppId, AppVersion, Source and Output. Needs Inno Setup 7.
+; passes the {#...} values. Needs Inno Setup 7.
 
 [Setup]
 ; Windows finds the installed copy by this id. Never change it for OnlyCue.
@@ -20,6 +20,8 @@ MinVersion=10.0.17763
 ; AppIsRunning below asks the user to close the app. Inno Setup's own page offers to
 ; close it for them, which could lose unsaved work.
 CloseApplications=no
+; Tells File Explorer to reread the file types.
+ChangesAssociations=yes
 ShowLanguageDialog=auto
 WizardStyle=modern
 SetupIconFile=..\OnlyCue.App\Assets\OnlyCue.ico
@@ -41,6 +43,14 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 
 [Files]
 Source: "{#Source}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs
+
+[Registry]
+; Per user, like the app. Opens a double-clicked document (#933).
+Root: HKA; Subkey: "Software\Classes\{#Extension}"; ValueType: string; ValueData: "{#FileType}"; Flags: uninsdeletevalue uninsdeletekeyifempty
+Root: HKA; Subkey: "Software\Classes\{#Extension}\OpenWithProgids"; ValueType: string; ValueName: "{#FileType}"; Flags: uninsdeletevalue uninsdeletekeyifempty
+Root: HKA; Subkey: "Software\Classes\{#FileType}"; ValueType: string; ValueData: "OnlyCue Document"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\{#FileType}\DefaultIcon"; ValueType: string; ValueData: "{app}\OnlyCue.exe,0"
+Root: HKA; Subkey: "Software\Classes\{#FileType}\shell\open\command"; ValueType: string; ValueData: """{app}\OnlyCue.exe"" ""%1"""
 
 [Icons]
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\OnlyCue.exe"
