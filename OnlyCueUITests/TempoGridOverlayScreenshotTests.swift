@@ -15,9 +15,7 @@ final class TempoGridOverlayScreenshotTests: XCTestCase {
 
     func test_showTempoGrid_toggle_visualBaseline() throws {
         let app = XCUIApplication()
-        // `--ui-test-reset` makes the hermetic defaults-reset explicit at the
-        // call site: this is the one manual launch that carried no `--ui-test*`
-        // argument and relied on the (now-removed) CI marker for it (#792).
+        // Clean preferences, and no welcome sheet over the document.
         app.launchArguments += ["-ApplePersistenceIgnoreState", "YES", "--ui-test-reset", "--ui-test-first-launch=suppress"]
         app.launch()
         app.typeKey("n", modifierFlags: .command)            // new document
