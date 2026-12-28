@@ -11,6 +11,7 @@ Append-only session log. Newer entries on top.
 - **Delete works on cues selected with the mouse** (#852). `⌫` and `⌦` are now shortcuts of the document window, because the cue list never gets the keyboard from a click and must not (#750). The row's context menu has Delete too. One undo restores the whole selection.
 - **Start timecodes survive a frame rate change** (#914, macOS and Windows). They are stored as frame counts, so 01:00:00:00 at 30 fps used to become 01:12:00:00 at 25.
 - **PotPlayer export keeps every bookmark file** (#916, macOS and Windows). `Song.wav` and `Song.mp4` used to share one `Song.pbf`; the second is now exported as `Song-2.mp4` with `Song-2.pbf`.
+- **LTC and waveform of stereo movies with a padded `chan` atom** (#868). macOS refused to read them, and Edit Media said "Not found". Audio that really cannot be read now has its own status, on Windows too, and is tried again next time.
 
 ---
 
