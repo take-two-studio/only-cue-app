@@ -196,8 +196,8 @@ struct DocumentView: View {
                 undoManager: undoManager
             )
             .cueTransferMenuReceiver(document: document, undoManager: undoManager)
-            .bundleExportMenuReceiver(document: document)
-            .potPlayerExportMenuReceiver(document: document)
+            .bundleExportMenuReceiver(document: document, documentDirectory: documentDirectory)
+            .potPlayerExportMenuReceiver(document: document, documentDirectory: documentDirectory)
     }
 
     private func alertContent(_ alert: DocumentAlert) -> Alert {

@@ -5,17 +5,18 @@ import SwiftUI
 struct BundleExportMenuReceiver: ViewModifier {
 
     @ObservedObject var document: CueListDocument
+    let documentDirectory: URL?
 
     func body(content: Content) -> some View {
         content
             .onReceive(NotificationCenter.default.publisher(for: .exportBundleRequested)) { _ in
-                BundleExportAction.export(from: document)
+                BundleExportAction.export(from: document, documentDirectory: documentDirectory)
             }
     }
 }
 
 extension View {
-    func bundleExportMenuReceiver(document: CueListDocument) -> some View {
-        modifier(BundleExportMenuReceiver(document: document))
+    func bundleExportMenuReceiver(document: CueListDocument, documentDirectory: URL?) -> some View {
+        modifier(BundleExportMenuReceiver(document: document, documentDirectory: documentDirectory))
     }
 }

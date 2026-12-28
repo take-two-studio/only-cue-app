@@ -5,17 +5,18 @@ import SwiftUI
 struct PotPlayerExportMenuReceiver: ViewModifier {
 
     @ObservedObject var document: CueListDocument
+    let documentDirectory: URL?
 
     func body(content: Content) -> some View {
         content
             .onReceive(NotificationCenter.default.publisher(for: .exportPotPlayerRequested)) { _ in
-                PotPlayerExportAction.export(from: document)
+                PotPlayerExportAction.export(from: document, documentDirectory: documentDirectory)
             }
     }
 }
 
 extension View {
-    func potPlayerExportMenuReceiver(document: CueListDocument) -> some View {
-        modifier(PotPlayerExportMenuReceiver(document: document))
+    func potPlayerExportMenuReceiver(document: CueListDocument, documentDirectory: URL?) -> some View {
+        modifier(PotPlayerExportMenuReceiver(document: document, documentDirectory: documentDirectory))
     }
 }

@@ -11,7 +11,7 @@ import AppKit
 enum PotPlayerExportAction {
 
     @MainActor
-    static func export(from document: CueListDocument) {
+    static func export(from document: CueListDocument, documentDirectory: URL?) {
         let model = document.model
 
         let sources = model.items.map { item in
@@ -36,15 +36,18 @@ enum PotPlayerExportAction {
         guard panel.runModal() == .OK, let destination = panel.url else { return }
 
         do {
-            let fileManager = FileManager.default
-            // NSSavePanel already confirmed any overwrite; start from a clean folder.
-            if fileManager.fileExists(atPath: destination.path) {
-                try fileManager.removeItem(at: destination)
+            let layout = PotPlayerBundleWriter.layout(for: sources, in: destination)
+            try ExportFolder.write(
+                layout: layout,
+                to: destination,
+                documentDirectory: documentDirectory,
+                openDocuments: NSDocumentController.shared.documents.compactMap(\.fileURL)
+            ) {
+                try PotPlayerBundleWriter.write(layout: layout, model: model, to: $0)
             }
-            try PotPlayerBundleWriter.write(layout: layout, model: model, to: destination)
+        } catch is ExportFolder.WouldLoseFilesError {
+            presentError(message: ExportFolder.wouldLoseFilesMessage)
         } catch {
-            // Don't leave a half-written folder behind on a mid-copy failure.
-            try? FileManager.default.removeItem(at: destination)
             presentError(message: String(localized: "The PotPlayer bookmarks could not be exported."))
         }
     }

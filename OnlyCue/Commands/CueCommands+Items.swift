@@ -114,6 +114,15 @@ extension CueCommands {
         document.model.items[index].media.bookmarkData = data
     }
 
+    /// Records where an export put each item in the bundle the project is saved in.
+    /// Not undoable, like `refreshBookmark`: undo would not move the files back.
+    static func recordBundlePaths(_ paths: [MediaItem.ID: String], in document: CueListDocument) {
+        for index in document.model.items.indices {
+            guard let path = paths[document.model.items[index].id] else { continue }
+            document.model.items[index].media.bundlePath = path
+        }
+    }
+
     /// User-initiated relink: repoint an existing item at a newly chosen file by
     /// overwriting its `media` reference in place. The item's `id`, `cues`,
     /// lyrics, and timecode are preserved — unlike import, which appends a new

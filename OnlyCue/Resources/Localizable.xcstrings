@@ -3501,6 +3501,16 @@
         }
       }
     },
+    "This folder was not replaced, because that could delete files you still need. Export again with a new name.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未取代此資料夾，因為這樣可能會刪除仍需要的檔案。請改用新名稱再匯出一次。"
+          }
+        }
+      }
+    },
     "This item has no video": {
       "localizations": {
         "zh-Hant": {
