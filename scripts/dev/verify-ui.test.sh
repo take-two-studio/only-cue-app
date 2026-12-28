@@ -153,7 +153,7 @@ echo "a run that tested nothing is not a pass, though xcodebuild says so"
 test_output=""
 run no no 0
 check "exits 1" exits 1
-check "says why" says "no test ran"
+check "says why" says "no test passed"
 check "leaves no record" not_recorded
 check "keeps the build" not_called "^clean --build"
 run no no 0 --only AlphaUITests
