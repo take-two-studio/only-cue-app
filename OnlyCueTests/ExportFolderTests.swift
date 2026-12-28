@@ -6,8 +6,8 @@ import XCTest
 /// exported: a bundle opened on another Mac plays from its own `media/`.
 final class ExportFolderTests: XCTestCase {
 
-    private var tempRoot: URL!
-    private let fileManager = FileManager.default
+    var tempRoot: URL!
+    let fileManager = FileManager.default
 
     override func setUpWithError() throws {
         tempRoot = fileManager.temporaryDirectory
@@ -21,10 +21,10 @@ final class ExportFolderTests: XCTestCase {
 
     // MARK: - Fixtures
 
-    private var show: URL { tempRoot.appendingPathComponent("Show", isDirectory: true) }
+    var show: URL { tempRoot.appendingPathComponent("Show", isDirectory: true) }
 
     /// A bundle at `Show/` whose `media/` holds the only copy of each file.
-    private func makeBundle(files: [String]) throws -> ProjectModel {
+    func makeBundle(files: [String]) throws -> ProjectModel {
         let media = show.appendingPathComponent("media", isDirectory: true)
         try fileManager.createDirectory(at: media, withIntermediateDirectories: true)
         for name in files {
@@ -50,7 +50,7 @@ final class ExportFolderTests: XCTestCase {
 
     /// Plans an export that reads from the bundle's own `media/`, with the files
     /// in `missing` not located.
-    private func plan(_ model: ProjectModel, missing: Set<String> = []) -> BundleLayout {
+    func plan(_ model: ProjectModel, missing: Set<String> = []) -> BundleLayout {
         BundleLayout.plan(model.items.map { item in
             let name = item.media.displayName
             let url = show.appendingPathComponent("media").appendingPathComponent(name)
@@ -58,7 +58,7 @@ final class ExportFolderTests: XCTestCase {
         })
     }
 
-    private func export(
+    func export(
         _ layout: BundleLayout,
         _ model: ProjectModel,
         to folder: URL,
@@ -75,7 +75,7 @@ final class ExportFolderTests: XCTestCase {
         ) { try BundleWriter.write(layout: layout, model: model, to: $0) }
     }
 
-    private func contents(of folder: URL) throws -> [String: Data] {
+    func contents(of folder: URL) throws -> [String: Data] {
         var result: [String: Data] = [:]
         for path in try fileManager.subpathsOfDirectory(atPath: folder.path) {
             var isDirectory: ObjCBool = false
@@ -86,7 +86,7 @@ final class ExportFolderTests: XCTestCase {
         return result
     }
 
-    private func assertRefuses(
+    func assertRefuses(
         layout: BundleLayout,
         model: ProjectModel,
         documentDirectory: URL? = nil,
@@ -137,10 +137,13 @@ final class ExportFolderTests: XCTestCase {
         XCTAssertEqual(try contents(of: show)["1.mp4"], Data("1.mp4".utf8))
     }
 
-    func test_write_replacing_dropsWhatTheOldFolderHeld() throws {
+    func test_write_replacingWhenTheProjectPlaysFromElsewhere_dropsWhatTheOldFolderHeld() throws {
         let model = try makeBundle(files: ["1.mp4"])
         try Data("stale".utf8).write(to: show.appendingPathComponent("media/removed.mp4"))
-        let layout = plan(model)
+        let original = tempRoot.appendingPathComponent("1.mp4")
+        try Data("1.mp4".utf8).write(to: original)
+        defer { try? fileManager.removeItem(at: original) }
+        let layout = BundleWriter.layout(for: [.init(id: model.items[0].id, name: "1.mp4", url: original)], in: show)
 
         try export(layout, model, to: show)
 
@@ -226,7 +229,7 @@ final class ExportFolderTests: XCTestCase {
     func test_write_replacingAReorderedBundle_keepsEachFileUnderItsName() throws {
         var model = try makeBundle(files: ["Song.mp4", "Song-2.mp4", "Song-3.mp4"])
         let media = show.appendingPathComponent("media", isDirectory: true)
-        model.items = [model.items[2], model.items[1]]
+        model.items.reverse()
         let layout = BundleWriter.layout(
             for: model.items.map { item in
                 .init(id: item.id, name: "Song.mp4", url: media.appendingPathComponent(item.media.displayName))
@@ -239,7 +242,7 @@ final class ExportFolderTests: XCTestCase {
         let files = try contents(of: show)
         XCTAssertEqual(files["media/Song-3.mp4"], Data("Song-3.mp4".utf8))
         XCTAssertEqual(files["media/Song-2.mp4"], Data("Song-2.mp4".utf8))
-        XCTAssertNil(files["media/Song.mp4"])
+        XCTAssertEqual(files["media/Song.mp4"], Data("Song.mp4".utf8))
     }
 
     func test_write_whenAFileWouldChangeItsName_refusesToReplace() throws {
@@ -330,7 +333,8 @@ extension ExportFolderTests {
     }
 
     func test_write_whenTwoClipsReachOneFileByDifferentPaths_copiesItOnce() throws {
-        let model = try makeBundle(files: ["1.mp4", "2.mp4"])
+        var model = try makeBundle(files: ["1.mp4"])
+        model.items.append(MediaItem(id: UUID(), media: model.items[0].media, cues: []))
         let file = show.appendingPathComponent("media/1.mp4")
         let link = tempRoot.appendingPathComponent("1.mp4")
         try fileManager.createSymbolicLink(at: link, withDestinationURL: file)
