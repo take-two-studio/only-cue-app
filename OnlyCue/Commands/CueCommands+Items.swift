@@ -116,7 +116,7 @@ extension CueCommands {
 
     /// Records where an export put each item in the bundle the project is saved in.
     /// Not undoable, like `refreshBookmark`: undo would not move the files back, so
-    /// `restoreItems` keeps these paths.
+    /// `keepingBundlePaths` carries them through one.
     static func recordBundlePaths(_ paths: [MediaItem.ID: String], in document: CueListDocument) {
         for index in document.model.items.indices {
             guard let path = paths[document.model.items[index].id] else { continue }
@@ -176,6 +176,25 @@ extension CueCommands {
         undoManager?.setActionName(actionName)
     }
 
+    /// `oldItems`, about to be restored by undo or redo, with the paths an export has
+    /// recorded in `currentItems` since.
+    nonisolated static func keepingBundlePaths(
+        of currentItems: [MediaItem],
+        in oldItems: [MediaItem],
+        except relinkedID: MediaItem.ID? = nil
+    ) -> [MediaItem] {
+        let currentPaths = Dictionary(
+            currentItems.map { ($0.id, $0.media.bundlePath) },
+            uniquingKeysWith: { first, _ in first }
+        )
+        return oldItems.map { item in
+            guard item.id != relinkedID, let path = currentPaths[item.id] else { return item }
+            var item = item
+            item.media.bundlePath = path
+            return item
+        }
+    }
+
     /// - Parameter relinkedID: the item whose file the undone action changed. Its
     ///   `bundlePath` belongs to that file, so it is restored with it.
     fileprivate static func restoreItems(
@@ -192,16 +211,7 @@ extension CueCommands {
         undoManager?.beginUndoGrouping()
         defer { undoManager?.endUndoGrouping() }
 
-        let currentPaths = Dictionary(
-            currentItems.map { ($0.id, $0.media.bundlePath) },
-            uniquingKeysWith: { first, _ in first }
-        )
-        document.model.items = oldItems.map { item in
-            guard item.id != relinkedID, let path = currentPaths[item.id] else { return item }
-            var item = item
-            item.media.bundlePath = path
-            return item
-        }
+        document.model.items = keepingBundlePaths(of: currentItems, in: oldItems, except: relinkedID)
         document.model.activeItemID = oldActive
 
         undoManager?.registerUndo(withTarget: document) { doc in
