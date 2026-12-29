@@ -8,7 +8,8 @@ namespace OnlyCue.Services.Tests.Net;
 /// <summary>
 /// Loopback TCP server standing in for a grandMA2 telnet remote: accepts
 /// sessions, greets each with a banner (optionally late), and answers every
-/// CRLF-terminated line via <c>handler</c> (null = stay silent). Mirrors the
+/// CRLF-terminated line via <c>handler</c> (null = stay silent). A <c>\0</c> in a text is
+/// a pause, so that what follows arrives on its own. Mirrors the
 /// <c>Fixture</c> in <c>MA2TelnetClientTests.swift</c>.
 /// </summary>
 internal sealed class TelnetFixture : IAsyncDisposable
@@ -91,6 +92,20 @@ internal sealed class TelnetFixture : IAsyncDisposable
         }
     }
 
+    private async Task WriteAsync(NetworkStream stream, string text)
+    {
+        var parts = text.Split('\0');
+        for (var index = 0; index < parts.Length; index++)
+        {
+            if (index > 0)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(0.1), _stop.Token);
+            }
+
+            await stream.WriteAsync(Encoding.UTF8.GetBytes(parts[index]), _stop.Token);
+        }
+    }
+
     private async Task ServeAsync(TcpClient client)
     {
         try
@@ -103,7 +118,7 @@ internal sealed class TelnetFixture : IAsyncDisposable
                     await Task.Delay(_bannerDelay, _stop.Token);
                 }
 
-                await stream.WriteAsync(Encoding.UTF8.GetBytes(_banner), _stop.Token);
+                await WriteAsync(stream, _banner);
             });
 
             var buffer = new byte[4096];
@@ -127,7 +142,7 @@ internal sealed class TelnetFixture : IAsyncDisposable
                     if (_handler(line) is { } response)
                     {
                         await greet;
-                        await stream.WriteAsync(Encoding.UTF8.GetBytes(response), _stop.Token);
+                        await WriteAsync(stream, response);
                     }
                 }
 

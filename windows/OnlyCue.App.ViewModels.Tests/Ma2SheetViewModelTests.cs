@@ -32,7 +32,7 @@ public sealed class Ma2SheetViewModelTests
         public Task DisconnectAsync() => Task.CompletedTask;
     }
 
-    private Ma2Services Services => new(new Ma2ConnectionStore(_settings) { Host = "127.0.0.1" }, (_, _) => _console, TimeSpan.Zero);
+    private Ma2Services Services => new(new Ma2ConnectionStore(_settings) { Host = "127.0.0.1" }, (_, _) => _console);
 
     private DocumentViewModel MakeVm(params string[] songs)
     {
