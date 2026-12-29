@@ -13,7 +13,7 @@ using OnlyCue.Services.Export;
 namespace OnlyCue.App.ViewModels.Sheets;
 
 /// <summary>Platform services the grandMA2 sheets need.</summary>
-public sealed record Ma2Services(Ma2ConnectionStore Connection, Func<string, int, IMa2PushTransport> TransportFactory, TimeSpan? InterCommandDelay = null);
+public sealed record Ma2Services(Ma2ConnectionStore Connection, Func<string, int, IMa2PushTransport> TransportFactory);
 
 /// <summary>Shared target fields of the push and plugin-export sheets
 /// (<c>Ma2TargetForm</c>): sequence name/slot, executor, type filter.</summary>
@@ -201,7 +201,7 @@ public sealed partial class Ma2PushViewModel : Ma2TargetSheetViewModel
         }
 
         SaveNumbers();
-        var runner = new Ma2PushRunner(_services.TransportFactory(Host, Port), interCommandDelay: _services.InterCommandDelay);
+        var runner = new Ma2PushRunner(_services.TransportFactory(Host, Port));
         Runner = runner;
         ConfirmingCommands = null;
         runner.Changed += (_, _) => Document.Services.Dispatcher.Post(() =>
@@ -326,7 +326,7 @@ public sealed partial class Ma2BatchPushViewModel : ObservableObject
 
         var targets = Model.SelectedTargets();
         var songs = Ma2BatchPushPlan.Build(Model.Selections(), _document.Document, _document.Undo, _document.Model.TimecodeSettings.Framerate);
-        var runner = new Ma2BatchPushRunner(_services.TransportFactory(_services.Connection.Host, _services.Connection.Port), _services.InterCommandDelay);
+        var runner = new Ma2BatchPushRunner(_services.TransportFactory(_services.Connection.Host, _services.Connection.Port));
         runner.Changed += (_, _) => _document.Services.Dispatcher.Post(() => Progress = runner.Songs.ToList());
         _cancellation = new CancellationTokenSource();
         IsRunning = true;

@@ -18,6 +18,7 @@ public sealed class Ma2TelnetClientTests
     /// <summary>Fast timings for loopback, as the Swift suite uses.</summary>
     private static Ma2TelnetClient Client(int port) => new(new Ma2TelnetConfiguration("127.0.0.1", port)
     {
+        BannerSettle = TimeSpan.FromSeconds(0.05),
         FirstByteTimeout = TimeSpan.FromSeconds(0.3),
         Settle = TimeSpan.FromSeconds(0.05)
     });
