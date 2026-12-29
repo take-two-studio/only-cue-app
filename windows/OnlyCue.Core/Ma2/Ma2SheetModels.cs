@@ -18,6 +18,8 @@ public sealed class Ma2BatchPushModel
     /// <summary>One editable song row. Mutable: the sheet binds to its fields.</summary>
     public sealed class Row
     {
+        private string? _typedMaName;
+
         internal Row(SongInput song, bool isSelected, string slotText, string executorText)
         {
             ItemId = song.ItemId;
@@ -27,6 +29,7 @@ public sealed class Ma2BatchPushModel
             IsSelected = isSelected;
             SlotText = slotText;
             ExecutorText = executorText;
+            _typedMaName = song.Saved?.SequenceName;
         }
 
         public Guid ItemId { get; }
@@ -42,6 +45,20 @@ public sealed class Ma2BatchPushModel
         public string SlotText { get; set; }
 
         public string ExecutorText { get; set; }
+
+        /// <summary>0 when the field holds no number, which blocks the push.</summary>
+        internal int Slot => int.TryParse(SlotText, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var slot) ? slot : 0;
+
+        /// <summary>The sequence name that will be sent (#908). Reads back what is left of
+        /// the typed text. The default follows <see cref="SlotText"/>, so it is not kept.</summary>
+        public string MaName
+        {
+            get => Ma2Name.SequenceName(_typedMaName, Name, Slot);
+            set => _typedMaName = value == Ma2Name.Sanitize(Name, Slot) ? null : value;
+        }
+
+        /// <summary>What the document should remember; <c>null</c> for the default.</summary>
+        internal string? TypedMaName => Ma2Name.Typed(_typedMaName);
 
         public int CueCount => Cues.Count;
 
@@ -111,13 +128,13 @@ public sealed class Ma2BatchPushModel
         var executor = Ma2ExecutorField.Parse(row.ExecutorText);
         return new Ma2PushTarget
         {
-            SequenceSlot = int.TryParse(row.SlotText, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var slot) ? slot : 0,
+            SequenceSlot = row.Slot,
             TimecodeSlot = row.Saved?.TimecodeSlot ?? 1,
             ExecutorPage = executor?.Page,
             ExecutorNumber = executor?.Number,
             TimecodeCommand = row.Saved?.TimecodeCommand ?? Ma2TimecodeCommand.Goto,
             IncludedTypeIds = IncludedTypeIds.ToList(),
-            SequenceName = row.Saved?.SequenceName
+            SequenceName = row.TypedMaName
         };
     }
 
@@ -158,6 +175,34 @@ public sealed class Ma2BatchPushModel
         }
 
         return messages;
+    }
+
+    /// <summary>Something about the names to tell the user. It never blocks the push.</summary>
+    public abstract record NameIssue
+    {
+        public sealed record SharedName(string MaName, int SongCount) : NameIssue;
+
+        public sealed record NoUsableName(string Song, string MaName) : NameIssue;
+
+        /// <summary>Cues with a name of which nothing can be sent.</summary>
+        public sealed record UnnamedCues(string Song, int CueCount) : NameIssue;
+    }
+
+    public IReadOnlyList<NameIssue> NameIssues()
+    {
+        var selected = SelectedRows;
+        var issues = new List<NameIssue>();
+        issues.AddRange(selected.GroupBy(row => row.MaName).Where(group => group.Count() > 1)
+            .Select(group => new NameIssue.SharedName(group.Key, group.Count())));
+        issues.AddRange(selected
+            .Where(row => row.TypedMaName is null && row.MaName == Ma2Name.Fallback(row.Slot) && row.Name != row.MaName)
+            .Select(row => new NameIssue.NoUsableName(row.Name, row.MaName)));
+        var types = IncludedTypeIds.ToList();
+        issues.AddRange(selected
+            .Select(row => new NameIssue.UnnamedCues(row.Name, Ma2CueTypeFilter.Cues(row.Cues, types)
+                .Count(cue => !string.IsNullOrWhiteSpace(cue.Name) && Ma2Name.CueText(cue.Name).Length == 0)))
+            .Where(issue => issue.CueCount > 0));
+        return issues;
     }
 
     public string HeaderText(string host) => string.Create(
@@ -237,7 +282,7 @@ public sealed class Ma2TargetForm
             ExecutorPage = saved?.ExecutorPage ?? 1,
             ExecutorNumber = saved?.ExecutorNumber ?? 1,
             TimecodeCommand = saved?.TimecodeCommand ?? Ma2TimecodeCommand.Goto,
-            SequenceName = saved?.SequenceName ?? Ma2Name.Sanitize(item.ResolvedName, sequenceSlot)
+            SequenceName = Ma2Name.SequenceName(saved?.SequenceName, item.ResolvedName, sequenceSlot)
         };
         form.IncludedTypeIds.UnionWith(saved?.IncludedTypeIds ?? []);
         return form;
