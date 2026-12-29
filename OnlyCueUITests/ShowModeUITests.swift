@@ -26,7 +26,7 @@ final class ShowModeUITests: OnlyCueUITestCase {
             "the cue list stays visible in Show mode"
         )
 
-        let shot = app.windows.firstMatch.screenshot()
+        let shot = app.windows.firstMatch.settledScreenshot()
         let attachment = XCTAttachment(screenshot: shot)
         attachment.name = "show-mode-readonly-cue-list"
         attachment.lifetime = .keepAlways

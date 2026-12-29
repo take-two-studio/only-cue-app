@@ -29,7 +29,8 @@ final class TransportControlsUITests: OnlyCueUITestCase {
             let transport = app.descendants(matching: .any)
                 .matching(identifier: "transportControls").firstMatch
             XCTAssertTrue(transport.appears(within: 15), "transport bar should render")
-            let gapBelow = app.windows.firstMatch.frame.maxY - transport.frame.maxY
+            let bottom = transport.settledFrame().maxY
+            let gapBelow = app.windows.firstMatch.frame.maxY - bottom
             XCTAssertLessThan(
                 gapBelow,
                 transport.frame.height,

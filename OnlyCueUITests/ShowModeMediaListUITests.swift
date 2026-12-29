@@ -35,7 +35,7 @@ final class ShowModeMediaListUITests: OnlyCueUITestCase {
             app.typeKey("3", modifierFlags: .command)
 
             XCTAssertTrue(name.disappears(within: 5), "Edit Media should close")
-            XCTAssertTrue(window.buttons["transportGo"].exists, "the window should be in Show mode")
+            XCTAssertTrue(window.buttons["transportGo"].appears(within: 5), "the window should be in Show mode")
             XCTAssertTrue(holds(for: 1) { row.staticTexts["Interlude.wav"].exists }, "the draft should not be saved")
         }
 

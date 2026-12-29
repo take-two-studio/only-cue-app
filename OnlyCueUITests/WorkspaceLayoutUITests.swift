@@ -123,7 +123,7 @@ final class WorkspaceLayoutUITests: OnlyCueUITestCase {
 
         app.buttons["editorModeSegment-lyric"].click()
         XCTAssertTrue(element(app, "module-lyrics").appears(within: 5))
-        XCTAssertTrue(media.exists, "hiding media in Cue mode leaves Lyric mode alone")
+        XCTAssertTrue(media.appears(within: 5), "hiding media in Cue mode leaves Lyric mode alone")
     }
 }
 

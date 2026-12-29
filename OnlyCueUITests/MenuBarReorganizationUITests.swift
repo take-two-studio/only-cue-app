@@ -139,8 +139,8 @@ final class MenuBarReorganizationUITests: OnlyCueUITestCase {
         viewBarItem.click()
         let viewMenu2 = viewBarItem.menus.firstMatch
         XCTAssertTrue(viewMenu2.appears(within: 3))
-        XCTAssertTrue(viewMenu2.menuItems[flippedVerb].exists, "Tempo Grid verb must flip to '\(flippedVerb)'.")
-        XCTAssertFalse(viewMenu2.menuItems[clickedVerb].exists)
+        XCTAssertTrue(viewMenu2.menuItems[flippedVerb].appears(within: 3), "Tempo Grid verb must flip to '\(flippedVerb)'.")
+        XCTAssertTrue(viewMenu2.menuItems[clickedVerb].disappears(within: 3))
 
         // Restore the original state so this toggle doesn't leak into later
         // tests / runs — the leakage that made this test brittle (#378).

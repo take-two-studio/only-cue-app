@@ -67,7 +67,7 @@ final class AudioSettingsScreenshotTests: XCTestCase {
     private func captureScreenshot(named name: String, window: XCUIElement? = nil) throws {
         let screenshot: XCUIScreenshot
         if let window, window.exists {
-            screenshot = window.screenshot()
+            screenshot = window.settledScreenshot()
         } else {
             screenshot = XCUIScreen.main.screenshot()
         }
