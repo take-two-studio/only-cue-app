@@ -83,6 +83,25 @@ final class ProgramAudioRingBufferTests: XCTestCase {
         XCTAssertEqual(ring.drain(frameCount: 2), [2, 2, 3, 3])
     }
 
+    /// The tap may deliver again before the device asks.
+    func test_reserve_isBuiltUpAgainAfterAFlush() {
+        let ring = ProgramAudioRingBuffer(capacityFrames: 16, reserveFrames: 2)
+        ring.push(interleavedStereo: [1, 1, 2, 2, 3, 3])
+        _ = ring.drain(frameCount: 2)
+        _ = ring.drain(frameCount: 2)
+        ring.flush()
+        ring.push(interleavedStereo: [4, 4, 5, 5])
+        XCTAssertEqual(ring.drain(frameCount: 2), [0, 0, 0, 0])
+        XCTAssertEqual(ring.drain(frameCount: 2), [4, 4, 5, 5])
+    }
+
+    /// However many frames the device asks for at a time.
+    func test_reserve_isNoLongerThanAsked() {
+        let ring = ProgramAudioRingBuffer(capacityFrames: 16, reserveFrames: 2)
+        ring.push(interleavedStereo: [1, 1, 2, 2, 3, 3])
+        XCTAssertEqual(ring.drain(frameCount: 4), [0, 0, 0, 0, 1, 1, 2, 2])
+    }
+
     func test_emptyPush_isNoOp() {
         let ring = ProgramAudioRingBuffer(capacityFrames: 4)
         ring.push(interleavedStereo: [])
