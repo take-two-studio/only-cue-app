@@ -129,26 +129,32 @@ final class LTCAudioOutputTests: XCTestCase {
     /// The routing may have been made for a larger device. Music must not end up on
     /// the timecode, or the console loses it.
     func test_programChannels_neverUseAnLTCChannel() {
-        var routing = LTCRoutingSettings(deviceUID: nil, channelRoles: [.trackLeft, .ltc, .trackLeft, .trackRight])
-        var channels = LTCAudioOutput.programChannels(routing, channelCount: 4)
-        XCTAssertEqual(channels.left, [0, 2])
-        XCTAssertEqual(channels.right, [3])
+        assertProgramChannels([.trackLeft, .ltc, .trackLeft, .trackRight], on: 4, left: [0, 2], right: [3])
+        // LTC is on the last channel there is, whether assigned or moved there.
+        assertProgramChannels([.trackLeft, .ltc, .trackLeft, .trackRight], on: 2, left: [0], right: [])
+        assertProgramChannels([.trackLeft, .trackRight, .ltc], on: 2, left: [0], right: [])
+    }
 
-        channels = LTCAudioOutput.programChannels(routing, channelCount: 2)
-        XCTAssertEqual(channels.left, [0])
-        XCTAssertEqual(channels.right, [])
+    func test_programChannels_keepTheOnesTheDeviceHas() {
+        let roles: [ChannelRole] = [.ltc, .trackLeft, .trackRight, .trackLeft, .trackRight]
+        assertProgramChannels(roles, on: 3, left: [1], right: [2])
+        assertProgramChannels([.ltc, .trackRight, .trackLeft], on: 2, left: [], right: [1])
+        // Nothing moves to a channel that was meant to be silent.
+        assertProgramChannels([.ltc, .trackLeft, .trackRight, .silent, .trackLeft], on: 4, left: [1], right: [2])
+    }
 
-        // Like LTC, music moves to the last channel there is, if that one is free.
-        routing = LTCRoutingSettings(deviceUID: nil, channelRoles: [.ltc, .silent, .trackLeft, .trackRight])
-        channels = LTCAudioOutput.programChannels(routing, channelCount: 2)
-        XCTAssertEqual(channels.left, [1])
-        XCTAssertEqual(channels.right, [], "one channel cannot carry both")
+    /// Or the song would not be heard at all: the player itself is muted.
+    func test_programChannels_moveASideThatHasNoneLeft_toTheLastChannel() {
+        assertProgramChannels([.ltc, .silent, .trackLeft, .trackRight], on: 2, left: [1], right: [])
+    }
 
-        // LTC itself moves to the last channel there is.
-        routing = LTCRoutingSettings(deviceUID: nil, channelRoles: [.trackLeft, .trackRight, .ltc])
-        channels = LTCAudioOutput.programChannels(routing, channelCount: 2)
-        XCTAssertEqual(channels.left, [0])
-        XCTAssertEqual(channels.right, [])
+    private func assertProgramChannels(
+        _ roles: [ChannelRole], on channelCount: Int, left: [Int], right: [Int], line: UInt = #line
+    ) {
+        let routing = LTCRoutingSettings(deviceUID: nil, channelRoles: roles)
+        let channels = LTCAudioOutput.programChannels(routing, channelCount: channelCount)
+        XCTAssertEqual(channels.left, left, "left", line: line)
+        XCTAssertEqual(channels.right, right, "right", line: line)
     }
 
     /// Runs the source in an engine without a device, and returns what each of the
