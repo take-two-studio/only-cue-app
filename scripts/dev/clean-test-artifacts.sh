@@ -42,7 +42,7 @@ if pgrep -x Xcode >/dev/null; then
   echo "clean-test-artifacts: Xcode is open, so its DerivedData was kept."
   exit 0
 fi
-# Left by verify-ui.sh: its results take 15 minutes to reproduce, and a passing
+# Left by verify-ui.sh: its results take 10 minutes to reproduce, and a passing
 # `make verify` shares the build they are in.
 if [ -e logs/keep-ui-build ]; then
   echo "clean-test-artifacts: kept DerivedData, which holds the last UI test results. Remove it with: make clean-tests"

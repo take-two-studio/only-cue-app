@@ -17,11 +17,14 @@ final class LyricsLaneEditingUITests: OnlyCueUITestCase {
         let lyricSegment = app.descendants(matching: .any).matching(identifier: "editorModeSegment-lyric").firstMatch
         XCTAssertTrue(lyricSegment.appears(within: 5))
         lyricSegment.click()
+        // The lane is there in Cue mode too, only not tall.
+        let inspector = app.descendants(matching: .any).matching(identifier: "lyricsInspectorPane").firstMatch
+        XCTAssertTrue(inspector.appears(within: 5), "the window should be in Lyric mode")
 
         let lane = app.descendants(matching: .any).matching(identifier: "lyricsLane").firstMatch
         XCTAssertTrue(lane.appears(within: 5), "the lyric lane should be present in Lyric mode")
 
-        let shot = app.windows.firstMatch.screenshot()
+        let shot = app.windows.firstMatch.settledScreenshot()
         let attachment = XCTAttachment(screenshot: shot)
         attachment.name = "lyric-mode-tall-lane"
         attachment.lifetime = .keepAlways

@@ -44,7 +44,7 @@ final class MSCReceiveUITests: OnlyCueUITestCase {
 
         let window = app.windows["MSC Monitor"]
         XCTAssertTrue(window.appears(within: 5))
-        XCTAssertTrue(window.staticTexts["Receiving is off — enable it in Settings → grandMA2."].exists)
+        XCTAssertTrue(window.staticTexts["Receiving is off — enable it in Settings → grandMA2."].appears(within: 5))
         XCTAssertFalse(window.buttons["mscMonitorClear"].isEnabled)
     }
 
@@ -57,7 +57,10 @@ final class MSCReceiveUITests: OnlyCueUITestCase {
         _ = try waitForSeedWindow(in: app)
         app.menuBars.menuBarItems["Tools"].click()
         app.menuItems["MSC Monitor…"].click()
-        XCTAssertTrue(app.windows["MSC Monitor"].appears(within: 5))
+        XCTAssertTrue(
+            waitUntil(within: 5) { app.focusedWindow.exists && app.focusedWindow.title == "MSC Monitor" },
+            "the monitor should be in front"
+        )
 
         app.typeKey("m", modifierFlags: [.command, .option])
         XCTAssertTrue(app.descendants(matching: .any)["miniPlayerBar"].appears(within: 5))

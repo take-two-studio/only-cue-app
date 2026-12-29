@@ -25,12 +25,14 @@ final class TempoGridOverlayScreenshotTests: XCTestCase {
             "a document window should open"
         )
 
+        XCTAssertTrue(app.focusedWindow.appears(within: 5), "the window should take the keyboard")
+
         // View → Show Tempo Grid (⇧⌘G in the default keymap).
         app.typeKey("g", modifierFlags: [.command, .shift])
 
         Foregrounding.activateRobustly(app)
         let screenshot = app.windows.firstMatch.appears(within: 2)
-            ? app.windows.firstMatch.screenshot()
+            ? app.windows.firstMatch.settledScreenshot()
             : XCUIScreen.main.screenshot()
         let attachment = XCTAttachment(screenshot: screenshot)
         attachment.name = "tempo-grid-toggle-baseline"

@@ -23,10 +23,11 @@ final class PlayheadClockHeaderUITests: OnlyCueUITestCase {
         XCTContext.runActivity(named: "The clock sits above the list") { _ in
             // Small tolerance for sub-pixel rendering and divider spacing.
             let tolerance: CGFloat = 2
+            let row = firstRow.settledFrame()
             XCTAssertLessThanOrEqual(
                 clock.frame.maxY,
-                firstRow.frame.minY + tolerance,
-                "Clock (maxY=\(clock.frame.maxY)) should render above row (minY=\(firstRow.frame.minY))."
+                row.minY + tolerance,
+                "Clock (maxY=\(clock.frame.maxY)) should render above row (minY=\(row.minY))."
             )
         }
 

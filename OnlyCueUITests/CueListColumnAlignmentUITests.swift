@@ -26,8 +26,8 @@ final class CueListColumnAlignmentUITests: OnlyCueUITestCase {
 
         // The NAME column: header left edge lines up with the name value's left edge.
         XCTAssertEqual(
-            rowName.frame.minX,
-            nameHeader.frame.minX,
+            rowName.settledFrame().minX,
+            nameHeader.settledFrame().minX,
             accuracy: 2.0,
             "the NAME header must line up with the row's name value"
         )

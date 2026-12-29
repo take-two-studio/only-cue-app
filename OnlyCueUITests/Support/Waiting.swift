@@ -52,11 +52,25 @@ extension XCUIElement {
     /// The frame once it has stopped changing.
     func settledFrame() -> CGRect {
         var settled = frame
-        _ = waitUntil(within: 5) {
+        let stopped = waitUntil(within: 5) {
             settled = frame
             return holds(for: 0.3) { frame == settled }
         }
+        XCTAssertTrue(stopped, "\(self) is still moving")
         return settled
+    }
+
+    /// A picture taken once drawing has finished, such as a waveform that fills in.
+    /// Something that never rests, like a blinking caret, costs the full 5 s.
+    func settledScreenshot() -> XCUIScreenshot {
+        var last = screenshot()
+        _ = waitUntil(within: 5) {
+            let earlier = last.pngRepresentation
+            Thread.sleep(forTimeInterval: 0.3)
+            last = screenshot()
+            return last.pngRepresentation == earlier
+        }
+        return last
     }
 
     func staysAbsent(for duration: TimeInterval) -> Bool {

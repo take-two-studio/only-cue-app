@@ -186,7 +186,7 @@ final class DocumentViewModeScreenshotTests: XCTestCase {
     private func captureScreenshot(named name: String, window: XCUIElement? = nil) throws {
         let screenshot: XCUIScreenshot
         if let window, window.appears(within: 2) {
-            screenshot = window.screenshot()
+            screenshot = window.settledScreenshot()
         } else {
             screenshot = XCUIScreen.main.screenshot()
         }
