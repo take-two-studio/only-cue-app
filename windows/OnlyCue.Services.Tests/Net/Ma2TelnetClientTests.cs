@@ -350,28 +350,46 @@ public sealed class Ma2TelnetClientTests
         await client.DisconnectAsync();
     }
 
-    [Theory]
-    [InlineData(0, "\0\0\0")] // the second half of the greeting is late
-    [InlineData(0.3, "")] // all of it is
-    public async Task LateGreeting_IsNotTakenForTheLogin(double delay, string pause)
+    private static readonly string Greeting = $"Logged in as User 'guest'{Prompt}\0\0\0Please login !\r{Prompt}";
+
+    [Fact]
+    public async Task AGreetingInTwoParts_IsReadCompletely_HoweverLongTheGap()
     {
         await using var fixture = new TelnetFixture(
-            line => line.StartsWith("login", StringComparison.Ordinal)
-                ? $"\0\0Executing : {line}\n\rLogged in as User 'administrator'{Prompt}"
-                : $"Executing : {line}{Prompt}",
-            bannerDelay: TimeSpan.FromSeconds(delay),
-            banner: $"Logged in as User 'guest'{Prompt}{pause}Please login !\r{Prompt}");
-        var client = new Ma2TelnetClient(new Ma2TelnetConfiguration("127.0.0.1", fixture.Port)
-        {
-            BannerTimeout = TimeSpan.FromSeconds(0.1),
-            BannerSettle = TimeSpan.FromSeconds(0.05),
-            Settle = TimeSpan.FromSeconds(0.05)
-        });
+            line => $"\0\0Executing : {line}\n\rLogged in as User 'administrator'{Prompt}", banner: Greeting);
+        var client = Client(fixture.Port); // calls it quiet after 0.05 s
         await client.ConnectAsync().WaitAsync(Bound);
 
         await client.LoginAsync("administrator", "admin").WaitAsync(Bound);
 
         Assert.StartsWith("Executing : one", await client.SendAsync("one").WaitAsync(Bound), StringComparison.Ordinal);
+        await client.DisconnectAsync();
+    }
+
+    [Fact]
+    public async Task AGreetingAfterTheLogin_IsNotTakenForItsAnswer()
+    {
+        await using var fixture = new TelnetFixture(
+            line => $"Executing : {line}\n\rno login{Prompt}", bannerDelay: TimeSpan.FromSeconds(0.4), banner: Greeting);
+        var client = new Ma2TelnetClient(new Ma2TelnetConfiguration("127.0.0.1", fixture.Port) { BannerTimeout = TimeSpan.FromSeconds(0.1) });
+        await client.ConnectAsync().WaitAsync(Bound);
+
+        var error = await Assert.ThrowsAsync<Ma2TelnetException>(() => client.LoginAsync("administrator", "admin").WaitAsync(Bound));
+
+        Assert.Equal(Ma2TelnetFailureKind.LoginRejected, error.Failure.Kind);
+        await client.DisconnectAsync();
+    }
+
+    [Fact]
+    public async Task EndlessTextAfterAPrompt_DoesNotHoldThePushForever()
+    {
+        var chatter = string.Concat(Enumerable.Repeat("\0More text", 200)); // for 20 s
+        await using var fixture = new TelnetFixture(line => $"Executing : {line}{Prompt}{(line == "chatty" ? "Text" + chatter : "")}");
+        var client = new Ma2TelnetClient(new Ma2TelnetConfiguration("127.0.0.1", fixture.Port) { PromptTimeout = TimeSpan.FromSeconds(1) });
+        await client.ConnectAsync().WaitAsync(Bound);
+        await client.SendAsync("one").WaitAsync(Bound);
+
+        Assert.StartsWith("Executing : chatty", await client.SendAsync("chatty").WaitAsync(Bound), StringComparison.Ordinal);
         await client.DisconnectAsync();
     }
 
