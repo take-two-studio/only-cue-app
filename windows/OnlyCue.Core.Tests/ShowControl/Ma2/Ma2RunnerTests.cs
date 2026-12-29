@@ -173,7 +173,7 @@ public sealed class Ma2PushRunnerTests
     public async Task RunCommands_Connects_Logins_SendsEachCommand_InOrder()
     {
         var transport = new MockTransport();
-        var runner = new Ma2PushRunner(transport, interCommandDelay: TimeSpan.Zero);
+        var runner = new Ma2PushRunner(transport);
 
         await runner.RunAsync(["Delete Sequence 900 /nc", "Label Sequence 900 \"X\""], "1.2.3.4", "administrator", "admin");
 
@@ -192,7 +192,7 @@ public sealed class Ma2PushRunnerTests
     public async Task RunCommands_StopsOnFirstConsoleError_AndDisconnects()
     {
         var transport = new MockTransport { FailOnCommand = "Assign Sequence 900 At Exec 1.15" };
-        var runner = new Ma2PushRunner(transport, interCommandDelay: TimeSpan.Zero);
+        var runner = new Ma2PushRunner(transport);
 
         await runner.RunAsync(
             ["Delete Sequence 900 /nc", "Assign Sequence 900 At Exec 1.15", "Label Sequence 900 \"X\""], "h", "u", "p");
@@ -207,7 +207,7 @@ public sealed class Ma2PushRunnerTests
     public async Task PlanRun_WithoutAnUploader_FailsTheFirstStep()
     {
         var transport = new MockTransport();
-        var runner = new Ma2PushRunner(transport, interCommandDelay: TimeSpan.Zero);
+        var runner = new Ma2PushRunner(transport);
 
         await runner.RunAsync(Plan(), "h", "u", "p");
 
@@ -219,7 +219,7 @@ public sealed class Ma2PushRunnerTests
     [Fact]
     public async Task StateChanges_RaiseChanged()
     {
-        var runner = new Ma2PushRunner(new MockTransport(), interCommandDelay: TimeSpan.Zero);
+        var runner = new Ma2PushRunner(new MockTransport());
         var changes = 0;
         runner.Changed += (_, _) => changes++;
         await runner.RunAsync(["Delete Sequence 1 /nc"], "h", "u", "p");

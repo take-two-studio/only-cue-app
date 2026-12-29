@@ -196,11 +196,102 @@ public sealed class Ma2TelnetClientTests
         await client.DisconnectAsync();
     }
 
+    /// <summary>How onPC 3.9 ends every answer (#766).</summary>
+    private const string Prompt = "\n\r\r [Channel]>\u001b[K";
+
+    /// <summary>Waits so long without a prompt that a test which needs them fails its bound.</summary>
+    private static Ma2TelnetClient PatientClient(int port) => new(new Ma2TelnetConfiguration("127.0.0.1", port)
+    {
+        BannerSettle = TimeSpan.FromSeconds(0.25),
+        FirstByteTimeout = TimeSpan.FromSeconds(30),
+        Settle = TimeSpan.FromSeconds(30)
+    });
+
+    [Fact]
+    public async Task Prompt_EndsTheWait()
+    {
+        await using var fixture = new TelnetFixture(line => $"Executing : {line}{Prompt}");
+        var client = PatientClient(fixture.Port);
+        await client.ConnectAsync().WaitAsync(Bound);
+
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        for (var cue = 1; cue <= 100; cue++)
+        {
+            Assert.Contains($"Cue {cue} ", await client.SendAsync($"Store Sequence 1 Cue {cue} /nc").WaitAsync(Bound), StringComparison.Ordinal);
+        }
+
+        // Polling every 20 ms would already take longer.
+        Assert.True(clock.Elapsed < TimeSpan.FromSeconds(1.5), clock.Elapsed.ToString());
+        Assert.Equal(100, fixture.ReceivedLines.Count);
+        await client.DisconnectAsync();
+    }
+
+    [Fact]
+    public async Task Prompt_InTwoParts_DoesNotLeakIntoTheNextResponse()
+    {
+        await using var fixture = new TelnetFixture(line => $"Executing : {line}\n\r\r [Channel]>\0\u001b[K");
+        var client = PatientClient(fixture.Port);
+        await client.ConnectAsync().WaitAsync(Bound);
+
+        await client.SendAsync("one").WaitAsync(Bound);
+        Assert.StartsWith("Executing : two", await client.SendAsync("two").WaitAsync(Bound), StringComparison.Ordinal);
+        await client.DisconnectAsync();
+    }
+
+    [Fact]
+    public async Task AnEchoThatLooksLikeAPrompt_DoesNotEndTheWait()
+    {
+        await using var fixture = new TelnetFixture(line => $"Executing : {line}\0\n\rError #13: ILLEGAL NAME{Prompt}");
+        var client = PatientClient(fixture.Port);
+        await client.ConnectAsync().WaitAsync(Bound);
+
+        var error = await Assert.ThrowsAsync<Ma2TelnetException>(() => client.SendAsync("Label Sequence 1 [Channel]>").WaitAsync(Bound));
+
+        Assert.Contains("Error #13", error.Failure.Text, StringComparison.Ordinal);
+        await client.DisconnectAsync();
+    }
+
+    [Fact]
+    public async Task Greeting_WithTwoPrompts_IsDrainedCompletely()
+    {
+        // onPC greets with "Logged in as User 'guest'", a prompt, "Please login !" and another one.
+        await using var fixture = new TelnetFixture(
+            line => $"Executing : {line}\n\rLogged in as User 'administrator'{Prompt}",
+            banner: $"Logged in as User 'guest'{Prompt}\0Please login !\r{Prompt}");
+        var client = PatientClient(fixture.Port);
+        await client.ConnectAsync().WaitAsync(Bound);
+
+        await client.LoginAsync("administrator", "admin").WaitAsync(Bound);
+        Assert.Contains("second", await client.SendAsync("second").WaitAsync(Bound), StringComparison.Ordinal);
+        await client.DisconnectAsync();
+    }
+
+    [Fact]
+    public async Task WithoutAPrompt_CommandsStayAsFarApartAsBefore()
+    {
+        var times = new List<TimeSpan>();
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        await using var fixture = new TelnetFixture(line =>
+        {
+            times.Add(clock.Elapsed);
+            return $"Executing : {line}\r\n";
+        });
+        // The default timings: 0.3 s until quiet, and the runners' former 0.3 s in between.
+        var client = new Ma2TelnetClient(new Ma2TelnetConfiguration("127.0.0.1", fixture.Port));
+        await client.ConnectAsync().WaitAsync(Bound);
+
+        await client.SendAsync("one").WaitAsync(Bound);
+        await client.SendAsync("two").WaitAsync(Bound);
+
+        Assert.InRange((times[1] - times[0]).TotalSeconds, 0.55, 2);
+        await client.DisconnectAsync();
+    }
+
     [Fact]
     public async Task RunnerOverTheRealClient_PushesEveryCommand()
     {
         await using var fixture = new TelnetFixture(line => line.StartsWith("login", StringComparison.Ordinal) ? "Logged in as User 'administrator'\r\n" : null);
-        var runner = new Ma2PushRunner(Client(fixture.Port), interCommandDelay: TimeSpan.Zero);
+        var runner = new Ma2PushRunner(Client(fixture.Port));
 
         await runner.RunAsync(["Delete Sequence 9 /nc", "Label Sequence 9 \"X\""], "127.0.0.1", "administrator", "admin").WaitAsync(Bound);
 
