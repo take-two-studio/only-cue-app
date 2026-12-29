@@ -7,7 +7,8 @@ struct ItemListPane: View {
     /// Not observed: only a click asks whether a song is playing.
     let engine: PlayerEngine
     let editorMode: EditorMode
-    let onDropURLs: ([URL]) -> Void
+    /// Returns whether the files were accepted.
+    let onDropURLs: ([URL]) -> Bool
 
     /// Gates the per-clip "Mute LTC" context-menu item to when LTC routing is on
     /// (#663). Observing the singleton keeps the menu in sync with Preferences.
@@ -29,11 +30,7 @@ struct ItemListPane: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(DS.Color.panel)
         .accessibilityIdentifier("itemListPane")
-        .dropDestination(for: URL.self) { urls, _ in
-            guard !urls.isEmpty, !isReadOnly else { return false }
-            onDropURLs(urls)
-            return true
-        }
+        .dropDestination(for: URL.self) { urls, _ in onDropURLs(urls) }
         // Closes an open Edit Media and drops its draft.
         .onChange(of: editorMode) { if isReadOnly { editingItemID = nil } }
         .sheet(item: editingItemBinding) { editing in

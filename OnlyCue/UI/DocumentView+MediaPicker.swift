@@ -10,7 +10,6 @@ extension DocumentView {
     func handlePickerResult(_ result: Result<[URL], Error>) {
         switch result {
         case .success(let urls):
-            guard !urls.isEmpty else { return }
             importURLs(urls)
         case .failure(let error):
             pendingAlert = .unsupported(error.localizedDescription)
@@ -53,10 +52,12 @@ extension DocumentView {
         }
     }
 
-    /// Checks the mode here too: the file picker can still be open when the
-    /// window enters Show mode (#912).
-    func importURLs(_ urls: [URL]) {
-        guard !editorMode.isReadOnly else { return }
+    /// Every import ends here, so this is where Show mode refuses it, including
+    /// from a file picker that was already open (#912).
+    /// - Returns: Whether the files were accepted, which is what a drop reports.
+    @discardableResult
+    func importURLs(_ urls: [URL]) -> Bool {
+        guard !urls.isEmpty, !editorMode.isReadOnly else { return false }
         Task { @MainActor in
             do {
                 try await MediaImporter.importMedia(
@@ -71,6 +72,7 @@ extension DocumentView {
                 pendingAlert = .unsupported(error.localizedDescription)
             }
         }
+        return true
     }
 
     private func unsupportedMessage(_ filenames: [String]) -> String {

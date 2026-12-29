@@ -7,6 +7,7 @@ final class ShowModeMediaListUITests: OnlyCueUITestCase {
     /// When the user switches to Show mode
     /// Then an open Edit Media closes without saving
     /// And no command that changes the media list is available
+    /// And clicking another song switches to it only while nothing is playing
     func test_showMode_locksTheMediaList() throws {
         let app = launchApp(seed: .mediaColorTags)
         let window = try waitForSeedWindow(in: app)
@@ -34,7 +35,7 @@ final class ShowModeMediaListUITests: OnlyCueUITestCase {
             app.typeKey("3", modifierFlags: .command)
 
             XCTAssertTrue(name.waitForNonExistence(timeout: 5), "Edit Media should close")
-            XCTAssertTrue(window.buttons["transportGo"].waitForExistence(timeout: 5), "the window should be in Show mode")
+            XCTAssertTrue(window.buttons["transportGo"].exists, "the window should be in Show mode")
             XCTAssertTrue(row.staticTexts["Interlude.wav"].exists, "the draft should not be saved")
         }
 
@@ -49,22 +50,17 @@ final class ShowModeMediaListUITests: OnlyCueUITestCase {
             )
             checkImportMenuItem(in: app, isEnabled: false)
         }
+
+        // Last, because it changes the active song.
+        XCTContext.runActivity(named: "A click switches songs only while paused") { _ in
+            checkClickingAnotherSong(row, in: window)
+        }
     }
 
-    /// Given a song playing in Show mode
-    /// When the user clicks another song
-    /// Then the first one keeps playing
-    /// And clicking the same song again while paused switches to it
-    func test_showMode_clickingAnotherSong_waitsUntilPaused() throws {
-        let app = launchApp(seed: .mediaColorTags)
-        let window = try waitForSeedWindow(in: app)
+    private func checkClickingAnotherSong(_ other: XCUIElement, in window: XCUIElement) {
         let clock = window.descendants(matching: .any)["module-clock"].firstMatch
-        XCTAssertTrue(clock.staticTexts["Opening.wav"].waitForExistence(timeout: 15), "the first song should be active")
-        app.typeKey("3", modifierFlags: .command)
-        XCTAssertTrue(window.buttons["transportGo"].waitForExistence(timeout: 5), "the window should be in Show mode")
-
+        XCTAssertTrue(clock.staticTexts["Opening.wav"].exists, "the first song should be active")
         let play = window.buttons["transportPlayPause"]
-        let other = window.descendants(matching: .any).matching(identifier: "itemRow").element(boundBy: 1)
         play.click()
         other.click()
 
