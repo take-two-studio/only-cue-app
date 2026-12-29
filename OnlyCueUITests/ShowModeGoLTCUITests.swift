@@ -44,13 +44,6 @@ final class ShowModeGoLTCUITests: OnlyCueUITestCase {
         return element.label.isEmpty ? (element.value as? String ?? "") : element.label
     }
 
-    /// Polls until the readout's seconds field reaches `prefix` (e.g. `00:00:03`),
-    /// which is fps-independent. Returns false on timeout. Preferred over a fixed
-    /// sleep so a slow load/seek extends the wait instead of flaking.
-    private func waitForReadoutPrefix(_ app: XCUIApplication, _ prefix: String, timeout: TimeInterval) -> Bool {
-        waitUntil(within: timeout) { readout(app).hasPrefix(prefix) }
-    }
-
     /// The seeded cue times (`three-cues-2-12-24`), and the framerate the readout
     /// is rendered at. No seed overrides `ProjectTimecodeSettings.default`, so the
     /// `FF` field is thirtieths of a second and the readout parses exactly.
@@ -144,7 +137,7 @@ final class ShowModeGoLTCUITests: OnlyCueUITestCase {
         XCTAssertTrue(readout(app).hasPrefix("00:00:00"), "playhead should start at zero, was \(readout(app))")
         go.click()
         XCTAssertTrue(
-            waitForReadoutPrefix(app, "00:00:02", timeout: 5),
+            waitUntil(within: 5) { readout(app).hasPrefix("00:00:02") }, // the prefix holds at any frame rate
             "GO from a stopped state should seek to the first cue (2s); readout was \(readout(app))"
         )
 

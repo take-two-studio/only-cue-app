@@ -34,7 +34,6 @@ final class TimecodeRateChangeUITests: OnlyCueUITestCase {
     }
 
     private func expect(_ element: XCUIElement, _ value: String, line: UInt = #line) {
-        let matches = waitUntil(within: 5) { element.exists && element.value as? String == value }
-        XCTAssertTrue(matches, "expected \(value), got \(element.value ?? "nil")", line: line)
+        XCTAssertTrue(element.shows(value, within: 5), "expected \(value), got \(element.value ?? "nil")", line: line)
     }
 }

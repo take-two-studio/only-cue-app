@@ -39,7 +39,7 @@ final class CueGroupDragUITests: OnlyCueUITestCase {
     func test_rowClick_succeedsViaCoordinateTap() throws {
         let app = launchWithSeed(.threeCuesAt1And3And6)
 
-        _ = try Self.waitForMarkers(in: app, count: 3)
+        XCTAssertTrue(waitUntil(within: 15) { Self.sortedMarkers(in: app).count >= 3 }, "the cue markers should appear")
         let rows = Self.sortedCueRows(in: app)
         XCTAssertEqual(rows.count, 3)
 
@@ -102,18 +102,6 @@ final class CueGroupDragUITests: OnlyCueUITestCase {
     static func seedWindow(in app: XCUIApplication) -> XCUIElement? {
         let windows = app.windows.allElementsBoundByIndex
         return windows.first { $0.title.hasPrefix("seed-") }
-    }
-
-    /// Waits for `count` markers to appear and returns them sorted by x.
-    /// Throws if they never appear within the timeout.
-    static func waitForMarkers(in app: XCUIApplication, count: Int, timeout: TimeInterval = 15) throws -> [XCUIElement] {
-        var markers: [XCUIElement] = []
-        let found = waitUntil(within: timeout) {
-            markers = sortedMarkers(in: app)
-            return markers.count >= count
-        }
-        guard found else { throw XCTestError(.failureWhileWaiting) }
-        return Array(markers.prefix(count))
     }
 
     /// Clicks a cue row via its coordinate center, bypassing the standard

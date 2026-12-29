@@ -31,6 +31,10 @@ extension XCUIElement {
         waitUntil(within: timeout) { !exists }
     }
 
+    func shows(_ text: String, within timeout: TimeInterval) -> Bool {
+        waitUntil(within: timeout) { exists && value as? String == text }
+    }
+
     func staysAbsent(for duration: TimeInterval) -> Bool {
         holds(for: duration) { !exists }
     }
