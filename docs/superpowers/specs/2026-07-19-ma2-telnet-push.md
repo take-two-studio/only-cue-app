@@ -76,6 +76,10 @@ sync with OnlyCue playback with no manual programming beyond lighting content.
   offending cues ("3 cues unnumbered — number them or exclude their type").
   No renumbering, no auto-fill: OnlyCue and MA2 cue numbers must match so
   called cues agree across both.
+  **Update (#763, #917):** missing numbers are now filled in first, and the same numbers are
+  written to the document when the push or the plugin export goes ahead. Existing numbers
+  never change, duplicates still block, and Show mode still blocks missing numbers for a
+  single song. The macOS plugin export follows in #960.
 - **Failure handling**: stop on first error, show which step failed and the
   console's text response. No rollback — every push starts from delete +
   rebuild, so the operation is idempotent and re-pushing after fixing the
