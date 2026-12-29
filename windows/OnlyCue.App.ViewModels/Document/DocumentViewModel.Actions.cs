@@ -16,7 +16,7 @@ public sealed partial class DocumentViewModel
         {
             case KeymapAction.ImportMedia:
                 await MediaLibrary.ImportAsync();
-                return true;
+                return !IsShowMode;
             case KeymapAction.ExportCues:
                 RequestSheet(SheetKind.ExportCues);
                 return true;
