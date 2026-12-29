@@ -45,7 +45,10 @@ public sealed class SingleInstanceTests
         using var first = Claim();
         var names = Enumerable.Range(0, 10).Select(i => $"{i}.cuelist").ToList();
 
-        var claims = await Task.WhenAll(names.Select(name => Task.Run(() => Claim(name))));
+        // A thread each: Claim blocks, and ten blocked pool threads would leave none for the
+        // first copy to answer on. Real launches are separate processes.
+        var claims = await Task.WhenAll(names.Select(name =>
+            Task.Factory.StartNew(() => Claim(name), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default)));
 
         Assert.All(claims, Assert.Null);
         var received = new List<string>();
