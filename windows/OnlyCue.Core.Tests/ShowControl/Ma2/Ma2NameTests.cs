@@ -18,8 +18,8 @@ public sealed class Ma2NameTests
     [InlineData("Катюша", "Катюша")] // no ASCII at all, but shown
     [InlineData("Cafe\u0301 Set", "Cafe Set")] // a file name from a Mac, as macOS sends it
     [InlineData("周杰倫 × 五月天", "OnlyCue 12")]
-    [InlineData("周杰倫 × Mayday", "Mayday")]
-    [InlineData("Jay × Mayday", "Jay x Mayday")]
+    [InlineData("周杰倫 × Mayday", "x Mayday")]
+    [InlineData("Jay (Live) × Mayday", "Jay (Live) x Mayday")]
     [InlineData("\ufffd\ufffd - \ufffd", "OnlyCue 12")]
     [InlineData("Don’t Stop – Live", "Don't Stop - Live")]
     [InlineData("!?", "OnlyCue 12")]
@@ -35,7 +35,7 @@ public sealed class Ma2NameTests
     [InlineData("晴天", "晴天", "OnlyCue 12")]
     [InlineData("  ", "Song", "Song")]
     [InlineData(null, "Song", "Song")]
-    [InlineData("OnlyCue 12", "Катюша", "Катюша")] // the default that 0.32 saved
+    [InlineData("OnlyCue 12", "Song", "OnlyCue 12")]
     public void SequenceName_PrefersAUsableTypedName(string? typed, string song, string expected) =>
         Assert.Equal(expected, Ma2Name.SequenceName(typed, song, 12));
 
@@ -53,6 +53,8 @@ public sealed class Ma2NameTests
     [InlineData("Verse→Chorus～Out −3", "Verse Chorus-Out -3")]
     [InlineData("Chorus〜Out, don´t", "Chorus-Out, don't")]
     [InlineData("副歌 × 主歌", "")]
+    [InlineData("副歌 (×2)", "(x2)")]
+    [InlineData("Beyoncé × Катя", "Beyoncé x Катя")]
     [InlineData("\ufffd - \ud83c \ufffe", "")]
     [InlineData("Don’t “stop” – go", "Don't stop - go")]
     [InlineData("Intro，Verse…Chorus（x2）", "Intro Verse Chorus x2")]
@@ -257,6 +259,22 @@ public sealed class Ma2BatchMaNameTests
 
         Assert.Equal("Катюша", Model(song).Rows[0].MaName);
         Assert.Equal("Катюша", Ma2TargetForm.From(song).SequenceName);
+    }
+
+    [Fact]
+    public void TypedFallbackName_IsKept()
+    {
+        var saved = Song("Live");
+        saved.Ma2PushTarget = Target(5, sequenceName: "OnlyCue 5");
+        var model = Model(saved, Song("Encore"));
+        Assert.Equal("OnlyCue 5", model.Rows[0].MaName);
+
+        model.Rows[1].MaName = "OnlyCue 7";
+        model.Rows[1].SlotText = "7";
+
+        var item = Song("Encore");
+        Assert.Equal("OnlyCue 7", model.Rows[1].MaName);
+        Assert.Equal("OnlyCue 7", Ma2PushRequestBuilder.ResolvedSequenceName(item, model.Target(model.Rows[1])));
     }
 
     [Fact]
