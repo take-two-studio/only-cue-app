@@ -214,6 +214,115 @@ public sealed class DocumentViewModelTests : IDisposable
         Assert.Equal(vm.Model.Items[1].Id, vm.Model.ActiveItemId);
     }
 
+    // MARK: - The gap between two songs (#941)
+
+    public enum SongChange
+    {
+        AutoNext,
+        NextSong,
+        PreviousSong
+    }
+
+    /// <summary>Four songs, the second one just ended, in Show mode. The load of the
+    /// next one waits for the returned gate.</summary>
+    private async Task<(DocumentViewModel Vm, TaskCompletionSource Gate, Task Change)> StartSongChange(SongChange change)
+    {
+        var document = DocumentWithItems("a.wav", "b.wav", "c.wav", "d.wav");
+        document.Model.ActiveItemId = document.Model.Items[1].Id;
+        document.Model.PlaybackMode = PlaybackMode.AutoNext;
+        var vm = MakeVm(document);
+        await vm.ReloadActiveAsync();
+        vm.EditorMode = EditorModeKind.Show;
+        var gate = _engine.LoadGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var running = change == SongChange.AutoNext
+            ? vm.HandleMediaEndedAsync()
+            : vm.StepSongAsync(forward: change == SongChange.NextSong);
+        return (vm, gate, running);
+    }
+
+    [Theory]
+    [InlineData(SongChange.AutoNext, 2)]
+    [InlineData(SongChange.NextSong, 2)]
+    [InlineData(SongChange.PreviousSong, 0)]
+    public async Task ShowMode_WhileTheNextSongLoads_IgnoresAnotherSong(SongChange change, int expected)
+    {
+        var (vm, gate, running) = await StartSongChange(change);
+        using var _ = vm;
+        Assert.False(_engine.IsPlaying);
+
+        // Not awaited yet: a click that switches songs would wait for the gate.
+        var click = vm.MediaLibrary.ActivateAsync(vm.MediaLibrary.Rows[3]);
+        gate.SetResult();
+        await Task.WhenAll(running, click).WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Equal(vm.Model.Items[expected].Id, vm.Model.ActiveItemId);
+        Assert.Equal(Path.Combine(_dir, vm.Model.Items[expected].Media.DisplayName), _engine.LoadedPath);
+        Assert.True(_engine.IsPlaying);
+    }
+
+    [Fact]
+    public async Task CueMode_WhileTheNextSongLoads_SwitchesSongs()
+    {
+        var (vm, gate, _) = await StartSongChange(SongChange.NextSong);
+        using var disposed = vm;
+        vm.EditorMode = EditorModeKind.Cue;
+        gate.SetResult();
+
+        await vm.MediaLibrary.ActivateAsync(vm.MediaLibrary.Rows[3]);
+
+        Assert.Equal(vm.Model.Items[3].Id, vm.Model.ActiveItemId);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ShowMode_AfterTheNextSongFailsToLoad_AnotherSongCanBeChosen(bool isMissing)
+    {
+        if (isMissing)
+        {
+            _resolver.Missing.Add("c.wav");
+        }
+
+        var (vm, gate, running) = await StartSongChange(SongChange.NextSong);
+        using var _ = vm;
+        gate.TrySetException(new IOException("cannot be read"));
+        await running;
+        _engine.LoadGate = null;
+
+        await vm.MediaLibrary.ActivateAsync(vm.MediaLibrary.Rows[3]);
+
+        Assert.Equal(vm.Model.Items[3].Id, vm.Model.ActiveItemId);
+    }
+
+    [Fact]
+    public async Task ShowMode_WhenTheNextSongIsPausedAgain_AnotherSongCanBeChosen()
+    {
+        // The song plays before its waveform is drawn, which can take much longer.
+        var (vm, gate, _) = await StartSongChange(SongChange.NextSong);
+        using var disposed = vm;
+        var waveform = _waveforms.Gate = new TaskCompletionSource();
+        gate.SetResult();
+        await WaitFor(() => _engine.IsPlaying);
+        _engine.Pause();
+
+        _engine.LoadGate = null;
+        var activating = vm.MediaLibrary.ActivateAsync(vm.MediaLibrary.Rows[3]);
+        waveform.SetResult();
+        await activating;
+
+        Assert.Equal(vm.Model.Items[3].Id, vm.Model.ActiveItemId);
+    }
+
+    private static async Task WaitFor(Func<bool> condition)
+    {
+        for (var i = 0; i < 200 && !condition(); i++)
+        {
+            await Task.Delay(10);
+        }
+
+        Assert.True(condition());
+    }
+
     [Theory]
     [InlineData(EditorModeKind.Show, false)]
     [InlineData(EditorModeKind.Cue, true)]
