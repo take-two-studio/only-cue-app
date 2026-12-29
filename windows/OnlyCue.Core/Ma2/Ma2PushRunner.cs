@@ -14,7 +14,7 @@ public interface IMa2PushTransport
     Task LoginAsync(string username, string password, CancellationToken cancellationToken = default);
 
     /// <summary>Sends one command line; returns the console's response text, or
-    /// <c>""</c> when it stays silent. Returns once the console can take the next one: its
+    /// <c>""</c> when it is one that stays silent. Returns once the console can take the next one: its
     /// telnet remote drops lines that come too fast.</summary>
     Task<string> SendAsync(string command, CancellationToken cancellationToken = default);
 
