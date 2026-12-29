@@ -31,6 +31,10 @@ public sealed record Ma2TelnetConfiguration(string Host, int Port = Ma2Connectio
     /// because MA2's telnet remote can drop lines that come too fast, and nothing says that
     /// it is ready (#766).</summary>
     public TimeSpan Settle { get; init; } = TimeSpan.FromSeconds(0.6);
+
+    /// <summary>How long a console that has shown its prompt may take for one command. After
+    /// that the session fails: its late answer would be taken for the next command's.</summary>
+    public TimeSpan PromptTimeout { get; init; } = TimeSpan.FromSeconds(30);
 }
 
 /// <summary>
@@ -56,6 +60,7 @@ public sealed class Ma2TelnetClient(Ma2TelnetConfiguration configuration) : IMa2
     private NetworkStream? _stream;
     private InboundBuffer _inbound = new();
     private CancellationTokenSource? _receiveStop;
+    private bool _hasPrompt;
 
     public async Task ConnectAsync(CancellationToken cancellationToken = default)
     {
@@ -89,6 +94,7 @@ public sealed class Ma2TelnetClient(Ma2TelnetConfiguration configuration) : IMa2
         _client = client;
         _stream = client.GetStream();
         _inbound = new InboundBuffer();
+        _hasPrompt = false;
         _receiveStop = new CancellationTokenSource();
         _ = ReceiveLoopAsync(_stream, _inbound, _receiveStop.Token);
 
@@ -99,7 +105,7 @@ public sealed class Ma2TelnetClient(Ma2TelnetConfiguration configuration) : IMa2
         try
         {
             // The banner holds two prompts, so only quiet tells that it is over.
-            await AwaitInboundAsync(_inbound, configuration.BannerTimeout, configuration.BannerSettle, untilPrompt: false, cancellationToken);
+            await AwaitQuietAsync(_inbound, configuration.BannerTimeout, configuration.BannerSettle, cancellationToken);
         }
         catch (Ma2TelnetException)
         {
@@ -111,7 +117,9 @@ public sealed class Ma2TelnetClient(Ma2TelnetConfiguration configuration) : IMa2
 
     public async Task LoginAsync(string username, string password, CancellationToken cancellationToken = default)
     {
-        var response = await SendAsync($"login \"{username}\" \"{password}\"", cancellationToken);
+        // The console repeats the command, with the name in double quotes. A late greeting has a
+        // prompt and "Logged in as User 'guest'", but not that.
+        var response = await SendAsync($"login \"{username}\" \"{password}\"", $"\"{username}\"", cancellationToken);
         if (!response.Contains("logged in", StringComparison.OrdinalIgnoreCase))
         {
             // The credentials are grandMA2's published defaults (#690): surface
@@ -122,7 +130,11 @@ public sealed class Ma2TelnetClient(Ma2TelnetConfiguration configuration) : IMa2
 
     /// <summary>Sends one CRLF-terminated command line and returns the console's
     /// response (trimmed), or <c>""</c> when the console stays silent.</summary>
-    public async Task<string> SendAsync(string command, CancellationToken cancellationToken = default)
+    public Task<string> SendAsync(string command, CancellationToken cancellationToken = default) =>
+        SendAsync(command, string.Empty, cancellationToken);
+
+    /// <param name="answerContains">Tells the answer from text that was still under way.</param>
+    private async Task<string> SendAsync(string command, string answerContains, CancellationToken cancellationToken)
     {
         if (_stream is not { } stream)
         {
@@ -145,7 +157,7 @@ public sealed class Ma2TelnetClient(Ma2TelnetConfiguration configuration) : IMa2
             inbound.Fail(error.Message);
         }
 
-        if (!await AwaitInboundAsync(inbound, configuration.FirstByteTimeout, configuration.Settle, untilPrompt: true, cancellationToken))
+        if (!await AwaitAnswerAsync(inbound, answerContains, cancellationToken))
         {
             return string.Empty;
         }
@@ -184,31 +196,62 @@ public sealed class Ma2TelnetClient(Ma2TelnetConfiguration configuration) : IMa2
         return Task.CompletedTask;
     }
 
-    /// <summary>Waits for the first inbound byte, then for the prompt or for
-    /// <paramref name="settle"/> of quiet after the last byte. <c>false</c> when nothing
-    /// arrived inside <paramref name="firstByteTimeout"/>.</summary>
-    private static async Task<bool> AwaitInboundAsync(
-        InboundBuffer inbound, TimeSpan firstByteTimeout, TimeSpan settle, bool untilPrompt, CancellationToken cancellationToken)
+    /// <summary>Waits for the first inbound byte, then for <paramref name="settle"/> of quiet
+    /// after the last one. <c>false</c> when nothing arrived inside
+    /// <paramref name="firstByteTimeout"/>.</summary>
+    private static async Task<bool> AwaitQuietAsync(
+        InboundBuffer inbound, TimeSpan firstByteTimeout, TimeSpan settle, CancellationToken cancellationToken)
+    {
+        while (await inbound.WaitForChangeAsync(inbound.Count == 0 ? firstByteTimeout : settle, cancellationToken))
+        {
+            ThrowIfLost(inbound);
+        }
+
+        return inbound.Count > 0;
+    }
+
+    /// <summary>Waits for the prompt that ends the answer. Until the session has shown one,
+    /// quiet will do. <c>false</c> when the console stayed silent.</summary>
+    private async Task<bool> AwaitAnswerAsync(InboundBuffer inbound, string answerContains, CancellationToken cancellationToken)
     {
         var clock = Stopwatch.StartNew();
         while (true)
         {
-            var isEmpty = inbound.Count == 0;
-            if (isEmpty && inbound.Failure is { } failure)
-            {
-                throw new Ma2TelnetException(Ma2TelnetFailure.ConnectionFailed(failure));
-            }
-
-            if (untilPrompt && inbound.EndsWithPrompt)
+            ThrowIfLost(inbound);
+            _hasPrompt |= inbound.EndsWithPrompt;
+            if (inbound.EndsWithPrompt && inbound.Contains(answerContains))
             {
                 return true;
             }
 
-            var wait = isEmpty ? firstByteTimeout - clock.Elapsed : settle;
-            if (wait <= TimeSpan.Zero || !await inbound.WaitForChangeAsync(wait, cancellationToken))
+            var isEmpty = inbound.Count == 0;
+            var wait = _hasPrompt ? configuration.PromptTimeout - clock.Elapsed
+                : isEmpty ? configuration.FirstByteTimeout - clock.Elapsed
+                : configuration.Settle;
+            if (wait > TimeSpan.Zero && await inbound.WaitForChangeAsync(wait, cancellationToken))
             {
-                return inbound.Count > 0;
+                continue;
             }
+
+            if (_hasPrompt)
+            {
+                inbound.Fail("the console stopped answering");
+                throw new Ma2TelnetException(Ma2TelnetFailure.ConnectionFailed(inbound.Failure!));
+            }
+
+            // Bytes that came at the last moment are the start of an answer.
+            if (isEmpty == (inbound.Count == 0))
+            {
+                return !isEmpty;
+            }
+        }
+    }
+
+    private static void ThrowIfLost(InboundBuffer inbound)
+    {
+        if (inbound.Count == 0 && inbound.Failure is { } failure)
+        {
+            throw new Ma2TelnetException(Ma2TelnetFailure.ConnectionFailed(failure));
         }
     }
 
@@ -272,6 +315,14 @@ public sealed class Ma2TelnetClient(Ma2TelnetConfiguration configuration) : IMa2
                 {
                     return CollectionsMarshal.AsSpan(_data).EndsWith(PromptEnd);
                 }
+            }
+        }
+
+        public bool Contains(string text)
+        {
+            lock (_gate)
+            {
+                return CollectionsMarshal.AsSpan(_data).IndexOf(Encoding.UTF8.GetBytes(text)) >= 0;
             }
         }
 
