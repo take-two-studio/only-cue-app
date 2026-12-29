@@ -4,6 +4,16 @@ Append-only session log. Newer entries on top.
 
 ---
 
+## 2026-12-29 (evening) — grandMA2 names on Windows (#908)
+
+**On branch `issues/908`:**
+
+- **Names were tested on onPC 3.9.63.** A sequence name with `! $ & , ; ? [ ] { } ~` fails with `Error #13`, after the old sequence was already deleted, so a song like `Rock & Roll` could not be sent. Chinese is accepted but shown as blank. The table is in `superpowers/specs/2026-07-20-ma2-push-ux-refinements-design.md`, Item 2.
+- **Windows sends only names that the console accepts and shows**, in every push and in the plugin. The batch sheet shows an editable MA name per song and warns about shared and unusable names.
+- **macOS** has the same problem and follows in #954.
+
+---
+
 ## 2026-12-29 (later) — Windows 0.32.1 (#952)
 
 **Released from `dev`** as `windows-v0.32.1`; the macOS release stays 0.33.0. It carries the Windows side of #868, #912, #914 and #916, plus:
