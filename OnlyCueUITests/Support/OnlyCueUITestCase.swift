@@ -32,14 +32,17 @@ class OnlyCueUITestCase: XCTestCase {
         // XCUIApplication occasionally attaches to an already-running instance
         // instead of forking a fresh one, leaving a stale seeded document in the
         // AX tree. Force-terminate any survivor before launching.
-        for running in NSRunningApplication.runningApplications(
-            withBundleIdentifier: Self.bundleIdentifier
-        ) {
-            running.forceTerminate()
-        }
-        Thread.sleep(forTimeInterval: 0.5)
+        let leftovers = NSRunningApplication.runningApplications(withBundleIdentifier: Self.bundleIdentifier)
+        leftovers.forEach { $0.forceTerminate() }
+        // Asked of the system: `isTerminated` only updates while the run loop turns.
+        XCTAssertTrue(
+            waitUntil(within: 5) { leftovers.allSatisfy { $0.isTerminated || kill($0.processIdentifier, 0) != 0 } },
+            "a copy of OnlyCue from before this test would not quit"
+        )
     }
 
+    /// Not `forceTerminate()`: XCTest takes that for a crash and spends about 20 s
+    /// looking for a report.
     override func tearDownWithError() throws {
         app?.terminate()
         app = nil
@@ -108,11 +111,11 @@ class OnlyCueUITestCase: XCTestCase {
     ///   rather than as "the menu never opened".
     func openContextMenu(on element: XCUIElement, probe: XCUIElement, describedAs what: String) throws {
         element.rightClick()
-        if probe.waitForExistence(timeout: 2) { return }
+        if probe.appears(within: 2) { return }
 
         let coord = element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         coord.rightClick()
-        if probe.waitForExistence(timeout: 2) { return }
+        if probe.appears(within: 2) { return }
 
         throw XCTSkip("Right-click did not surface the \(what) on this host (known CI hit-test flake).")
     }
@@ -121,14 +124,12 @@ class OnlyCueUITestCase: XCTestCase {
     /// `seed-<UUID>.cuelist`). State restoration is disabled at launch, but
     /// scoping queries to this window still guards against any stray document.
     func waitForSeedWindow(in app: XCUIApplication, timeout: TimeInterval = 15) throws -> XCUIElement {
-        let deadline = Date().addingTimeInterval(timeout)
-        while Date() < deadline {
-            let windows = app.windows.allElementsBoundByIndex
-            if let match = windows.first(where: { $0.title.hasPrefix("seed-") }) {
-                return match
-            }
-            Thread.sleep(forTimeInterval: 0.3)
+        var seeded: XCUIElement?
+        _ = waitUntil(within: timeout) {
+            seeded = app.windows.allElementsBoundByIndex.first { $0.title.hasPrefix("seed-") }
+            return seeded != nil
         }
-        throw XCTestError(.failureWhileWaiting)
+        guard let seeded else { throw XCTestError(.failureWhileWaiting) }
+        return seeded
     }
 }
