@@ -28,7 +28,7 @@ final class CueListColumnsUITests: OnlyCueUITestCase {
         XCTAssertTrue(headerExists(app, "Info"), "the Info header is present")
         XCTAssertFalse(headerExists(app, "Time"), "the Time column was removed")
 
-        let shot = app.windows.firstMatch.screenshot()
+        let shot = app.windows.firstMatch.settledScreenshot()
         let attachment = XCTAttachment(screenshot: shot)
         attachment.name = "cue-list-number-name-fade-info-columns"
         attachment.lifetime = .keepAlways

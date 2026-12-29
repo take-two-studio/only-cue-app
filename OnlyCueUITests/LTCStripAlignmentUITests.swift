@@ -16,6 +16,8 @@ final class LTCStripAlignmentUITests: OnlyCueUITestCase {
             "the LTC strip is visible when LTC is enabled"
         )
 
+        waitForMedia(in: app)
+
         // Step to a mid-list cue (6s of 30s) so both playheads sit clearly inside
         // the track, then let the views settle.
         app.buttons["transportNextCue"].click()
@@ -33,13 +35,13 @@ final class LTCStripAlignmentUITests: OnlyCueUITestCase {
         // `ltcStripPlayhead` is the 1pt LTC line. Aligned tracks ⇒ equal x.
         print("WAVEFORM midX: \(waveform.frame.midX)  LTC midX: \(ltc.frame.midX)")
         XCTAssertEqual(
-            ltc.frame.midX,
-            waveform.frame.midX,
+            ltc.settledFrame().midX,
+            waveform.settledFrame().midX,
             accuracy: 2.0,
             "the LTC playhead must be collinear with the waveform playhead"
         )
 
-        let attachment = XCTAttachment(screenshot: app.windows.firstMatch.screenshot())
+        let attachment = XCTAttachment(screenshot: app.windows.firstMatch.settledScreenshot())
         attachment.name = "ltc-waveform-playhead-alignment"
         attachment.lifetime = .keepAlways
         add(attachment)
@@ -57,8 +59,7 @@ final class LTCStripAlignmentUITests: OnlyCueUITestCase {
         )
 
         // Loading a waveform resets the zoom, so let it finish first.
-        let loaded = app.descendants(matching: .any).matching(identifier: "playheadOverlay").firstMatch
-        XCTAssertTrue(loaded.appears(within: 15), "the waveform loads")
+        waitForMedia(in: app)
 
         // Zoom in a few steps (×1.5 each → ~3.4×). Menu zoom anchors on the
         // viewport centre, so the visible window is around the clip's midpoint.
@@ -81,13 +82,13 @@ final class LTCStripAlignmentUITests: OnlyCueUITestCase {
 
         print("ZOOMED WAVEFORM midX: \(waveform.frame.midX)  LTC midX: \(ltc.frame.midX)")
         XCTAssertEqual(
-            ltc.frame.midX,
-            waveform.frame.midX,
+            ltc.settledFrame().midX,
+            waveform.settledFrame().midX,
             accuracy: 2.0,
             "the LTC playhead must stay collinear with the waveform playhead when zoomed"
         )
 
-        let attachment = XCTAttachment(screenshot: app.windows.firstMatch.screenshot())
+        let attachment = XCTAttachment(screenshot: app.windows.firstMatch.settledScreenshot())
         attachment.name = "ltc-waveform-playhead-alignment-zoomed"
         attachment.lifetime = .keepAlways
         add(attachment)

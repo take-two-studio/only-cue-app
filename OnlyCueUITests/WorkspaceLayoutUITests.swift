@@ -48,7 +48,7 @@ final class WorkspaceLayoutUITests: OnlyCueUITestCase {
         let markers = app.descendants(matching: .any)
             .matching(NSPredicate(format: "identifier BEGINSWITH 'cueMarker-'"))
         XCTAssertTrue(markers.firstMatch.appears(within: 15))
-        XCTAssertEqual(markers.count, 3)
+        XCTAssertTrue(waitUntil(within: 5) { markers.count == 3 })
 
         app.typeKey("i", modifierFlags: [.command, .option])
         XCTAssertTrue(element(app, "cueListPane").disappears(within: 5))
@@ -76,6 +76,7 @@ final class WorkspaceLayoutUITests: OnlyCueUITestCase {
         let grip = gap.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         grip.press(forDuration: 0.1, thenDragTo: grip.withOffset(CGVector(dx: 0, dy: -80)))
 
+        _ = waitUntil(within: 5) { abs(waveform.frame.height - before.waveform - 80) <= 4 }
         XCTAssertEqual(waveform.settledFrame().height, before.waveform + 80, accuracy: 4)
         XCTAssertEqual(video.settledFrame().height, before.video - 80, accuracy: 4)
     }
@@ -94,6 +95,7 @@ final class WorkspaceLayoutUITests: OnlyCueUITestCase {
         let window = app.windows.firstMatch
         let edge = window.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5))
         edge.press(forDuration: 0.1, thenDragTo: edge.withOffset(CGVector(dx: -600, dy: 0)))
+        _ = waitUntil(within: 5) { window.frame.width < 1000 }
         let narrow = window.settledFrame().width
         XCTAssertLessThan(narrow, 1000)
         XCTAssertGreaterThan(narrow, 800, "the window can't get smaller than its modules need")
@@ -145,7 +147,7 @@ extension WorkspaceLayoutUITests {
 
         XCTAssertTrue(cues.disappears(within: 5), "Media should now cover the cue list")
         XCTAssertTrue(media.exists)
-        XCTAssertGreaterThan(waveform.settledFrame().width, widthBefore, "the waveform takes the space Media left")
+        XCTAssertTrue(waitUntil(within: 5) { waveform.frame.width > widthBefore }, "the waveform takes the space Media left")
 
         element(app, "moduleHeader-cues").click()
         XCTAssertTrue(cues.appears(within: 5))
@@ -195,7 +197,11 @@ extension WorkspaceLayoutUITests {
         chooseWorkspaceItem("Full-Width Waveform", in: app)
         XCTAssertTrue(media.appears(within: 5))
         let waveform = element(app, "module-waveform")
-        XCTAssertEqual(waveform.settledFrame().width, app.windows.firstMatch.settledFrame().width, accuracy: 2)
+        let window = app.windows.firstMatch
+        XCTAssertTrue(
+            waitUntil(within: 5) { abs(waveform.frame.width - window.frame.width) <= 2 },
+            "the waveform should span the window"
+        )
 
         chooseWorkspaceItem("Default", in: app)
         XCTAssertTrue(media.disappears(within: 5), "the change made to Default is remembered")

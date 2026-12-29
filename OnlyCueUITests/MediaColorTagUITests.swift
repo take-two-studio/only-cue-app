@@ -24,13 +24,13 @@ final class MediaColorTagUITests: OnlyCueUITestCase {
         let window = try waitForSeedWindow(in: app)
 
         let rows = try mediaRows(in: window)
-        XCTAssertEqual(rows.count, 3, "The media-color-tags seed has three clips.")
+        XCTAssertTrue(waitUntil(within: 5) { rows.count == 3 }, "The media-color-tags seed has three clips.")
 
         let swatches = window.descendants(matching: .any)
             .matching(NSPredicate(format: "identifier BEGINSWITH 'itemRowSwatch-'"))
-        XCTAssertEqual(
-            swatches.count,
-            2,
+        XCTAssertTrue(swatches.element(boundBy: 1).appears(within: 5), "Both tagged clips should draw a colour stripe.")
+        XCTAssertTrue(
+            holds(for: 1) { swatches.count == 2 },
             "Exactly the two tagged clips should draw a colour stripe; the untagged one must draw none."
         )
     }

@@ -16,18 +16,18 @@ final class MenuBarReorganizationUITests: OnlyCueUITestCase {
                 "Duplicate at Playhead", "Nudge Back", "Nudge Forward",
                 "Snap to Playhead", "Snap to Nearest Beat", "Snap to Nearest Bar"
             ] {
-                XCTAssertTrue(menu.menuItems[title].exists, "the Cue menu should offer '\(title)'")
+                XCTAssertTrue(menu.menuItems[title].appears(within: 3), "the Cue menu should offer '\(title)'")
             }
         }
 
         inMenu("Playback", of: app) { menu in
             for title in ["Pause at Each Cue", "Speed Up", "Slow Down", "Reset Speed"] {
-                XCTAssertTrue(menu.menuItems[title].exists, "the Playback menu should offer '\(title)'")
+                XCTAssertTrue(menu.menuItems[title].appears(within: 3), "the Playback menu should offer '\(title)'")
             }
         }
 
         inMenu("View", of: app) { menu in
-            XCTAssertTrue(menu.menuItems["Zoom In Horizontally"].exists)
+            XCTAssertTrue(menu.menuItems["Zoom In Horizontally"].appears(within: 3))
             // Vertical zoom removed in #622 — on normalized peaks it only clipped
             // the envelope flat; the menu must no longer offer it.
             for title in [
@@ -43,19 +43,12 @@ final class MenuBarReorganizationUITests: OnlyCueUITestCase {
                 "Manage Types…", "Edit Note Overlay Appearance…", "OSC Monitor…",
                 "MIDI Monitor…", "MSC Monitor…", "Timecode Settings…"
             ] {
-                XCTAssertTrue(menu.menuItems[title].exists, "the Tools menu should offer '\(title)'")
+                XCTAssertTrue(menu.menuItems[title].appears(within: 3), "the Tools menu should offer '\(title)'")
             }
         }
     }
 
     private func checkFileMenu(_ menu: XCUIElement) {
-        // The Welcome window still opens on a no-document launch and on dock
-        // reopen; only the redundant File-menu button was removed (#624).
-        XCTAssertFalse(
-            menu.menuItems["Welcome to OnlyCue"].exists,
-            "the File menu must no longer offer 'Welcome to OnlyCue' (#624)"
-        )
-
         // #707 moved these from `after: .newItem` to `after: .saveItem`. Reordering
         // a menu is exactly the change that silently drops an item, so pin the full
         // set by name as well as the order below.
@@ -70,8 +63,16 @@ final class MenuBarReorganizationUITests: OnlyCueUITestCase {
             "Save Template As…",
             "Load Template…"
         ] {
-            XCTAssertTrue(menu.menuItems[title].exists, "'\(title)' must survive the File-menu reorder (#707)")
+            XCTAssertTrue(menu.menuItems[title].appears(within: 3), "'\(title)' must survive the File-menu reorder (#707)")
         }
+
+        // After the items above, so the menu is known to be filled in.
+        // The Welcome window still opens on a no-document launch and on dock
+        // reopen; only the redundant File-menu button was removed (#624).
+        XCTAssertFalse(
+            menu.menuItems["Welcome to OnlyCue"].exists,
+            "the File menu must no longer offer 'Welcome to OnlyCue' (#624)"
+        )
 
         // The HIG File-menu order (#707). `Save As…` is supplied by `DocumentGroup`,
         // but OnlyCue's import/export block used to push every standard document

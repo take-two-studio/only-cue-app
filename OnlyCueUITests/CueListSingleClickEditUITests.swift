@@ -17,6 +17,7 @@ final class CueListSingleClickEditUITests: OnlyCueUITestCase {
 
         let readout = app.staticTexts["currentTimeReadout"]
         XCTAssertTrue(readout.appears(within: 15), "the transport readout must be present")
+        waitForMedia(in: app)
         let timeBeforeEdit = Self.timecode(of: readout)
         XCTAssertFalse(timeBeforeEdit.isEmpty, "the readout must report a timecode to compare against")
 
@@ -90,6 +91,7 @@ final class CueListSingleClickEditUITests: OnlyCueUITestCase {
 
         let readout = app.staticTexts["currentTimeReadout"]
         XCTAssertTrue(readout.appears(within: 15), "the transport readout must be present")
+        waitForMedia(in: app)
         XCTAssertFalse(Self.timecode(of: readout).contains("18"), "the playhead must start elsewhere")
 
         // Cues are time-sorted, so the first stripe belongs to "Lights Up" at
@@ -139,6 +141,8 @@ final class CueListSingleClickEditUITests: OnlyCueUITestCase {
 
         let readout = app.staticTexts["currentTimeReadout"]
         XCTAssertTrue(readout.appears(within: 15), "the transport readout must be present")
+
+        waitForMedia(in: app)
 
         // The stripes inherit `cueRow-<id>`; cues are time-sorted, so index 0 is
         // "Lights Up" (18s) and index 2 is "Chorus Hit" (165s).

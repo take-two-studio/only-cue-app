@@ -5,6 +5,8 @@ final class PlaybackSpeedUITests: OnlyCueUITestCase {
     func test_speedUpMenuItem_showsBadgeWithIncreasedRate() throws {
         let app = launchApp(seed: .threeCuesAt1And3And6)
         _ = try waitForSeedWindow(in: app)
+        // The menu reaches only a document that is on screen.
+        waitForMedia(in: app)
 
         clickPlaybackItem(in: app, title: "Speed Up")
 

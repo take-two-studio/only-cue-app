@@ -56,7 +56,7 @@ final class CueCommandWindowScopeUITests: OnlyCueUITestCase {
     private func selectFirstCue(in window: XCUIElement) throws {
         let row = rows(in: window).firstMatch
         XCTAssertTrue(row.appears(within: 15), "The seeded document should list its cues.")
-        XCTAssertEqual(rows(in: window).count, 3)
+        XCTAssertTrue(waitForRowCount(3, in: window))
         row.click()
         Thread.sleep(forTimeInterval: 0.5)
     }
