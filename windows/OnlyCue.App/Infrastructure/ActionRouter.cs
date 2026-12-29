@@ -70,6 +70,10 @@ public sealed class ActionRouter(DocumentWindow window, DocumentViewModel docume
         return false;
     }
 
+    /// <summary>A menu, dialog or drop-down is open; a tooltip does not count.</summary>
+    private bool HasOpenPopup() =>
+        VisualTreeHelper.GetOpenPopupsForXamlRoot(window.Content.XamlRoot).Any(popup => popup.Child is not ToolTip);
+
     public bool TryHandle(VirtualKey key, object? originalSource)
     {
         if (key is VirtualKey.Control or VirtualKey.Shift or VirtualKey.Menu or VirtualKey.LeftWindows or VirtualKey.RightWindows)
@@ -83,6 +87,13 @@ public sealed class ActionRouter(DocumentWindow window, DocumentViewModel docume
         var alt = modifiers.HasFlag(VirtualKeyModifiers.Menu);
         var inField = IsInTextField(originalSource);
         if (inField && (!ctrl || FieldOwnedCtrlKeys.Contains(key)))
+        {
+            return false;
+        }
+
+        // Escape closes the menu or dialog that is open. It is also Stop, which would send a
+        // running show back to the start (#920).
+        if (key == VirtualKey.Escape && HasOpenPopup())
         {
             return false;
         }
