@@ -20,16 +20,20 @@ public static class Ma2Name
     /// <summary>Also not in file names, for Windows or for the console's <c>Import</c> (Error #42).</summary>
     private const string NotInFileNames = NotInLabels + "*<>`";
 
-    public static string Fallback(int slot) => $"OnlyCue {slot.ToString(CultureInfo.InvariantCulture)}";
-
     /// <summary>The sequence name derived from a song's name (#686): ASCII only, or
-    /// <see cref="Fallback"/> when nothing usable is left, as with an all-Chinese name.</summary>
-    public static string Sanitize(string raw, int fallbackSlot) =>
-        Clean(raw, NotInLabels, keepAccents: false) is { Length: > 0 } name ? name : Fallback(fallbackSlot);
+    /// <c>OnlyCue &lt;slot&gt;</c> when nothing usable is left, as with an all-Chinese name.</summary>
+    public static string Sanitize(string raw, int fallbackSlot) => FromSong(raw) ?? Fallback(fallbackSlot);
+
+    /// <summary>What is left of a song's name, or <c>null</c>.</summary>
+    public static string? FromSong(string raw) => Clean(raw, NotInLabels, keepAccents: false);
 
     /// <summary>What is left of a name the user typed, or <c>null</c>.</summary>
-    public static string? Typed(string? raw) =>
-        Clean(raw ?? string.Empty, NotInLabels, keepAccents: true) is { Length: > 0 } name ? name : null;
+    public static string? Typed(string? raw) => Clean(raw ?? string.Empty, NotInLabels, keepAccents: true);
+
+    /// <summary>The same, but <c>null</c> also for the default. That one follows the song and
+    /// the slot, so it is not to be saved.</summary>
+    public static string? Typed(string? raw, string songName, int slot) =>
+        Typed(raw) is { } name && name != Sanitize(songName, slot) ? name : null;
 
     /// <summary>The name a push sends for a song: the typed one when usable, else the
     /// song's own.</summary>
@@ -38,21 +42,23 @@ public static class Ma2Name
     /// <summary>The plugin is also a pair of files, which the console imports by name. It
     /// refuses accents there.</summary>
     public static string PluginName(string sequenceName, int slot) =>
-        Clean(sequenceName, NotInFileNames, keepAccents: false) is { Length: > 0 } name ? name : Fallback(slot);
+        Clean(sequenceName, NotInFileNames, keepAccents: false) ?? Fallback(slot);
 
     /// <summary>A cue name. Empty when nothing usable is left: the console then shows
     /// <c>Cue &lt;n&gt;</c>, where Chinese would be a blank.</summary>
-    public static string CueText(string raw) => Clean(raw, NotInCommands, keepAccents: true);
+    public static string CueText(string raw) => Clean(raw, NotInCommands, keepAccents: true) ?? string.Empty;
 
     /// <summary>A cue's notes, line by line.</summary>
     public static string Note(string raw) => string.Join(
         '\n', raw.Split(['\r', '\n']).Select(CueText).Where(line => line.Length > 0));
 
+    private static string Fallback(int slot) => $"OnlyCue {slot.ToString(CultureInfo.InvariantCulture)}";
+
     /// <summary>Removes what the console shows as blank, turns <paramref name="rejected"/>
     /// characters into spaces and collapses those. If that leaves only punctuation, such as
-    /// the brackets around a Chinese word, nothing is left.</summary>
+    /// the brackets around a Chinese word, nothing is left: <c>null</c>.</summary>
     /// <remarks>Works on scalars, as Swift does, so an emoji is dropped whole.</remarks>
-    private static string Clean(string raw, string rejected, bool keepAccents)
+    private static string? Clean(string raw, string rejected, bool keepAccents)
     {
         var kept = new StringBuilder(raw.Length);
         var changed = false;
@@ -78,6 +84,6 @@ public static class Ma2Name
         }
 
         var name = string.Join(' ', kept.ToString().Split(' ', StringSplitOptions.RemoveEmptyEntries));
-        return changed && !name.Any(char.IsLetterOrDigit) ? string.Empty : name;
+        return name.Length == 0 || (changed && !name.Any(char.IsLetterOrDigit)) ? null : name;
     }
 }

@@ -18,8 +18,6 @@ public sealed class Ma2BatchPushModel
     /// <summary>One editable song row. Mutable: the sheet binds to its fields.</summary>
     public sealed class Row
     {
-        private string? _typedMaName;
-
         internal Row(SongInput song, bool isSelected, string slotText, string executorText)
         {
             ItemId = song.ItemId;
@@ -29,7 +27,7 @@ public sealed class Ma2BatchPushModel
             IsSelected = isSelected;
             SlotText = slotText;
             ExecutorText = executorText;
-            _typedMaName = song.Saved?.SequenceName;
+            TypedMaName = Ma2Name.Typed(song.Saved?.SequenceName, Name, Slot);
         }
 
         public Guid ItemId { get; }
@@ -49,16 +47,16 @@ public sealed class Ma2BatchPushModel
         /// <summary>0 when the field holds no number, which blocks the push.</summary>
         internal int Slot => int.TryParse(SlotText, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var slot) ? slot : 0;
 
-        /// <summary>The sequence name that will be sent (#908). Reads back what is left of
-        /// the typed text. The default follows <see cref="SlotText"/>, so it is not kept.</summary>
+        /// <summary>The usable part of a typed name; <c>null</c> for the default.</summary>
+        internal string? TypedMaName { get; private set; }
+
+        /// <summary>The sequence name that will be sent (#908): reads back what is left of
+        /// the typed text.</summary>
         public string MaName
         {
-            get => Ma2Name.SequenceName(_typedMaName, Name, Slot);
-            set => _typedMaName = value == Ma2Name.Sanitize(Name, Slot) ? null : value;
+            get => TypedMaName ?? Ma2Name.Sanitize(Name, Slot);
+            set => TypedMaName = Ma2Name.Typed(value, Name, Slot);
         }
-
-        /// <summary>What the document should remember; <c>null</c> for the default.</summary>
-        internal string? TypedMaName => Ma2Name.Typed(_typedMaName);
 
         public int CueCount => Cues.Count;
 
@@ -195,7 +193,7 @@ public sealed class Ma2BatchPushModel
         issues.AddRange(selected.GroupBy(row => row.MaName).Where(group => group.Count() > 1)
             .Select(group => new NameIssue.SharedName(group.Key, group.Count())));
         issues.AddRange(selected
-            .Where(row => row.TypedMaName is null && row.MaName == Ma2Name.Fallback(row.Slot) && row.Name != row.MaName)
+            .Where(row => row.TypedMaName is null && Ma2Name.FromSong(row.Name) is null)
             .Select(row => new NameIssue.NoUsableName(row.Name, row.MaName)));
         var types = IncludedTypeIds.ToList();
         issues.AddRange(selected

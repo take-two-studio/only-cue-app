@@ -122,8 +122,7 @@ public sealed class Ma2BatchMaNameTests
 {
     private static Ma2BatchPushModel Model(params MediaItem[] items)
     {
-        var model = new Ma2BatchPushModel(
-            items.Select(item => new Ma2BatchPushModel.SongInput(item.Id, item.ResolvedName, item.Cues, item.Ma2PushTarget)).ToList(), null, null);
+        var model = Ma2BatchPushModel.ForProject(new ProjectModel { Items = [.. items] }, preselect: null);
         foreach (var row in model.Rows)
         {
             row.IsSelected = true;

@@ -288,9 +288,10 @@ public sealed partial class SheetPresenter(Window window, DocumentViewModel docu
         _ => "·"
     };
 
-    private static TextBox BatchField(string text, string placeholder, string id)
+    private static TextBox BatchField(string text, string placeholder, string id, Action<string> changed)
     {
         var box = new TextBox { Text = text, PlaceholderText = placeholder };
+        box.TextChanged += (_, _) => changed(box.Text);
         AutomationProperties.SetAutomationId(box, id);
         return box;
     }
@@ -320,7 +321,7 @@ public sealed partial class SheetPresenter(Window window, DocumentViewModel docu
         {
             header.Text = vm.HeaderText;
             warnings.Text = string.Join("\n", vm.NameWarnings);
-            warnings.Visibility = warnings.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+            warnings.Visibility = Bind.VisibleIfText(warnings.Text);
         }
 
         var list = new StackPanel { Spacing = 6 };
@@ -329,13 +330,10 @@ public sealed partial class SheetPresenter(Window window, DocumentViewModel docu
         {
             var id = row.ItemId.ToString("D").ToUpperInvariant();
             var check = Check(row.Name, row.IsSelected, value => { row.IsSelected = value; Refresh(); }, "ma2BatchRowToggle." + id);
-            var name = BatchField(row.MaName, L.T("MA name"), "ma2BatchName." + id);
-            var slot = BatchField(row.SlotText, L.T("Slot"), "ma2BatchSlot." + id);
-            var exec = BatchField(row.ExecutorText, "1.1", "ma2BatchExecutor." + id);
-            name.TextChanged += (_, _) => { row.MaName = name.Text; Refresh(); };
+            var name = BatchField(row.MaName, L.T("MA name"), "ma2BatchName." + id, value => { row.MaName = value; Refresh(); });
             name.LostFocus += (_, _) => name.Text = row.MaName;
-            slot.TextChanged += (_, _) => { row.SlotText = slot.Text; name.Text = row.MaName; Refresh(); };
-            exec.TextChanged += (_, _) => row.ExecutorText = exec.Text;
+            var slot = BatchField(row.SlotText, L.T("Slot"), "ma2BatchSlot." + id, value => { row.SlotText = value; name.Text = row.MaName; Refresh(); });
+            var exec = BatchField(row.ExecutorText, "1.1", "ma2BatchExecutor." + id, value => row.ExecutorText = value);
             list.Children.Add(BatchLine(check, name, slot, exec));
         }
 
