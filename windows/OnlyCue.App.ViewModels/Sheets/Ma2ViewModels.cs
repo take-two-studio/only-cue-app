@@ -7,6 +7,7 @@ using OnlyCue.App.ViewModels.Localization;
 using OnlyCue.Core.Commands;
 using OnlyCue.Core.Document;
 using OnlyCue.Core.Ma2;
+using OnlyCue.Core.Planning;
 using OnlyCue.Services.Export;
 
 namespace OnlyCue.App.ViewModels.Sheets;
@@ -88,6 +89,23 @@ public abstract partial class Ma2TargetSheetViewModel : ObservableObject
         };
     }
 
+    /// <summary>Says how many cues get a number (#917); <c>null</c> when none do.</summary>
+    public string? AutoNumberNote => CueNumberAutoFill.Assignments(Item.Cues).Count is > 0 and var count
+        ? L.F("%lld cues without a number will be numbered.", count)
+        : null;
+
+    /// <summary>The song as it is sent: missing numbers filled in, on a copy.</summary>
+    protected MediaItem NumberedItem()
+    {
+        var item = Item.DeepClone();
+        item.Cues = CueNumberAutoFill.Filled(Item.Cues);
+        return item;
+    }
+
+    /// <summary>Writes the filled-in numbers to the document, as one undo step. Call it only
+    /// once the user has confirmed.</summary>
+    protected void SaveNumbers() => CueCommands.AutoFillCueNumbers(Item.Id, Document.Document, Document.Undo);
+
     public bool IsTargetValid => CurrentTarget().IsValid;
 
     protected void ShowIssues(IReadOnlyList<Ma2PushPreflight.Issue> issues) =>
@@ -139,7 +157,7 @@ public sealed partial class Ma2PushViewModel : Ma2TargetSheetViewModel
     public bool Prepare()
     {
         var target = CurrentTarget();
-        var outcome = Ma2PushRequestBuilder.CommandOutcome(Item, target, Document.Model.TimecodeSettings.Framerate);
+        var outcome = Ma2PushRequestBuilder.CommandOutcome(NumberedItem(), target, Document.Model.TimecodeSettings.Framerate);
         if (outcome.Ready is not { } commands)
         {
             ShowIssues(outcome.Issues);
@@ -160,6 +178,7 @@ public sealed partial class Ma2PushViewModel : Ma2TargetSheetViewModel
             return;
         }
 
+        SaveNumbers();
         var runner = new Ma2PushRunner(_services.TransportFactory(Host, Port), interCommandDelay: _services.InterCommandDelay);
         Runner = runner;
         ConfirmingCommands = null;
@@ -187,7 +206,7 @@ public sealed class Ma2PluginExportViewModel(DocumentViewModel document, MediaIt
     {
         var target = CurrentTarget();
         var datetime = now.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
-        var outcome = Ma2PushRequestBuilder.PluginOutcome(Item, target, Document.Model.TimecodeSettings.Framerate, datetime);
+        var outcome = Ma2PushRequestBuilder.PluginOutcome(NumberedItem(), target, Document.Model.TimecodeSettings.Framerate, datetime);
         if (outcome.Ready is not { } bundle)
         {
             ShowIssues(outcome.Issues);
@@ -205,6 +224,7 @@ public sealed class Ma2PluginExportViewModel(DocumentViewModel document, MediaIt
         try
         {
             Ma2PluginWriter.Write(bundle, folder);
+            SaveNumbers();
             return true;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
