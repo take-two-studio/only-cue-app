@@ -182,11 +182,7 @@ struct DocumentView: View {
                 // transaction never becomes key and the panel never appears (#587).
                 DispatchQueue.main.async { presentRelinkPanel(itemID: itemID) }
             }
-            .dropDestination(for: URL.self) { urls, _ in
-                guard !urls.isEmpty, !editorMode.isReadOnly else { return false }
-                importURLs(urls)
-                return true
-            }
+            .dropDestination(for: URL.self) { urls, _ in importURLs(urls) }
             .alert(item: $pendingAlert, content: alertContent)
             .onReceive(NotificationCenter.default.publisher(for: .importMediaRequested)) { _ in
                 // Every open document hears this, whichever one the menu item was

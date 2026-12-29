@@ -93,7 +93,7 @@ final class ItemListPaneTypeSelectTests: XCTestCase {
             document: document,
             engine: PlayerEngine(),
             editorMode: .cue,
-            onDropURLs: { _ in }
+            onDropURLs: { _ in false }
         ))
         hosting.frame = CGRect(x: 0, y: 0, width: 260, height: 400)
         let window = NSWindow(
