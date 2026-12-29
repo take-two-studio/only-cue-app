@@ -81,6 +81,8 @@ public sealed class Ma2BatchSheetTests
         app.Find("menuFile").Click();
         app.FindAnywhere("exportMA2PluginMenuItem").Patterns.Invoke.Pattern.Invoke();
 
-        Assert.Contains("1", app.FindAnywhere("ma2AutoNumberNote").Name);
+        var note = app.FindAnywhere("ma2AutoNumberNote");
+        Assert.Contains("1", note.Name);
+        Assert.False(note.IsOffscreen);
     }
 }
