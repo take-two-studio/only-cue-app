@@ -266,9 +266,10 @@ public sealed class DocumentViewModelTests : IDisposable
         var (vm, gate, _) = await StartSongChange(SongChange.NextSong);
         using var disposed = vm;
         vm.EditorMode = EditorModeKind.Cue;
-        gate.SetResult();
 
-        await vm.MediaLibrary.ActivateAsync(vm.MediaLibrary.Rows[3]);
+        var click = vm.MediaLibrary.ActivateAsync(vm.MediaLibrary.Rows[3]);
+        gate.SetResult();
+        await click.WaitAsync(TimeSpan.FromSeconds(5));
 
         Assert.Equal(vm.Model.Items[3].Id, vm.Model.ActiveItemId);
     }
