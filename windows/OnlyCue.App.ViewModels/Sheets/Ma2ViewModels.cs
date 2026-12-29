@@ -208,12 +208,14 @@ public sealed partial class Ma2PushViewModel : Ma2TargetSheetViewModel
         Runner = runner;
         ConfirmingCommands = null;
         // Commands take milliseconds, and the sheet lays out the whole list for each update.
-        var sinceUpdate = Stopwatch.StartNew();
-        runner.Changed += (_, _) =>
+        var isDue = 1;
+        runner.Changed += async (_, _) =>
         {
-            if (sinceUpdate.Elapsed >= ProgressInterval)
+            if (Interlocked.Exchange(ref isDue, 0) == 1)
             {
-                sinceUpdate.Restart();
+                Document.Services.Dispatcher.Post(() => Steps = runner.Steps.ToList());
+                await Task.Delay(ProgressInterval).ConfigureAwait(false);
+                Volatile.Write(ref isDue, 1);
                 Document.Services.Dispatcher.Post(() => Steps = runner.Steps.ToList());
             }
         };

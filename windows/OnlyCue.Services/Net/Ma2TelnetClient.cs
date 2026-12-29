@@ -47,8 +47,8 @@ public sealed record Ma2TelnetConfiguration(string Host, int Port = Ma2Connectio
 /// <remarks>
 /// onPC 3.9 ends every response with one prompt, after any error text, and is then ready
 /// for the next command (#766). For a console that does not, a response is whatever arrives
-/// until a quiet period follows the last byte. Silence resolves to <c>""</c>;
-/// only explicit <c>Error #NN</c> text fails a command. A connection that dies
+/// until a quiet period follows the last byte, and silence resolves to <c>""</c>. Only
+/// explicit <c>Error #NN</c> text fails a command. A connection that dies
 /// mid-session fails the current and all later commands instead of masquerading
 /// as console silence. One session at a time; not for concurrent callers.
 /// </remarks>
@@ -129,7 +129,8 @@ public sealed class Ma2TelnetClient(Ma2TelnetConfiguration configuration) : IMa2
     }
 
     /// <summary>Sends one CRLF-terminated command line and returns the console's
-    /// response (trimmed), or <c>""</c> when the console stays silent.</summary>
+    /// response (trimmed), or <c>""</c> when the console stays silent. A console that has
+    /// shown a prompt may not: that fails the session.</summary>
     public Task<string> SendAsync(string command, CancellationToken cancellationToken = default) =>
         SendAsync(command, string.Empty, cancellationToken);
 
@@ -199,7 +200,7 @@ public sealed class Ma2TelnetClient(Ma2TelnetConfiguration configuration) : IMa2
     /// <summary>Waits for the first inbound byte, then for <paramref name="settle"/> of quiet
     /// after the last one. <c>false</c> when nothing arrived inside
     /// <paramref name="firstByteTimeout"/>.</summary>
-    private static async Task<bool> AwaitQuietAsync(
+    private async Task<bool> AwaitQuietAsync(
         InboundBuffer inbound, TimeSpan firstByteTimeout, TimeSpan settle, CancellationToken cancellationToken)
     {
         while (await inbound.WaitForChangeAsync(inbound.Count == 0 ? firstByteTimeout : settle, cancellationToken))
@@ -210,22 +211,27 @@ public sealed class Ma2TelnetClient(Ma2TelnetConfiguration configuration) : IMa2
         return inbound.Count > 0;
     }
 
-    /// <summary>Waits for the prompt that ends the answer. Until the session has shown one,
-    /// quiet will do. <c>false</c> when the console stayed silent.</summary>
+    /// <summary>Waits for the prompt that ends the answer, or for quiet until the session has
+    /// shown a prompt. <c>false</c> when the console stayed silent.</summary>
     private async Task<bool> AwaitAnswerAsync(InboundBuffer inbound, string answerContains, CancellationToken cancellationToken)
     {
         var clock = Stopwatch.StartNew();
         while (true)
         {
             ThrowIfLost(inbound);
-            _hasPrompt |= inbound.EndsWithPrompt;
-            if (inbound.EndsWithPrompt && inbound.Contains(answerContains))
+            var isEmpty = inbound.Count == 0;
+            var hasPrompt = inbound.HasPrompt;
+            var isExpected = inbound.Contains(answerContains);
+            _hasPrompt |= hasPrompt;
+            if (isExpected && inbound.EndsWithPrompt)
             {
                 return true;
             }
 
-            var isEmpty = inbound.Count == 0;
-            var wait = _hasPrompt ? configuration.PromptTimeout - clock.Elapsed
+            // Something may follow the prompt, or a console may not repeat the command. Quiet
+            // then ends the answer after all.
+            var wait = hasPrompt ? (isExpected ? configuration.Settle : configuration.FirstByteTimeout)
+                : _hasPrompt ? configuration.PromptTimeout - clock.Elapsed
                 : isEmpty ? configuration.FirstByteTimeout - clock.Elapsed
                 : configuration.Settle;
             if (wait > TimeSpan.Zero && await inbound.WaitForChangeAsync(wait, cancellationToken))
@@ -233,7 +239,7 @@ public sealed class Ma2TelnetClient(Ma2TelnetConfiguration configuration) : IMa2
                 continue;
             }
 
-            if (_hasPrompt)
+            if (_hasPrompt && !inbound.HasPrompt)
             {
                 inbound.Fail("the console stopped answering");
                 throw new Ma2TelnetException(Ma2TelnetFailure.ConnectionFailed(inbound.Failure!));
@@ -247,9 +253,11 @@ public sealed class Ma2TelnetClient(Ma2TelnetConfiguration configuration) : IMa2
         }
     }
 
-    private static void ThrowIfLost(InboundBuffer inbound)
+    /// <summary>What arrived before the connection was lost still counts, unless its prompt is
+    /// missing.</summary>
+    private void ThrowIfLost(InboundBuffer inbound)
     {
-        if (inbound.Count == 0 && inbound.Failure is { } failure)
+        if (inbound.Failure is { } failure && (inbound.Count == 0 || (_hasPrompt && !inbound.HasPrompt)))
         {
             throw new Ma2TelnetException(Ma2TelnetFailure.ConnectionFailed(failure));
         }
@@ -314,6 +322,17 @@ public sealed class Ma2TelnetClient(Ma2TelnetConfiguration configuration) : IMa2
                 lock (_gate)
                 {
                     return CollectionsMarshal.AsSpan(_data).EndsWith(PromptEnd);
+                }
+            }
+        }
+
+        public bool HasPrompt
+        {
+            get
+            {
+                lock (_gate)
+                {
+                    return CollectionsMarshal.AsSpan(_data).IndexOf(PromptEnd) >= 0;
                 }
             }
         }
