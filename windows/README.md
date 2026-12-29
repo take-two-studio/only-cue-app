@@ -84,9 +84,11 @@ tests skip themselves without it. MSIX and code signing wait on a certificate (s
 - **Media references** (ADR-036): a file imported on Windows is stored as a path blob
   in `bookmarkData`. A Mac document's media is found next to the document (or in its
   `Media/` folder, or via the bundle path); otherwise use Relink.
-- **Playback rate** is varispeed (pitch follows speed), not pitch-preserving.
-- **Video** plays through `MediaPlayer` with its own audio, so music-only filtering
-  and LTC detection apply to audio files only.
+- **Playback rate** of audio files is varispeed: pitch follows speed. Video keeps its
+  pitch, except while its sound is filtered or sent to Track channels, because the audio
+  engine then plays it.
+- **LTC on the default output** without Track channels silences the media, so that nothing
+  mixes onto the LTC channel. Settings → Audio says so.
 - **Mini Player**: one for the app (macOS has one per document); it follows the active
   window. Show Main Window lives in the document menu, so while every document window
   is collapsed into the Mini Player, its close button or right-click restores them.
