@@ -86,18 +86,22 @@ final class MediaEditSheetUITests: OnlyCueUITestCase {
 
         let picker = app.popUpButtons["mediaEditLTCChannelPicker"]
         XCTAssertTrue(picker.appears(within: 5), "LTC channel picker should be present.")
+        // The picker lists the channels only once the file has been read.
+        let status = app.staticTexts["mediaEditLTCStatus"]
+        XCTAssertTrue(waitUntil(within: 15) { status.exists && status.value as? String != "Detecting…" })
         picker.click()
         // Within the picker: the Window menu has a "Right" of its own.
         let right = picker.menuItems["Right"]
         XCTAssertTrue(right.appears(within: 5), "A stereo file should offer Left and Right.")
         right.click()
 
-        let status = app.staticTexts["mediaEditLTCStatus"]
         XCTAssertTrue(
             status.shows("Right channel filtered · no readable timecode", within: 15),
             "Naming the right channel should filter it."
         )
-        app.buttons["mediaEditCancel"].click()
+        let cancel = app.buttons["mediaEditCancel"]
+        cancel.click()
+        XCTAssertTrue(cancel.disappears(within: 5), "The sheet should close.")
 
         let badge = app.staticTexts.matching(NSPredicate(format: "value == %@", "R = LTC (muted)")).firstMatch
         XCTAssertTrue(badge.appears(within: 5), "The filter should reach the active clip.")

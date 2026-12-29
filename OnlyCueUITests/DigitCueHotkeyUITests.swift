@@ -48,6 +48,7 @@ final class DigitCueHotkeyUITests: OnlyCueUITestCase {
         let window = try waitForSeedWindow(in: app)
         let firstMediaRow = window.descendants(matching: .any).matching(identifier: "itemRow").firstMatch
         XCTAssertTrue(firstMediaRow.appears(within: 15))
+        XCTAssertTrue(app.focusedWindow.appears(within: 5), "the window should take the keyboard")
         app.typeKey("1", modifierFlags: [])
         let cueRow = window.descendants(matching: .any)
             .matching(NSPredicate(format: "identifier BEGINSWITH 'cueRow-'")).firstMatch

@@ -41,7 +41,7 @@ final class PlayheadClockHeaderUITests: OnlyCueUITestCase {
         XCTContext.runActivity(named: "The clock stays when a cue is selected") { _ in
             firstRow.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.5)).click()
             XCTAssertTrue(
-                clock.appears(within: 5),
+                holds(for: 1) { clock.exists },
                 "playheadClock should remain visible when a cue is selected."
             )
         }

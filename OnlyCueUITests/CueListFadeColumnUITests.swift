@@ -27,7 +27,7 @@ final class CueListFadeColumnUITests: OnlyCueUITestCase {
         )
 
         fadeCell.click()
-        let field = app.textFields.firstMatch
+        let field = app.focusedField
         XCTAssertTrue(
             field.appears(within: 3),
             "a single click on the Fade cell must open its text field"
