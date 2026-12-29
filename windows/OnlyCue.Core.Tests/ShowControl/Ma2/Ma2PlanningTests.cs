@@ -410,7 +410,7 @@ public sealed class Ma2PushRequestBuilderTests
         var bundle = Ma2PushRequestBuilder.PluginOutcome(
             SongItem([TypedCue(1, _typeA, 2)]), SongTarget(), SmpteFramerate.Fps30, "2026-07-20T00:00:00").Ready;
         Assert.NotNull(bundle);
-        Assert.Contains("name=\"Opening\"", bundle.ManifestXml, StringComparison.Ordinal);
+        Assert.Contains("name=\"Opening 18\"", bundle.ManifestXml, StringComparison.Ordinal);
         Assert.Contains("CMD('Label Sequence 18 \"Opening\"')", bundle.Lua, StringComparison.Ordinal);
     }
 
