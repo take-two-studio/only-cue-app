@@ -182,6 +182,24 @@ public sealed class Ma2BatchMaNameTests
     }
 
     [Fact]
+    public void SavedDefaultName_StillFollowsTheSlot()
+    {
+        // The single-song sheet of 0.32 saved the default as if it had been typed.
+        var song = Song("告白氣球");
+        song.Ma2PushTarget = Target(5, sequenceName: "OnlyCue 5");
+        var model = Model(song);
+
+        model.Rows[0].SlotText = "7";
+
+        Assert.Equal("OnlyCue 7", model.Rows[0].MaName);
+        Assert.Null(model.Target(model.Rows[0]).SequenceName);
+        Assert.IsType<Ma2BatchPushModel.NameIssue.NoUsableName>(Assert.Single(model.NameIssues()));
+    }
+
+    [Fact]
+    public void ASongReallyNamedLikeTheFallback_IsNoIssue() => Assert.Empty(Model(Song("OnlyCue 1!")).NameIssues());
+
+    [Fact]
     public void NameIssues_FindSharedFallbackAndUnnamed_AmongTheSelectedSongs()
     {
         var typeId = Guid.NewGuid();
