@@ -62,7 +62,7 @@ final class MTCLocateGateTests: XCTestCase {
 
     // MARK: - Which song the position belongs to
 
-    /// While a song loads, the player still holds the one before (#965).
+    /// While a song loads, the player still holds the one before (#898).
     func test_timecode_needsTheActiveSongLoaded() {
         let song = MediaItem(
             id: UUID(),
