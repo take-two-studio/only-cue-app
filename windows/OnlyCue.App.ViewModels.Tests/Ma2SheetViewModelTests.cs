@@ -46,7 +46,9 @@ public sealed class Ma2SheetViewModelTests
 
     private Ma2Services Services => new(new Ma2ConnectionStore(_settings) { Host = "127.0.0.1" }, (_, _) => _console);
 
-    private DocumentViewModel MakeVm(params string[] songs)
+    private DocumentViewModel MakeVm(params string[] songs) => MakeVm(new InlineDispatcher(), songs);
+
+    private DocumentViewModel MakeVm(IUiDispatcher dispatcher, params string[] songs)
     {
         var document = CueListDocument.CreateNew();
         foreach (var name in songs)
@@ -62,7 +64,7 @@ public sealed class Ma2SheetViewModelTests
 
         document.Model.ActiveItemId = document.Model.Items[0].Id;
         return new DocumentViewModel(document, null, new DocumentServices(
-            _dialogs, new InlineDispatcher(), new ManualTimerFactory(), new FakePlaybackEngine(),
+            _dialogs, dispatcher, new ManualTimerFactory(), new FakePlaybackEngine(),
             new FakeMediaPathResolver(Path.GetTempPath()), new FakeWaveformProvider(), _settings));
     }
 
@@ -209,9 +211,19 @@ public sealed class Ma2SheetViewModelTests
         }
     }
 
-    private DocumentViewModel MakeVmWithALongSong()
+    /// <summary>Counts posts and drops them.</summary>
+    private sealed class CountingDispatcher : IUiDispatcher
     {
-        var vm = MakeVm("Long");
+        private int _posts;
+
+        public int Posts => _posts;
+
+        public void Post(Action action) => Interlocked.Increment(ref _posts);
+    }
+
+    private DocumentViewModel MakeVmWithALongSong(IUiDispatcher? dispatcher = null)
+    {
+        var vm = MakeVm(dispatcher ?? new InlineDispatcher(), "Long");
         vm.Model.Items[0].Cues = Enumerable.Range(1, 500).Select(number => new Cue
         {
             Id = Guid.NewGuid(), TypeId = vm.Model.CuePointTypes[0].Id, CueNumber = number, Time = number, Name = "c"
@@ -244,16 +256,17 @@ public sealed class Ma2SheetViewModelTests
     [Fact]
     public async Task ALongPush_DoesNotFloodTheProgressList()
     {
-        using var vm = MakeVmWithALongSong();
+        var dispatcher = new CountingDispatcher();
+        using var vm = MakeVmWithALongSong(dispatcher);
         var sheet = new Ma2PushViewModel(vm, vm.Model.Items[0], Services);
         Assert.True(sheet.Prepare());
-        var updates = 0;
-        sheet.PropertyChanged += (_, args) => updates += args.PropertyName == nameof(sheet.Steps) ? 1 : 0;
+        var before = dispatcher.Posts;
+        var clock = System.Diagnostics.Stopwatch.StartNew();
 
         await sheet.PushAsync();
 
-        // Without a limit: two for each of the 1500 commands.
-        Assert.InRange(updates, 1, 300);
+        // One for each 0.1 s. Without a limit: two for each of the 1500 commands.
+        Assert.InRange(dispatcher.Posts - before, 1, 2 + (int)(clock.Elapsed.TotalSeconds / 0.1));
         Assert.All(sheet.Steps, step => Assert.Equal(Ma2StepStatus.Done, step.State.Status));
     }
 
