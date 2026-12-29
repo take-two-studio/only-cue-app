@@ -4,6 +4,17 @@ Append-only session log. Newer entries on top.
 
 ---
 
+## 2026-12-29 — Timecode stops when a song ends (#965)
+
+**On branch `issues/965`, macOS only** (Windows already did this):
+
+- **LTC and MTC output stop when a song plays to its end.** They used to run on until someone pressed Pause, MTC with about 120 messages per second, so a console saw timecode past the end of the song. `PlayerEngine` had not noticed that the player had stopped.
+- **Play at the end of a song does nothing** until a seek or another song. It used to bring the same state back.
+
+**Still to check by hand:** a real console or LTC reader at the end of a song.
+
+---
+
 ## 2026-12-29 — A click between two songs keeps the show (#941)
 
 **On branch `issues/941`:**
@@ -11,7 +22,7 @@ Append-only session log. Newer entries on top.
 - **In Show mode, the media list ignores a click while the next song loads**, as it does while one plays. It covers Auto-Next and Previous / Next Song, from the window and the Mini Player, on macOS and Windows.
 - **Once a song has played to its end, a click chooses a song again** (macOS). `PlayerEngine.isPlaying` stays true after a natural end, so since #912 such a click did nothing.
 
-**Follow-up:** Follow MA2 (#905) has to use `PlayerEngine.isPlayingOrStartingSong` for the list as well. Other code that asks `isPlaying`, such as LTC and MTC output and the play button, may be wrong after a natural end too; not checked.
+**Follow-up:** Follow MA2 (#905) has to use `PlayerEngine.isPlayingOrStartingSong` for the list as well.
 
 ---
 

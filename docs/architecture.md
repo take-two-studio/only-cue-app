@@ -125,6 +125,9 @@ Sidebar selection → `CueCommands.setActiveItem(id:)` (not undoable) → `Docum
 **Seek from cue click**
 Tap on a cue row's leading colour stripe (`CueRowView.typeStripe` — the three text columns type instead, #786) → `PlayerEngine.seek(to: cue.time)` → `currentTime` publisher updates → waveform playhead follows.
 
+### End of a song
+A song plays to its end → `PlayerEngine` reports itself stopped, then sends `mediaDidReachEnd` → LTC and MTC output, the play button and playhead follow stop with it, and the playback mode decides what comes next. Under Play Once the playhead stays at the end, where Play does nothing until a seek or another song: `AVPlayer` would stop again at once without reporting it, which used to leave timecode running, and a stray key must not start a song over during a show (#965). Same on Windows.
+
 **Save**
 `ReferenceFileDocument.snapshot` → `JSONEncoder` (pretty, sortedKeys) → `.cuelist` file. Bookmark stored as base64 inside JSON.
 

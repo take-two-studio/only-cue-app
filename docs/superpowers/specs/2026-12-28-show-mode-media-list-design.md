@@ -65,7 +65,7 @@ Clear 會直接寫入文件，仍然有效。
   都經過它。`ItemListPane` 點歌時檢查 `isPlayingOrStartingSong`。
   換歌時同一首會載入兩次：一次是 `startSong`，一次是 `DocumentView` 因為作用中的歌改變。所以也要算進「等另一次載入完成才播」，
   以及「較晚的那次把 `rate` 歸零，但播放器其實還在播」。
-  歌曲自然播完後 `rate` 不會歸零，所以這裡直接看播放器。用 `isPlaying` 判斷的話，播完後點歌會沒有反應。
+  所以這裡直接看播放器，不用 `isPlaying`。
 - Windows：`DocumentViewModel.ReloadActiveAsync(playWhenLoaded: true)` 期間 `IsStartingSong` 為真，
   `MediaLibraryViewModel.ActivateAsync` 一併檢查。在顯示 relink 或錯誤訊息之前就結束。
 
