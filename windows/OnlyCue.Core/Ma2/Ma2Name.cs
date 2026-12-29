@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Text;
-using System.Text.RegularExpressions;
 
 namespace OnlyCue.Core.Ma2;
 
@@ -10,7 +9,7 @@ namespace OnlyCue.Core.Ma2;
 /// <c>docs/superpowers/specs/2026-07-20-ma2-push-ux-refinements-design.md</c>, Item 2).
 /// Swift's <c>MA2Name</c> (<c>OnlyCue/MA2/MA2Name.swift</c>) follows in #954.
 /// </summary>
-public static partial class Ma2Name
+public static class Ma2Name
 {
     /// <summary>End the command early (Error #3).</summary>
     private const string NotInCommands = "\\^|";
@@ -27,7 +26,9 @@ public static partial class Ma2Name
 
     /// <summary>What is left of a song's name, or <c>null</c>. Without accents, as the golden
     /// vectors have it, unless that leaves nothing, as with an all-Cyrillic name.</summary>
-    public static string? FromSong(string raw) => Clean(raw, NotInLabels, keepAccents: false) ?? Typed(raw);
+    public static string? FromSong(string raw) => FromAscii(raw) ?? Typed(raw);
+
+    private static string? FromAscii(string raw) => Clean(raw, NotInLabels, keepAccents: false);
 
 
     /// <summary>What is left of a name the user typed, or <c>null</c>.</summary>
@@ -36,12 +37,17 @@ public static partial class Ma2Name
     /// <summary>The same, but <c>null</c> also for the default. That one follows the song and
     /// the slot, so it is not to be saved.</summary>
     public static string? Typed(string? raw, string songName, int slot) =>
-        Typed(raw) is { } name && name != Sanitize(songName, slot) && name != Fallback(slot) ? name : null;
+        Typed(raw) is { } name && name != Sanitize(songName, slot) ? name : null;
+
+    /// <summary>The typed part of a saved name. For a song without ASCII letters, 0.32 saved
+    /// <c>OnlyCue &lt;slot&gt;</c> as if it had been typed.</summary>
+    public static string? Saved(string? saved, string songName, int slot) =>
+        Typed(saved, songName, slot) is { } name && (name != Fallback(slot) || FromAscii(songName) is not null) ? name : null;
 
     /// <summary>The name a push sends for a song: the typed one when usable, else the
     /// song's own.</summary>
     public static string SequenceName(string? typed, string songName, int slot) =>
-        Typed(typed, songName, slot) ?? Sanitize(songName, slot);
+        Typed(typed) ?? Sanitize(songName, slot);
 
     /// <summary>The plugin is also a pair of files, which the console imports by name. It
     /// refuses accents there. The slot keeps songs apart whose names end up the same.</summary>
@@ -63,18 +69,20 @@ public static partial class Ma2Name
 
     /// <summary>Removes what the console shows as blank, turns <paramref name="rejected"/>
     /// characters into spaces and collapses those. If that leaves only punctuation, such as
-    /// the brackets around a Chinese word, nothing is left: <c>null</c>.</summary>
+    /// the brackets around a Chinese word or the × between two, nothing is left: <c>null</c>.</summary>
     /// <remarks>Works on scalars, as Swift does, so an emoji is dropped whole.</remarks>
     private static string? Clean(string raw, string rejected, bool keepAccents)
     {
         var kept = new StringBuilder(raw.Length);
         var changed = false;
-        foreach (var rune in Times().Replace(keepAccents ? Composed(raw) : raw, "x").EnumerateRunes())
+        var readable = false;
+        foreach (var rune in (keepAccents ? Composed(raw) : raw).EnumerateRunes())
         {
             char? character = rune.Value switch
             {
                 '‘' or '’' or '´' => '\'',
                 '–' or '—' or '−' or '～' or '〜' => '-',
+                '×' => 'x',
                 '"' or '“' or '”' => null,
                 > 0x20 and < 0x7F when !rejected.Contains((char)rune.Value, StringComparison.Ordinal) => (char)rune.Value,
                 _ when Rune.IsControl(rune) && !Rune.IsWhiteSpace(rune) => null,
@@ -83,6 +91,7 @@ public static partial class Ma2Name
                 _ => null
             };
             changed |= character is null || (character == ' ' && !Rune.IsWhiteSpace(rune));
+            readable |= rune.Value != '×' && character is { } kind && char.IsLetterOrDigit(kind);
             if (character is { } shown)
             {
                 kept.Append(shown);
@@ -90,12 +99,8 @@ public static partial class Ma2Name
         }
 
         var name = string.Join(' ', kept.ToString().Split(' ', StringSplitOptions.RemoveEmptyEntries));
-        return name.Length == 0 || (changed && !name.Any(char.IsLetterOrDigit)) ? null : name;
+        return name.Length == 0 || (changed && !readable) ? null : name;
     }
-
-    /// <summary>The sign in "8×2" and "A × B". Next to Chinese it would be all that is left.</summary>
-    [GeneratedRegex("(?<=[A-Za-z0-9] ?)×(?= ?[A-Za-z0-9])")]
-    private static partial Regex Times();
 
     /// <summary>Accents joined to their letters. Broken surrogates and U+FFFE, which cannot be
     /// normalised, become U+FFFD.</summary>
