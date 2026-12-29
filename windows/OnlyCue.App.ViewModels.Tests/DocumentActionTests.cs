@@ -108,6 +108,20 @@ public sealed class DocumentActionTests
     }
 
     [Fact]
+    public async Task Stop_PausesAndReturnsToTheStart()
+    {
+        using var vm = MakeVm();
+        await vm.ReloadActiveAsync();
+        _engine.Play();
+        _engine.CurrentTime = 10;
+
+        await vm.PerformAsync(KeymapAction.Stop);
+
+        Assert.False(_engine.IsPlaying);
+        Assert.Equal(0, _engine.CurrentTime);
+    }
+
+    [Fact]
     public async Task ExportCues_RequestsTheSheet()
     {
         using var vm = MakeVm();
