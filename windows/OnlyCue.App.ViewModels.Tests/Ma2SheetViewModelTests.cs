@@ -97,7 +97,7 @@ public sealed class Ma2SheetViewModelTests
 
     [Theory]
     [InlineData("MA name")]
-    [InlineData("%lld cues without a number will be numbered.")]
+    [InlineData("%lld cue(s) without a number will be numbered.")]
     [InlineData("%lld songs will be sent with the same name, “%@”.")]
     [InlineData("“%@” has no characters that grandMA2 can show. It will be sent as “%@”.")]
     [InlineData("“%@” has cue names that grandMA2 cannot show (%lld). The console will show only their numbers.")]
@@ -151,7 +151,7 @@ public sealed class Ma2SheetViewModelTests
     {
         using var vm = MakeVmWithNumberGaps();
         var sheet = new Ma2PushViewModel(vm, vm.Model.Items[0], Services);
-        Assert.Equal("2 cues without a number will be numbered.", sheet.AutoNumberNote);
+        Assert.Equal("2 cue(s) without a number will be numbered.", sheet.AutoNumberNote);
 
         Assert.True(sheet.Prepare());
         Assert.Contains(sheet.ConfirmingCommands!, command => command.EndsWith("\"c2\" /nc", StringComparison.Ordinal));
@@ -203,6 +203,48 @@ public sealed class Ma2SheetViewModelTests
 
         Assert.False(sheet.Prepare());
         Assert.Equal(["Cue number 5 is used by 2 cues."], sheet.Issues);
+    }
+
+    [Fact]
+    public async Task ACueAddedWhileConfirming_DoesNotChangeTheSavedNumbers()
+    {
+        // OSC can add a cue behind the dialog. The console and the document must agree.
+        using var vm = MakeVmWithNumberGaps();
+        var sheet = new Ma2PushViewModel(vm, vm.Model.Items[0], Services);
+        Assert.True(sheet.Prepare());
+        vm.Model.Items[0].Cues.Add(new Cue { Id = Guid.NewGuid(), TypeId = vm.Model.CuePointTypes[0].Id, Time = 0.5, Name = "late" });
+
+        await sheet.PushAsync();
+
+        foreach (var cue in vm.Model.Items[0].Cues.Where(cue => cue.Name != "late"))
+        {
+            Assert.Contains($"Store Sequence 1 Cue {cue.CueNumber} \"{cue.Name}\" /nc", _console.Sent);
+        }
+
+        Assert.Null(vm.Model.Items[0].Cues.Single(cue => cue.Name == "late").CueNumber);
+    }
+
+    [Fact]
+    public void ShowMode_KeepsCuesAsTheyAre()
+    {
+        using var vm = MakeVmWithNumberGaps();
+        vm.EditorMode = EditorModeKind.Show;
+        var sheet = new Ma2PushViewModel(vm, vm.Model.Items[0], Services);
+
+        Assert.Null(sheet.AutoNumberNote);
+        Assert.False(sheet.Prepare());
+        Assert.Equal(["2 cue(s) have no cue number."], sheet.Issues);
+    }
+
+    [Fact]
+    public void NoNumberIsLeftAfterTheLast_IsBlocked()
+    {
+        using var vm = MakeVmWithNumberGaps();
+        vm.Model.Items[0].Cues[1].CueNumber = 9999.999;
+        var sheet = new Ma2PushViewModel(vm, vm.Model.Items[0], Services);
+
+        Assert.False(sheet.Prepare());
+        Assert.Equal(["1 cue(s) have no cue number."], sheet.Issues);
     }
 
     [Fact]
