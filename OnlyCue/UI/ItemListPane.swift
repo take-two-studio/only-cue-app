@@ -254,7 +254,10 @@ struct ItemListPane: View {
                 // within view updates" runtime warning. Defer to the next
                 // runloop tick to escape the update pass.
                 DispatchQueue.main.async {
-                    guard MediaListGate.allowsActivation(editorMode: editorMode, isPlaying: engine.isPlaying) else { return }
+                    guard MediaListGate.allowsActivation(
+                        editorMode: editorMode,
+                        isPlaying: engine.isPlaying || engine.isStartingSong
+                    ) else { return }
                     CueCommands.setActiveItem(id: newID, in: document)
                 }
             }

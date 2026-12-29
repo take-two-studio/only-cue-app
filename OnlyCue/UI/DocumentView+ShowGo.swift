@@ -34,7 +34,7 @@ extension DocumentView {
     /// disables the button there. Routes through `CueCommands` (the mutation
     /// seam) rather than touching `ProjectModel` directly.
     func stepSong(_ direction: MediaItem.PlayheadStep) {
-        Task {
+        engine.startSong {
             await CueCommands.stepMediaAndPlay(
                 direction,
                 document: document,

@@ -66,7 +66,7 @@ struct MiniPlayerHostView: View {
     /// through `CueCommands`, mirroring `DocumentView.stepSong`. Relink failures
     /// surface in the main window; the mini player just stays put.
     private func stepSong(_ direction: MediaItem.PlayheadStep) {
-        Task {
+        engine.startSong {
             await CueCommands.stepMediaAndPlay(
                 direction,
                 document: document,

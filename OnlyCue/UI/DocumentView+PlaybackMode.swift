@@ -34,7 +34,7 @@ extension DocumentView {
                 NotificationCenter.default.post(name: .ltcInterlockEngaged, object: nil)
                 return
             }
-            Task {
+            engine.startSong {
                 await CueCommands.advanceToNextMediaAndPlay(
                     document: document,
                     reloadAndPlay: { _ in await reloadActiveAndPlay() }
