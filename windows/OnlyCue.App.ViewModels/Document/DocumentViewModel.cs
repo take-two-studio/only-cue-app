@@ -22,7 +22,6 @@ public sealed partial class DocumentViewModel : ObservableObject, IDisposable
     /// taken from below the save point, as on macOS.</summary>
     private int _changeCount;
     private CancellationTokenSource? _loadCancellation;
-    private CancellationTokenSource? _startingLoad;
     private Guid? _loadedItemId;
     private double _lastTickTime;
 
@@ -357,7 +356,7 @@ public sealed partial class DocumentViewModel : ObservableObject, IDisposable
     {
         _loadCancellation?.Cancel();
         var cancellation = _loadCancellation = new CancellationTokenSource();
-        _startingLoad = playWhenLoaded ? cancellation : null;
+        IsStartingSong = false;
         var item = ActiveItem;
         _loadedItemId = item?.Id;
 
@@ -368,7 +367,6 @@ public sealed partial class DocumentViewModel : ObservableObject, IDisposable
         _ = Timecode.RunAsync();
         if (item is null)
         {
-            EndStart(cancellation);
             Engine.Unload();
             Waveform.Data = null;
             Transport.Refresh();
@@ -378,7 +376,6 @@ public sealed partial class DocumentViewModel : ObservableObject, IDisposable
         var path = Services.PathResolver.Resolve(item, DocumentDirectory);
         if (path is null)
         {
-            EndStart(cancellation);
             Engine.Unload();
             Waveform.Data = null;
             await OfferRelinkAsync(item);
@@ -388,7 +385,20 @@ public sealed partial class DocumentViewModel : ObservableObject, IDisposable
         try
         {
             var options = new MediaPlaybackOptions(item.Id, MutedChannelFor(item));
-            await Engine.LoadAsync(path, item.Media.Kind, options, cancellation.Token);
+            IsStartingSong = playWhenLoaded;
+            try
+            {
+                await Engine.LoadAsync(path, item.Media.Kind, options, cancellation.Token);
+            }
+            finally
+            {
+                // A load that a newer one replaced has no say any more.
+                if (!cancellation.IsCancellationRequested)
+                {
+                    IsStartingSong = false;
+                }
+            }
+
             if (cancellation.IsCancellationRequested)
             {
                 return;
@@ -400,8 +410,6 @@ public sealed partial class DocumentViewModel : ObservableObject, IDisposable
                 Engine.Play();
             }
 
-            EndStart(cancellation);
-
             // Detection started above, so a fast (cached or remembered) answer already
             // shapes the first waveform; a slower one reloads it via TrackChanged.
             _waveformPath = path;
@@ -412,24 +420,13 @@ public sealed partial class DocumentViewModel : ObservableObject, IDisposable
         }
         catch (Exception exception) when (exception is IOException or InvalidOperationException or NotSupportedException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException)
         {
-            EndStart(cancellation);
             await Services.Dialogs.AlertAsync(L.T("Unsupported file"), exception.Message);
         }
     }
 
     /// <summary>Whether the next song is on its way: chosen, but not playing yet.
     /// Nothing plays in that gap, though the show goes on (#941).</summary>
-    public bool IsStartingSong => _startingLoad is not null;
-
-    /// <summary>The load played its song or failed. A load that a newer one replaced
-    /// has no say any more.</summary>
-    private void EndStart(CancellationTokenSource load)
-    {
-        if (_startingLoad == load)
-        {
-            _startingLoad = null;
-        }
-    }
+    public bool IsStartingSong { get; private set; }
 
     private string? _waveformPath;
     private int? _waveformExcluded;

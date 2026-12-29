@@ -305,7 +305,6 @@ public sealed class DocumentViewModelTests : IDisposable
         await WaitFor(() => _engine.IsPlaying);
         _engine.Pause();
 
-        _engine.LoadGate = null;
         var activating = vm.MediaLibrary.ActivateAsync(vm.MediaLibrary.Rows[3]);
         waveform.SetResult();
         await activating;
