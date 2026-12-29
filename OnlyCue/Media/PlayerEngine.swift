@@ -52,8 +52,8 @@ final class PlayerEngine {
     ///
     /// A new song is loaded twice, by `startSong` and by `DocumentView` because the
     /// active item changed. When the other load takes over, `play()` waits for it;
-    /// when it is late, it resets `rate` although `player` goes on. Nor does `rate`
-    /// change when a song plays to its end, so this asks `player` instead.
+    /// when it is late, it resets `rate` although `player` goes on, so this asks
+    /// `player` instead.
     var isPlayingOrStartingSong: Bool {
         songStarts > 0 || playsWhenPrepared || player.rate > 0
     }
@@ -92,6 +92,11 @@ final class PlayerEngine {
     @ObservationIgnored
     private var wantsToPlay = false
 
+    /// Whether the loaded song played to its end and nothing has moved the
+    /// playhead since.
+    @ObservationIgnored
+    private var isAtEnd = false
+
     init(
         player: AVPlayer = AVPlayer(),
         outputLatencyProvider: @escaping () -> TimeInterval = { AudioOutputLatency.currentSeconds() }
@@ -128,6 +133,7 @@ final class PlayerEngine {
         await prepareItem?(item, clipID)
         guard generation == loadGeneration else { return }
         isPreparing = false
+        isAtEnd = false
         player.replaceCurrentItem(with: item)
         loadedClipID = clipID
         loadedItem = item
@@ -148,6 +154,7 @@ final class PlayerEngine {
         isPreparing = false
         playsWhenPrepared = false
         wantsToPlay = false
+        isAtEnd = false
         player.pause()
         player.replaceCurrentItem(with: nil)
         loadedClipID = nil
@@ -170,7 +177,11 @@ final class PlayerEngine {
         }
     }
 
+    /// Does nothing at the end of a song, until a seek or another song (#965).
+    /// `player` would stop again at once without reporting it, so timecode output
+    /// would run on. It also keeps a stray key from starting the song over.
     func play() {
+        guard isPreparing || !isAtEnd else { return }
         wantsToPlay = true
         guard !isPreparing else {
             playsWhenPrepared = true
@@ -209,8 +220,11 @@ final class PlayerEngine {
     }
 
     func seek(to seconds: TimeInterval) async {
+        isAtEnd = false
         let target = CMTime(seconds: seconds, preferredTimescale: 600)
         await player.seek(to: target, toleranceBefore: .zero, toleranceAfter: .zero)
+        // Again: the end may have been reported while the seek was on its way.
+        isAtEnd = false
         currentTime = seconds
         currentTimeObservedAt = CACurrentMediaTime()
     }
@@ -260,10 +274,16 @@ final class PlayerEngine {
             object: item,
             queue: .main
         ) { [weak self] _ in
-            MainActor.assumeIsolated {
-                self?.mediaDidReachEnd.send(())
-            }
+            MainActor.assumeIsolated { self?.handleEnd() }
         }
+    }
+
+    /// `player` has stopped, but the periodic observer gets no more calls to say so.
+    private func handleEnd() {
+        wantsToPlay = false
+        isAtEnd = true
+        rate = 0
+        mediaDidReachEnd.send(())
     }
 
     private func unbindEndOfMediaObserver() {
