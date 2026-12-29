@@ -45,7 +45,8 @@ final class ShowModeMediaListUITests: OnlyCueUITestCase {
             checkSongMenu(
                 of: row,
                 in: app,
-                enabled: ["Show in Finder", "Send to grandMA2…", "Export grandMA2 plugin…"],
+                // By identifier: the File menu has items with the same titles.
+                enabled: ["contextMenuShowInFinder", "contextMenuSendToMA2", "contextMenuExportMA2Plugin"],
                 disabled: editing
             )
             checkImportMenuItem(in: app, isEnabled: false)
@@ -93,11 +94,11 @@ final class ShowModeMediaListUITests: OnlyCueUITestCase {
     ) {
         row.rightClick()
         XCTAssertTrue(app.menuItems["contextMenuEditMedia"].waitForExistence(timeout: 3), "the song's menu should open")
-        for title in enabled {
-            XCTAssertTrue(app.menuItems[title].firstMatch.isEnabled, "'\(title)' should be available")
+        for name in enabled {
+            XCTAssertTrue(app.menuItems[name].firstMatch.isEnabled, "'\(name)' should be available")
         }
-        for title in disabled {
-            XCTAssertFalse(app.menuItems[title].firstMatch.isEnabled, "'\(title)' should not be available")
+        for name in disabled {
+            XCTAssertFalse(app.menuItems[name].firstMatch.isEnabled, "'\(name)' should not be available")
         }
         app.typeKey(.escape, modifierFlags: [])
     }
