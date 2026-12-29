@@ -61,8 +61,10 @@ Clear 會直接寫入文件，仍然有效。
 播放器多記一個狀態：下一首正要開始。從選定下一首算起，到它開始播放或載入失敗為止。這段時間點歌的規則和播放中相同。
 適用 Auto-Next、上一首／下一首，包含 Mini Player。
 
-- macOS：`PlayerEngine.startSong(_:)` 執行「換歌並播放」的工作，期間 `isStartingSong` 為真。
-  `DocumentView` 與 `MiniPlayerHostView` 的三個呼叫點都經過它，`ItemListPane` 點歌時一併檢查。
+- macOS：`PlayerEngine.startSong(_:)` 執行「換歌並播放」的工作，`DocumentView` 與 `MiniPlayerHostView` 的三個呼叫點
+  都經過它。`ItemListPane` 點歌時檢查 `isPlayingOrStartingSong`。
+  換歌時同一首會載入兩次：一次是 `startSong`，一次是 `DocumentView` 因為作用中的歌改變。所以也要算進「等另一次載入完成才播」，
+  以及「較晚的那次把 `rate` 歸零，但播放器其實還在播」。
 - Windows：`DocumentViewModel.ReloadActiveAsync(playWhenLoaded: true)` 期間 `IsStartingSong` 為真，
   `MediaLibraryViewModel.ActivateAsync` 一併檢查。在顯示 relink 或錯誤訊息之前就結束。
 
