@@ -37,13 +37,16 @@ internal sealed class FakeLtcOutput : ILtcAudioOutput
 
     public bool? Muted { get; private set; }
 
+    /// <summary>The device cannot be opened.</summary>
+    public bool Fails { get; set; }
+
     public int Stops { get; private set; }
 
     public void Start(Timecode timecode, LtcRoutingSettings routing, ProgramAudioRingBuffer? programRing = null)
     {
         Starts.Add(timecode);
         LastRing = programRing;
-        IsRunning = true;
+        IsRunning = !Fails;
         StateChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -59,6 +62,19 @@ internal sealed class FakeLtcOutput : ILtcAudioOutput
     public void SetLtcMuted(bool muted) => Muted = muted;
 }
 
+internal sealed class FakeDefaultAudioOutput : IDefaultAudioOutput
+{
+    public event EventHandler? Changed;
+
+    public string? Uid { get; private set; } = "speakers";
+
+    public void ChangeTo(string? uid)
+    {
+        Uid = uid;
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+}
+
 /// <summary>Ported from <c>OnlyCueTests/LTCOutputHostTests.swift</c> (which item carries
 /// the music-only filter, and when — #864) plus the transport half of
 /// <c>LTCOutputHost</c> the Swift suite leaves to manual checks. The filter is the
@@ -68,6 +84,7 @@ public sealed class LtcOutputHostTests
     private readonly FakePlaybackBackend _backend = new();
     private readonly FakeHostDocument _document = new();
     private readonly FakeLtcOutput _output = new();
+    private readonly FakeDefaultAudioOutput _default = new();
     private readonly LtcRoutingStore _routing = new(new InMemorySettingsStore());
     private readonly PlayerEngine _engine;
 
@@ -94,7 +111,7 @@ public sealed class LtcOutputHostTests
 
     private Task LoadActive() => _engine.LoadAsync(PathOf(_document.ActiveItem!), MediaKind.Audio, _document.ActiveItemId);
 
-    private LtcOutputHost Host() => new(_engine, _output, _routing, _document);
+    private LtcOutputHost Host() => new(_engine, _output, _routing, _document, defaultOutput: _default);
 
     [Fact]
     public async Task OpeningAClip_FiltersItBeforePlay()
@@ -250,7 +267,7 @@ public sealed class LtcOutputHostTests
     public async Task TrackChannels_RouteProgramAudioThroughTheTap_AndMuteThePlayer()
     {
         MakeClip(LtcChannelSelection.Channel(1));
-        _routing.Update(new LtcRoutingSettings(true, null, [ChannelRole.Ltc, ChannelRole.TrackLeft, ChannelRole.TrackRight]));
+        _routing.Update(new LtcRoutingSettings(true, "interface", [ChannelRole.Ltc, ChannelRole.TrackLeft, ChannelRole.TrackRight]));
         using var host = Host();
         await LoadActive();
 
@@ -266,6 +283,109 @@ public sealed class LtcOutputHostTests
         _engine.Pause();
         Assert.Null(item.ProgramTap);
         Assert.Equal(1, item.MusicOnlyChannel);
+        Assert.Equal(1f, _backend.Volume);
+    }
+
+    [Fact]
+    public async Task LtcOnTheDefaultOutput_MutesThePlayerBeforeItPlays()
+    {
+        MakeClip(LtcChannelSelection.Auto);
+        _routing.Update(new LtcRoutingSettings(true, "speakers", [ChannelRole.Ltc, ChannelRole.Silent]));
+        using var host = Host();
+
+        await LoadActive();
+        Assert.Equal(0f, _backend.Volume); // the first block goes out before the host hears of play
+
+        _engine.Play();
+        Assert.True(_output.IsRunning);
+        Assert.Equal(0f, _backend.Volume);
+    }
+
+    [Fact]
+    public async Task LtcOnTheSystemDefaultSetting_MutesThePlayer()
+    {
+        MakeClip(LtcChannelSelection.Auto);
+        _routing.Update(new LtcRoutingSettings(true, null, [ChannelRole.Ltc]));
+        using var host = Host();
+        await LoadActive();
+
+        _engine.Play();
+
+        Assert.Equal(0f, _backend.Volume);
+    }
+
+    [Fact]
+    public async Task LtcOnAnotherDevice_LeavesThePlayerAudible()
+    {
+        MakeClip(LtcChannelSelection.Auto);
+        _routing.Update(new LtcRoutingSettings(true, "interface", [ChannelRole.Ltc, ChannelRole.Silent]));
+        using var host = Host();
+        await LoadActive();
+
+        _engine.Play();
+
+        Assert.True(_output.IsRunning);
+        Assert.Equal(1f, _backend.Volume);
+    }
+
+    [Fact]
+    public async Task TurningLtcOff_MakesThePlayerAudibleAgain()
+    {
+        MakeClip(LtcChannelSelection.Auto);
+        _routing.Update(new LtcRoutingSettings(true, "speakers", [ChannelRole.Ltc]));
+        using var host = Host();
+        await LoadActive();
+        _engine.Play();
+
+        _routing.Update(_routing.Settings.SettingEnabled(false));
+
+        Assert.Equal(1f, _backend.Volume);
+    }
+
+    [Fact]
+    public async Task WhenTheLtcDeviceFails_ThePlayerStaysAudible()
+    {
+        MakeClip(LtcChannelSelection.Auto);
+        _output.Fails = true;
+        _routing.Update(new LtcRoutingSettings(true, "speakers", [ChannelRole.Ltc]));
+        using var host = Host();
+        await LoadActive();
+
+        _engine.Play();
+
+        Assert.False(_output.IsRunning);
+        Assert.Equal(1f, _backend.Volume);
+    }
+
+    [Fact]
+    public async Task TheLtcDeviceBecomingTheDefault_MutesWithoutRestartingLtc()
+    {
+        MakeClip(LtcChannelSelection.Auto);
+        _routing.Update(new LtcRoutingSettings(true, "interface", [ChannelRole.Ltc]));
+        using var host = Host();
+        await LoadActive();
+        _engine.Play();
+
+        _default.ChangeTo("interface");
+
+        Assert.Equal(0f, _backend.Volume);
+        Assert.Single(_output.Starts);
+    }
+
+    [Fact]
+    public async Task LeavingTheDefault_KeepsThePlayerMutedUntilTheNextClip()
+    {
+        // A clip that is open stays on the device it opened on.
+        MakeClip(LtcChannelSelection.Auto);
+        _routing.Update(new LtcRoutingSettings(true, "speakers", [ChannelRole.Ltc]));
+        using var host = Host();
+        await LoadActive();
+        _engine.Play();
+
+        _default.ChangeTo("headphones");
+        Assert.Equal(0f, _backend.Volume);
+
+        await LoadActive();
         Assert.Equal(1f, _backend.Volume);
     }
 
