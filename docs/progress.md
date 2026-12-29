@@ -12,7 +12,7 @@ Append-only session log. Newer entries on top.
 
 **Known limit:** the app shows no sign that the player has opened a file, so tests that seek wait for the waveform instead.
 
-**Follow-up:** #905 and #937 use the old waits in the UI tests and need the new ones before they merge, or `make verify` fails.
+**Follow-up:** #905 uses the old waits in `MA2FollowUITests` and needs the new ones before it merges, or `make verify` fails.
 
 ---
 
