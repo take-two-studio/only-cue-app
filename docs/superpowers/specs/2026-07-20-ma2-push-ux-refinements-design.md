@@ -107,7 +107,7 @@ through. Names in the project never change.
   unless that leaves nothing, as with an all-Cyrillic name.
 - **Nothing readable left** (something was removed and no letter or digit remains): a song
   falls back from its saved name to its cleaned own name, then to `OnlyCue <slot>`. For a song
-  without ASCII letters, a saved `OnlyCue <slot>` counts as the default, because 0.32 saved it. A cue name
+  whose name has no usable ASCII letter or digit, a saved `OnlyCue <slot>` counts as the default, because 0.32 saved it. A cue name
   is sent empty, so the console shows `Cue <n>`. A note is not sent.
 - **The plugin** takes the sequence name, also without `* < >`, which Windows file names
   cannot hold, and without non-ASCII letters and the backtick, which the console refuses in
