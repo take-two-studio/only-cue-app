@@ -128,7 +128,7 @@ final class LTCAudioOutputTests: XCTestCase {
 
     /// The routing may have been made for a larger device. Music must not end up on
     /// the timecode, or the console loses it.
-    func test_programChannels_leaveOutLTCAndChannelsTheDeviceLacks() {
+    func test_programChannels_neverUseAnLTCChannel() {
         var routing = LTCRoutingSettings(deviceUID: nil, channelRoles: [.trackLeft, .ltc, .trackLeft, .trackRight])
         var channels = LTCAudioOutput.programChannels(routing, channelCount: 4)
         XCTAssertEqual(channels.left, [0, 2])
@@ -137,6 +137,12 @@ final class LTCAudioOutputTests: XCTestCase {
         channels = LTCAudioOutput.programChannels(routing, channelCount: 2)
         XCTAssertEqual(channels.left, [0])
         XCTAssertEqual(channels.right, [])
+
+        // Like LTC, music moves to the last channel there is, if that one is free.
+        routing = LTCRoutingSettings(deviceUID: nil, channelRoles: [.ltc, .silent, .trackLeft, .trackRight])
+        channels = LTCAudioOutput.programChannels(routing, channelCount: 2)
+        XCTAssertEqual(channels.left, [1])
+        XCTAssertEqual(channels.right, [], "one channel cannot carry both")
 
         // LTC itself moves to the last channel there is.
         routing = LTCRoutingSettings(deviceUID: nil, channelRoles: [.trackLeft, .trackRight, .ltc])
