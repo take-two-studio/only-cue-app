@@ -66,3 +66,16 @@ final class ProgramAudioRingBufferTests: XCTestCase {
         XCTAssertEqual(ring.drain(frameCount: 1), [0, 0])
     }
 }
+
+private extension ProgramAudioRingBuffer {
+
+    /// What `drain` hands out, as interleaved stereo.
+    func drain(frameCount: Int) -> [Float] {
+        var out: [Float] = []
+        drain(frameCount: frameCount) { frame, left, right in
+            XCTAssertEqual(frame, out.count / 2)
+            out += [left, right]
+        }
+        return out
+    }
+}
