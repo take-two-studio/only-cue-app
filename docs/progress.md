@@ -4,6 +4,16 @@ Append-only session log. Newer entries on top.
 
 ---
 
+## 2026-12-29 (late) — Fast grandMA2 push on Windows (#766)
+
+**On branch `issues/766`:**
+
+- **A push no longer waits 0.6 s after every command.** Windows sends the next command when the console's prompt arrives. The same five songs took 47 s before and 0.9 s now, on onPC 3.9.60.
+- **The timing settings from the plan are dropped.** The prompt says when the console is ready, so there is nothing to tune. A console without a prompt gets the old pace.
+- macOS follows in #966. A physical console and a network are still to be checked (#956).
+
+---
+
 ## 2026-12-29 — Timecode stops when a song ends (#965)
 
 **On branch `issues/965`:**
@@ -29,7 +39,7 @@ Append-only session log. Newer entries on top.
 
 ## 2026-12-29 (night) — Missing cue numbers no longer block grandMA2 on Windows (#917)
 
-**On branch `issues/917`:**
+**Shipped to `dev`** (PR #963):
 
 - **A single song and the plugin export fill in missing cue numbers**, as the batch sheet already did. The sheet says how many cues get a number. The document changes only when the push starts or a folder is chosen, and one undo takes the numbers back. Two cues with the same number still stop both.
 - Pushed once from the real sheet to onPC 3.9.60. The macOS plugin export has the same gap (#960).
