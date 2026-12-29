@@ -1,6 +1,6 @@
 # Show 模式鎖住媒體清單
 
-狀態：已核准（2026-12-28），issue #912
+狀態：已核准（2026-12-28），issue #912；換歌空檔的規則於 2026-12-29 核准，issue #941
 
 ## 目的
 
@@ -18,6 +18,7 @@ Show 模式是唯讀的，但媒體清單沒有檢查模式。演出中仍能移
 | 拖曳排序、Delete | 沒有作用 |
 | 拖檔案進視窗、Import Media 選單與按鈕 | 不匯入；選單與按鈕停用 |
 | 點另一首歌，正在播放 | 忽略，播放不中斷，不跳提示 |
+| 點另一首歌，下一首正要開始（見「換歌的空檔」） | 忽略，下一首照常播放 |
 | 點另一首歌，已暫停、停止或播完 | 切換到那首歌 |
 | 已開啟的 Edit Media | 進入 Show 模式時關閉，不儲存草稿 |
 | Show in Finder、Send to grandMA2、匯出 plugin、捲動 | 照常 |
@@ -52,6 +53,24 @@ Cue 與 Lyric 模式不變。
 WinUI 介面（選單變灰、匯入按鈕停用、自動關閉 Edit Media）需要在 Windows 上驗證，由 #940 處理。
 在那之前，這些控制項看起來可以按，但按了不會有作用。例外是已經開著的 Edit Media：LTC 聲道、Re-detect、
 Clear 會直接寫入文件，仍然有效。
+
+## 換歌的空檔（#941）
+
+一首歌播完，到下一首載入並開始播放之間，播放器沒有在播，所以點歌會切走。硬碟慢時空檔會變長。
+
+播放器多記一個狀態：下一首正要開始。從選定下一首算起，到它開始播放或載入失敗為止。這段時間點歌的規則和播放中相同。
+適用 Auto-Next、上一首／下一首，包含 Mini Player。
+
+- macOS：`PlayerEngine.startSong(_:)` 執行「換歌並播放」的工作，期間 `isStartingSong` 為真。
+  `DocumentView` 與 `MiniPlayerHostView` 的三個呼叫點都經過它，`ItemListPane` 點歌時一併檢查。
+- Windows：`DocumentViewModel.ReloadActiveAsync(playWhenLoaded: true)` 期間 `IsStartingSong` 為真，
+  `MediaLibraryViewModel.ActivateAsync` 一併檢查。在顯示 relink 或錯誤訊息之前就結束。
+
+不處理：
+
+- Follow MA2（#905）尚未進 `dev`，併入時要接上這個狀態。
+- Loop 回到開頭只是 seek，不用載入檔案，空檔極短。
+- 檔案一直載入不完時，點歌會持續無效。可以按上一首／下一首，或離開 Show 模式。
 
 ## 測試
 
