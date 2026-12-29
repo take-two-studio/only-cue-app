@@ -301,8 +301,8 @@ public sealed class DocumentViewModelTests : IDisposable
     public async Task ShowMode_WhenTheNextSongIsPausedAgain_AnotherSongCanBeChosen()
     {
         // The song plays before its waveform is drawn, which can take much longer.
-        var (vm, gate, _) = await StartSongChange(SongChange.NextSong);
-        using var disposed = vm;
+        var (vm, gate, running) = await StartSongChange(SongChange.NextSong);
+        using var _ = vm;
         var waveform = _waveforms.Gate = new TaskCompletionSource();
         gate.SetResult();
         await WaitFor(() => _engine.IsPlaying);
@@ -310,7 +310,7 @@ public sealed class DocumentViewModelTests : IDisposable
 
         var activating = vm.MediaLibrary.ActivateAsync(vm.MediaLibrary.Rows[3]);
         waveform.SetResult();
-        await activating;
+        await Task.WhenAll(running, activating).WaitAsync(TimeSpan.FromSeconds(5));
 
         Assert.Equal(vm.Model.Items[3].Id, vm.Model.ActiveItemId);
     }
