@@ -90,6 +90,7 @@ public sealed class LtcOutputHost : IDisposable
         _engine.CurrentTimeChanged += OnCurrentTimeChanged;
         _engine.LoadedItemChanged += OnLoadedItemChanged;
         _routing.SettingsChanged += OnRoutingChanged;
+        _output.StateChanged += OnOutputStateChanged;
         if (_defaultOutput is not null)
         {
             _defaultOutput.Changed += OnDefaultOutputChanged;
@@ -155,6 +156,7 @@ public sealed class LtcOutputHost : IDisposable
         _engine.CurrentTimeChanged -= OnCurrentTimeChanged;
         _engine.LoadedItemChanged -= OnLoadedItemChanged;
         _routing.SettingsChanged -= OnRoutingChanged;
+        _output.StateChanged -= OnOutputStateChanged;
         if (_defaultOutput is not null)
         {
             _defaultOutput.Changed -= OnDefaultOutputChanged;
@@ -190,6 +192,19 @@ public sealed class LtcOutputHost : IDisposable
     private void OnRoutingChanged(object? sender, LtcRoutingSettings e) => Refresh(_engine.IsPlaying);
 
     private void OnDefaultOutputChanged(object? sender, EventArgs e) => OnUiThread(UpdateMute);
+
+    /// <summary>LTC can end by itself, when its device goes away. The show goes on with
+    /// sound, and without the clip's own LTC in it.</summary>
+    private void OnOutputStateChanged(object? sender, EventArgs e) => OnUiThread(() =>
+    {
+        if (LtcFailed)
+        {
+            RemoveTap();
+            UpdateFilter();
+        }
+
+        UpdateMute();
+    });
 
     private void OnCurrentTimeChanged(object? sender, CurrentTimeChange change)
     {
@@ -305,11 +320,9 @@ public sealed class LtcOutputHost : IDisposable
     /// <summary>Mutes normal playback while the tap carries it, and for as long as it
     /// would mix onto the LTC channel (#915). The second does not wait for play: the
     /// player hands its first block to the device before this host hears of it.</summary>
-    private void UpdateMute()
-    {
-        var ltcFailed = _engine.IsPlaying && !_output.IsRunning;
-        _engine.SetAudioMuted(_programTapItem is not null || (PlaysOnTheLtcDevice && !ltcFailed));
-    }
+    private void UpdateMute() => _engine.SetAudioMuted(_programTapItem is not null || (PlaysOnTheLtcDevice && !LtcFailed));
+
+    private bool LtcFailed => _engine.IsPlaying && !_output.IsRunning;
 
     private bool PlaysOnTheLtcDevice =>
         _routing.Settings is { IsComplete: true } routing

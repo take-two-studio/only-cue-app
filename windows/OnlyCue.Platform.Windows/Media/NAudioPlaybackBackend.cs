@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using NAudio.CoreAudioApi;
 using NAudio.Wave;
 using NAudio.Wave.SampleProviders;
@@ -31,7 +32,7 @@ public sealed class NAudioPlaybackBackend : IPlaybackBackend
     /// <see cref="WasapiOut"/> on the default device with 100 ms latency.</param>
     public NAudioPlaybackBackend(Func<IWavePlayer>? outputFactory = null)
     {
-        _outputFactory = outputFactory ?? (() => new WasapiOut(AudioClientShareMode.Shared, true, 100));
+        _outputFactory = outputFactory ?? OpenDefaultDevice;
     }
 
     public event EventHandler<PlayerItem>? ReachedEnd;
@@ -91,11 +92,9 @@ public sealed class NAudioPlaybackBackend : IPlaybackBackend
         }
 
         var chain = new PlaybackChain(reader, item, OnChainEnded) { Rate = _rate, Volume = _volume };
-        IWavePlayer player;
         try
         {
-            player = _outputFactory();
-            player.Init(new SampleToWaveProvider(chain));
+            _player = CreateOutput(chain);
         }
         catch
         {
@@ -105,7 +104,6 @@ public sealed class NAudioPlaybackBackend : IPlaybackBackend
 
         _reader = reader;
         _chain = chain;
-        _player = player;
         return reader.TotalTime.TotalSeconds;
     }
 
@@ -155,6 +153,30 @@ public sealed class NAudioPlaybackBackend : IPlaybackBackend
         _player = null;
         _reader = null;
         _chain = null;
+    }
+
+    /// <summary>The device LTC and <see cref="IDefaultAudioOutput"/> call the default.
+    /// <c>WasapiOut</c> would take the console default, which a tool can set apart.</summary>
+    private static IWavePlayer OpenDefaultDevice()
+    {
+        using var enumerator = new MMDeviceEnumerator();
+        var device = enumerator.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
+        return new WasapiOut(device, AudioClientShareMode.Shared, true, 100);
+    }
+
+    private IWavePlayer CreateOutput(PlaybackChain chain)
+    {
+        var player = _outputFactory();
+        try
+        {
+            player.Init(new SampleToWaveProvider(chain));
+            return player;
+        }
+        catch
+        {
+            player.Dispose();
+            throw;
+        }
     }
 
     private void OnChainEnded(PlaybackChain chain)
@@ -239,8 +261,15 @@ internal sealed class PlaybackChain : ISampleProvider
             return 0;
         }
 
-        var played = (double)device.GetPosition() / deviceFormat.AverageBytesPerSecond;
-        return Math.Max(0, (_framesDelivered / _sampleRate) - played);
+        try
+        {
+            var played = (double)device.GetPosition() / deviceFormat.AverageBytesPerSecond;
+            return Math.Max(0, (_framesDelivered / _sampleRate) - played);
+        }
+        catch (COMException)
+        {
+            return 0; // The device was unplugged.
+        }
     }
 
     public void SeekAudible(double seconds, IWavePosition? device, WaveFormat? deviceFormat)
