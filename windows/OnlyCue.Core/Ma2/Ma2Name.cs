@@ -17,8 +17,8 @@ public static class Ma2Name
     /// <summary>Also rejected by <c>Label</c> (Error #13).</summary>
     private const string NotInLabels = NotInCommands + "!$&,;?[]{}~";
 
-    /// <summary>Accepted in labels, but not in Windows file names.</summary>
-    private const string NotInFileNames = NotInLabels + "*<>";
+    /// <summary>Also not in file names, for Windows or for the console's <c>Import</c> (Error #42).</summary>
+    private const string NotInFileNames = NotInLabels + "*<>`";
 
     public static string Fallback(int slot) => $"OnlyCue {slot.ToString(CultureInfo.InvariantCulture)}";
 
@@ -35,9 +35,10 @@ public static class Ma2Name
     /// song's own.</summary>
     public static string SequenceName(string? typed, string songName, int slot) => Typed(typed) ?? Sanitize(songName, slot);
 
-    /// <summary>The plugin is also a pair of files.</summary>
+    /// <summary>The plugin is also a pair of files, which the console imports by name. It
+    /// refuses accents there.</summary>
     public static string PluginName(string sequenceName, int slot) =>
-        Clean(sequenceName, NotInFileNames, keepAccents: true) is { Length: > 0 } name ? name : Fallback(slot);
+        Clean(sequenceName, NotInFileNames, keepAccents: false) is { Length: > 0 } name ? name : Fallback(slot);
 
     /// <summary>A cue name. Empty when nothing usable is left: the console then shows
     /// <c>Cue &lt;n&gt;</c>, where Chinese would be a blank.</summary>
