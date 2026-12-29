@@ -68,7 +68,8 @@ public sealed class LtcOutputHost : IDisposable
         ILtcAudioOutput output,
         LtcRoutingStore routing,
         IOutputHostDocument document,
-        Func<MediaItem, CancellationToken, Task<StripedTimecodeTrack?>>? resolveStripedTimecode = null)
+        Func<MediaItem, CancellationToken, Task<StripedTimecodeTrack?>>? resolveStripedTimecode = null,
+        IDefaultAudioOutput? defaultOutput = null)
     {
         _engine = engine;
         _output = output;
