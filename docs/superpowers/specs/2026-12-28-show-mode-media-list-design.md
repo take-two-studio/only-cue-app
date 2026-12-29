@@ -25,6 +25,8 @@ Show 模式是唯讀的，但媒體清單沒有檢查模式。演出中仍能移
 
 Cue 與 Lyric 模式不變。
 
+![Show 模式下的歌曲選單](2026-12-28-show-mode-media-list.png)
+
 ## 做法（macOS）
 
 - `EditorMode.swift`：新增純函式 `MediaListGate.allowsActivation(editorMode:isPlaying:)`，比照 `CueCreationGate`。
