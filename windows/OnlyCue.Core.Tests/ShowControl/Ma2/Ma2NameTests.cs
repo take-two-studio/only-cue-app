@@ -144,9 +144,9 @@ public sealed class Ma2NameTests
     {
         for (var character = 0; character <= char.MaxValue; character++)
         {
-            var text = $"a{(char)character}b";
-            Assert.StartsWith("a", Ma2Name.CueText(text), StringComparison.Ordinal);
-            Assert.StartsWith("a", Ma2Name.Sanitize(text, 1), StringComparison.Ordinal);
+            var text = $"a-{(char)character}b"; // the dash keeps an accent from joining the a
+            Assert.StartsWith("a-", Ma2Name.CueText(text), StringComparison.Ordinal);
+            Assert.StartsWith("a-", Ma2Name.Sanitize(text, 1), StringComparison.Ordinal);
         }
     }
 }
