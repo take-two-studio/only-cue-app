@@ -183,13 +183,15 @@ struct DocumentView: View {
                 DispatchQueue.main.async { presentRelinkPanel(itemID: itemID) }
             }
             .dropDestination(for: URL.self) { urls, _ in
-                guard !urls.isEmpty else { return false }
+                guard !urls.isEmpty, !editorMode.isReadOnly else { return false }
                 importURLs(urls)
                 return true
             }
             .alert(item: $pendingAlert, content: alertContent)
             .onReceive(NotificationCenter.default.publisher(for: .importMediaRequested)) { _ in
-                showImporter = true
+                // Every open document hears this, whichever one the menu item was
+                // enabled for (#889).
+                if !editorMode.isReadOnly { showImporter = true }
             }
             .playbackRateBindings(engine: engine, timecodeOutputEnabled: TimecodeOutputInterlock.isEngagedNow)
             .templateMenuReceiver(

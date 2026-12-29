@@ -66,6 +66,7 @@ struct AppCommands: Commands {
                 Label("Import Media…", systemImage: "square.and.arrow.down")
             }
             .keyboardShortcut(shortcut(.importMedia))
+            .disabled(moduleMenu?.mode.isReadOnly == true)
 
             Button {
                 NotificationCenter.default.post(name: .exportCuesToCSVRequested, object: nil)

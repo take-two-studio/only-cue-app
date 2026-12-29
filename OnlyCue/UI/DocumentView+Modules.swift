@@ -43,13 +43,13 @@ extension DocumentView {
     private func moduleContent(_ kind: ModuleKind) -> some View {
         switch kind {
         case .media:
-            ItemListPane(document: document, onDropURLs: importURLs)
+            ItemListPane(document: document, engine: engine, editorMode: editorMode, onDropURLs: importURLs)
         case .video:
             if let item = document.model.activeItem {
                 VideoPane(engine: engine, hasPicture: hasPicture)
                     .modifier(PreviewOverlays(item: item, engine: engine, activeCueTypeID: showGoTypeID))
             } else {
-                DocumentEmptyState(onImport: { showImporter = true })
+                DocumentEmptyState(canImport: !editorMode.isReadOnly, onImport: { showImporter = true })
                     .padding(DS.Space.sm)
             }
         case .waveform:
@@ -108,7 +108,7 @@ extension DocumentView {
             }
             .background(DS.Color.surfaceSunken)
         } else {
-            DocumentEmptyState(onImport: { showImporter = true })
+            DocumentEmptyState(canImport: !editorMode.isReadOnly, onImport: { showImporter = true })
                 .padding(DS.Space.sm)
         }
     }
