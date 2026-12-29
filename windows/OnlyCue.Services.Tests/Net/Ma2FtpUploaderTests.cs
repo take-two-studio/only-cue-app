@@ -87,7 +87,7 @@ public sealed class Ma2FtpUploaderTests
             FirstByteTimeout = TimeSpan.FromSeconds(0.3),
             Settle = TimeSpan.FromSeconds(0.05)
         });
-        var runner = new Ma2PushRunner(client, new Ma2FtpUploader(ftp.Port), TimeSpan.Zero);
+        var runner = new Ma2PushRunner(client, new Ma2FtpUploader(ftp.Port));
         var plan = new Ma2PushPlan(
             new Ma2PushPlan.Upload("onlycue_seq_18.xml", "<seq/>"),
             new Ma2PushPlan.Upload("onlycue_tc_3.xml", "<tc/>"),

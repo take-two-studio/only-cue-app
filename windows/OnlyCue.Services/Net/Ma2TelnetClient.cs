@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Net.Sockets;
+using System.Runtime.InteropServices;
 using System.Text;
 using OnlyCue.Core.Ma2;
 
@@ -23,19 +24,25 @@ public sealed record Ma2TelnetConfiguration(string Host, int Port = Ma2Connectio
     /// on draining it.</summary>
     public TimeSpan BannerTimeout { get; init; } = TimeSpan.FromSeconds(2);
 
-    /// <summary>Quiet period after the last byte before a response is complete.</summary>
-    public TimeSpan Settle { get; init; } = TimeSpan.FromSeconds(0.3);
+    /// <summary>Quiet period after which the banner is complete.</summary>
+    public TimeSpan BannerSettle { get; init; } = TimeSpan.FromSeconds(0.3);
+
+    /// <summary>Quiet period after which a response without a prompt is complete. Long,
+    /// because MA2's telnet remote can drop lines that come too fast, and nothing says that
+    /// it is ready (#766).</summary>
+    public TimeSpan Settle { get; init; } = TimeSpan.FromSeconds(0.6);
 }
 
 /// <summary>
 /// Telnet transport to a grandMA2 console (#683): CRLF-framed command lines over
-/// TCP, <c>login "user" "pass"</c>, response harvesting with a quiet-period
-/// settle, <c>Error #</c> detection. Mirrors Swift <c>MA2TelnetClient</c>
-/// (<c>OnlyCue/MA2/MA2TelnetClient.swift</c>) — the same line protocol, login and
-/// harvest rules over <see cref="TcpClient"/> instead of <c>NWConnection</c>.
+/// TCP, <c>login "user" "pass"</c>, responses that end with the console's prompt or a
+/// quiet period, <c>Error #</c> detection. Mirrors Swift <c>MA2TelnetClient</c>
+/// (<c>OnlyCue/MA2/MA2TelnetClient.swift</c>) over <see cref="TcpClient"/>; Swift does not
+/// use the prompt yet (#966).
 /// </summary>
 /// <remarks>
-/// MA2's telnet output is unframed free text, so a response is whatever arrives
+/// onPC 3.9 ends every response with one prompt, after any error text, and is then ready
+/// for the next command (#766). For a console that does not, a response is whatever arrives
 /// until a quiet period follows the last byte. Silence resolves to <c>""</c>;
 /// only explicit <c>Error #NN</c> text fails a command. A connection that dies
 /// mid-session fails the current and all later commands instead of masquerading
@@ -43,7 +50,6 @@ public sealed record Ma2TelnetConfiguration(string Host, int Port = Ma2Connectio
 /// </remarks>
 public sealed class Ma2TelnetClient(Ma2TelnetConfiguration configuration) : IMa2PushTransport
 {
-    private static readonly TimeSpan Poll = TimeSpan.FromMilliseconds(20);
     private static readonly UTF8Encoding StrictUtf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
 
     private TcpClient? _client;
@@ -92,7 +98,8 @@ public sealed class Ma2TelnetClient(Ma2TelnetConfiguration configuration) : IMa2
         // sticky failure for the first send.
         try
         {
-            await AwaitQuietInboundAsync(_inbound, configuration.BannerTimeout, cancellationToken);
+            // The banner holds two prompts, so only quiet tells that it is over.
+            await AwaitInboundAsync(_inbound, configuration.BannerTimeout, configuration.BannerSettle, untilPrompt: false, cancellationToken);
         }
         catch (Ma2TelnetException)
         {
@@ -138,7 +145,7 @@ public sealed class Ma2TelnetClient(Ma2TelnetConfiguration configuration) : IMa2
             inbound.Fail(error.Message);
         }
 
-        if (!await AwaitQuietInboundAsync(inbound, configuration.FirstByteTimeout, cancellationToken))
+        if (!await AwaitInboundAsync(inbound, configuration.FirstByteTimeout, configuration.Settle, untilPrompt: true, cancellationToken))
         {
             return string.Empty;
         }
@@ -177,41 +184,32 @@ public sealed class Ma2TelnetClient(Ma2TelnetConfiguration configuration) : IMa2
         return Task.CompletedTask;
     }
 
-    /// <summary>Waits for the first inbound byte, then for a settle-long quiet
-    /// period after the last one. <c>false</c> when nothing arrived inside
-    /// <paramref name="firstByteTimeout"/>, leaving the buffer untouched.</summary>
-    private async Task<bool> AwaitQuietInboundAsync(InboundBuffer inbound, TimeSpan firstByteTimeout, CancellationToken cancellationToken)
+    /// <summary>Waits for the first inbound byte, then for the prompt or for
+    /// <paramref name="settle"/> of quiet after the last byte. <c>false</c> when nothing
+    /// arrived inside <paramref name="firstByteTimeout"/>.</summary>
+    private static async Task<bool> AwaitInboundAsync(
+        InboundBuffer inbound, TimeSpan firstByteTimeout, TimeSpan settle, bool untilPrompt, CancellationToken cancellationToken)
     {
         var clock = Stopwatch.StartNew();
-        while (inbound.Count == 0)
+        while (true)
         {
-            if (inbound.Failure is { } failure)
+            var isEmpty = inbound.Count == 0;
+            if (isEmpty && inbound.Failure is { } failure)
             {
                 throw new Ma2TelnetException(Ma2TelnetFailure.ConnectionFailed(failure));
             }
 
-            if (clock.Elapsed >= firstByteTimeout)
+            if (untilPrompt && inbound.EndsWithPrompt)
             {
-                return false;
+                return true;
             }
 
-            await Task.Delay(Poll, cancellationToken);
-        }
-
-        var lastCount = inbound.Count;
-        var quietSince = clock.Elapsed;
-        while (clock.Elapsed < quietSince + configuration.Settle)
-        {
-            await Task.Delay(Poll, cancellationToken);
-            var count = inbound.Count;
-            if (count != lastCount)
+            var wait = isEmpty ? firstByteTimeout - clock.Elapsed : settle;
+            if (wait <= TimeSpan.Zero || !await inbound.WaitForChangeAsync(wait, cancellationToken))
             {
-                lastCount = count;
-                quietSince = clock.Elapsed;
+                return inbound.Count > 0;
             }
         }
-
-        return true;
     }
 
     private static async Task ReceiveLoopAsync(NetworkStream stream, InboundBuffer inbound, CancellationToken stop)
@@ -246,7 +244,12 @@ public sealed class Ma2TelnetClient(Ma2TelnetConfiguration configuration) : IMa2
     /// callbacks can never poison the next one.</summary>
     private sealed class InboundBuffer
     {
+        /// <summary>The end of <c>[Channel]&gt;</c> and the code that clears the rest of the
+        /// line. Names cannot hold it, because control characters are never sent.</summary>
+        private static ReadOnlySpan<byte> PromptEnd => ">\u001b[K"u8;
+
         private readonly object _gate = new();
+        private readonly SemaphoreSlim _changes = new(0);
         private readonly List<byte> _data = [];
         private string? _failure;
 
@@ -260,6 +263,21 @@ public sealed class Ma2TelnetClient(Ma2TelnetConfiguration configuration) : IMa2
                 }
             }
         }
+
+        public bool EndsWithPrompt
+        {
+            get
+            {
+                lock (_gate)
+                {
+                    return CollectionsMarshal.AsSpan(_data).EndsWith(PromptEnd);
+                }
+            }
+        }
+
+        /// <summary><c>false</c> when nothing arrives and nothing fails in time.</summary>
+        public Task<bool> WaitForChangeAsync(TimeSpan timeout, CancellationToken cancellationToken) =>
+            _changes.WaitAsync(timeout, cancellationToken);
 
         public string? Failure
         {
@@ -278,6 +296,8 @@ public sealed class Ma2TelnetClient(Ma2TelnetConfiguration configuration) : IMa2
             {
                 _data.AddRange(chunk);
             }
+
+            _changes.Release();
         }
 
         public byte[] Snapshot()
@@ -302,6 +322,8 @@ public sealed class Ma2TelnetClient(Ma2TelnetConfiguration configuration) : IMa2
             {
                 _failure ??= message;
             }
+
+            _changes.Release();
         }
     }
 }

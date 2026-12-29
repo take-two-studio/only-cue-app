@@ -14,7 +14,8 @@ public interface IMa2PushTransport
     Task LoginAsync(string username, string password, CancellationToken cancellationToken = default);
 
     /// <summary>Sends one command line; returns the console's response text, or
-    /// <c>""</c> when it stays silent.</summary>
+    /// <c>""</c> when it stays silent. Returns once the console can take the next one: its
+    /// telnet remote drops lines that come too fast.</summary>
     Task<string> SendAsync(string command, CancellationToken cancellationToken = default);
 
     Task DisconnectAsync();
@@ -117,17 +118,12 @@ public sealed class Ma2PushRunner
 {
     private readonly IMa2PushTransport _transport;
     private readonly IMa2Uploader? _uploader;
-    private readonly TimeSpan _interCommandDelay;
     private Ma2PushStep[] _steps = [];
 
-    /// <param name="interCommandDelay">MA2's telnet remote drops lines fired
-    /// back-to-back; ~0.3 s between commands (the default) is the rate the gma2
-    /// community tooling settled on.</param>
-    public Ma2PushRunner(IMa2PushTransport transport, IMa2Uploader? uploader = null, TimeSpan? interCommandDelay = null)
+    public Ma2PushRunner(IMa2PushTransport transport, IMa2Uploader? uploader = null)
     {
         _transport = transport;
         _uploader = uploader;
-        _interCommandDelay = interCommandDelay ?? TimeSpan.FromSeconds(0.3);
     }
 
     public event EventHandler? Changed;
@@ -201,14 +197,7 @@ public sealed class Ma2PushRunner
         for (var offset = 0; offset < commands.Count; offset++)
         {
             var command = commands[offset];
-            var succeeded = await PerformAsync(firstStep + 2 + offset, async () =>
-            {
-                await _transport.SendAsync(command, cancellationToken);
-                if (_interCommandDelay > TimeSpan.Zero)
-                {
-                    await Task.Delay(_interCommandDelay, cancellationToken);
-                }
-            });
+            var succeeded = await PerformAsync(firstStep + 2 + offset, () => _transport.SendAsync(command, cancellationToken));
             if (!succeeded)
             {
                 await _transport.DisconnectAsync();
@@ -280,13 +269,11 @@ public sealed record Ma2SongProgress(Guid ItemId, string Name, Ma2StepState Stat
 public sealed class Ma2BatchPushRunner
 {
     private readonly IMa2PushTransport _transport;
-    private readonly TimeSpan _interCommandDelay;
     private Ma2SongProgress[] _songs = [];
 
-    public Ma2BatchPushRunner(IMa2PushTransport transport, TimeSpan? interCommandDelay = null)
+    public Ma2BatchPushRunner(IMa2PushTransport transport)
     {
         _transport = transport;
-        _interCommandDelay = interCommandDelay ?? TimeSpan.FromSeconds(0.3);
     }
 
     public event EventHandler? Changed;
@@ -353,10 +340,6 @@ public sealed class Ma2BatchPushRunner
                     foreach (var command in input[index].Commands)
                     {
                         await _transport.SendAsync(command, cancellationToken);
-                        if (_interCommandDelay > TimeSpan.Zero)
-                        {
-                            await Task.Delay(_interCommandDelay, cancellationToken);
-                        }
                     }
 
                     SetState(index, Ma2StepState.Done);

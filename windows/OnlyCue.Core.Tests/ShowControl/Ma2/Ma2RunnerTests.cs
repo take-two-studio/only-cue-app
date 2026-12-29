@@ -79,7 +79,7 @@ public sealed class Ma2PushRunnerTests
         ["Delete Sequence 18 /nc", "Import \"onlycue_seq_18\" At 18 /nc"]);
 
     private static Ma2PushRunner Runner(MockTransport transport, MockUploader uploader) =>
-        new(transport, uploader, TimeSpan.Zero);
+        new(transport, uploader);
 
     [Fact]
     public async Task HappyPath_RunsUploadsThenTelnetPlan_InOrder()
@@ -271,7 +271,7 @@ public sealed class Ma2BatchPushRunnerTests
 
     private static async Task<Ma2BatchPushRunner> Run(FakeTransport transport, params Ma2SongCommands[] songs)
     {
-        var runner = new Ma2BatchPushRunner(transport, TimeSpan.Zero);
+        var runner = new Ma2BatchPushRunner(transport);
         await runner.RunAsync(songs, "h", "u", "p");
         return runner;
     }
@@ -325,7 +325,7 @@ public sealed class Ma2BatchPushRunnerTests
     [Fact]
     public async Task CancelledBeforeASong_MarksTheRestCancelled()
     {
-        var runner = new Ma2BatchPushRunner(new FakeTransport(), TimeSpan.Zero);
+        var runner = new Ma2BatchPushRunner(new FakeTransport());
         using var cancellation = new CancellationTokenSource();
         await cancellation.CancelAsync();
 
