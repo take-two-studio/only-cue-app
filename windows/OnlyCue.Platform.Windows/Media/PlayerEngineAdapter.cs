@@ -62,7 +62,7 @@ public sealed class PlayerEngineAdapter : IPlaybackEngine
     public object? VideoSurface => LoadedKind == MediaKind.Video ? _backend.MediaPlayer : null;
 
     public Task LoadAsync(string path, MediaKind kind, MediaPlaybackOptions options, CancellationToken cancellationToken) =>
-        Inner.LoadAsync(path, kind);
+        Inner.LoadAsync(path, kind, options.ClipId);
 
     public void Unload() => _ = Inner.UnloadAsync();
 
