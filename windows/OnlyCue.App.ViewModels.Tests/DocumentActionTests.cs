@@ -35,6 +35,16 @@ public sealed class DocumentActionTests
     }
 
     [Fact]
+    public async Task LoadingAClip_SaysWhichOneItIs()
+    {
+        using var vm = MakeVm();
+
+        await vm.ReloadActiveAsync();
+
+        Assert.Equal(vm.ActiveItem!.Id, _engine.LoadedOptions!.ClipId);
+    }
+
+    [Fact]
     public async Task PlayPauseAndJumps()
     {
         using var vm = MakeVm();
