@@ -79,6 +79,7 @@
 | --- | --- | --- |
 | `CueDeleteUITests.test_deleteInTheRenumberSheet_…`、`test_deleteWhileEditingAName_…`、`test_deleteInShowAndLyricModes_…` 的 cue 不變 | `holds(for: 1)` 比對 `rowIDs` | 收到操作後延遲 0.5 秒刪掉第一個 cue |
 | `CueListSingleClickEditUITests` 改名後播放位置不變 | `holds(for: 1)` 比對時間 | 改名後延遲 0.5 秒跳到該 cue |
+| 同檔：⇧ 點選後播放位置不變 | `holds(for: 1)` 比對時間 | ⇧ 點選後延遲 0.5 秒跳到該 cue |
 | 同檔：點色條不會開啟文字欄位 | `staysAbsent(for: 1)` | 點色條後延遲 0.5 秒開始編輯 |
 | `CueCommandWindowScopeUITests` 兩處「文件不變」 | `holds(for: 1)`，列數為 3 | Duplicate 作用在背景文件 |
 | `ShowGoTypePickerUITests`：Cue 模式沒有選單 | `staysAbsent(for: 1)` | 每個模式都顯示 |
