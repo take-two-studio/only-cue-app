@@ -58,7 +58,8 @@ public sealed partial class MediaLibraryViewModel : ObservableObject
     }
 
     /// <summary>Makes <paramref name="row"/> the active item and loads it. In Show
-    /// mode a click does not cut off the song that is playing (#912).</summary>
+    /// mode a click does not cut off the song that is playing (#912), or the next one
+    /// while it loads (#941).</summary>
     public async Task ActivateAsync(MediaItemRowViewModel row)
     {
         if (row.Id == _owner.Model.ActiveItemId)
@@ -66,7 +67,7 @@ public sealed partial class MediaLibraryViewModel : ObservableObject
             return;
         }
 
-        if (_owner.IsShowMode && _owner.Engine.IsPlaying)
+        if (_owner.IsShowMode && (_owner.Engine.IsPlaying || _owner.IsStartingSong))
         {
             // The list control already selected the row. Rebuilding the rows makes
             // the pane select the active one again.
