@@ -25,6 +25,7 @@ public abstract partial class Ma2TargetSheetViewModel : ObservableObject
         var form = Ma2TargetForm.From(item);
         _sequenceName = form.SequenceName;
         _sequenceSlot = form.SequenceSlot.ToString(CultureInfo.InvariantCulture);
+        _defaultName = Ma2Name.Sanitize(item.ResolvedName, form.SequenceSlot);
         _executorPage = form.ExecutorPage > 0 ? form.ExecutorPage.ToString(CultureInfo.InvariantCulture) : string.Empty;
         _executorNumber = form.ExecutorNumber > 0 ? form.ExecutorNumber.ToString(CultureInfo.InvariantCulture) : string.Empty;
         TimecodeSlot = form.TimecodeSlot;
@@ -34,6 +35,9 @@ public abstract partial class Ma2TargetSheetViewModel : ObservableObject
             Types.Add(new TypeToggleViewModel(type.Id, type.Name, type.ColorHex) { IsSelected = form.IncludedTypeIds.Contains(type.Id) });
         }
     }
+
+    /// <summary>The name derived from the song. It follows the slot and is not saved.</summary>
+    private string _defaultName;
 
     protected DocumentViewModel Document { get; }
 
@@ -60,11 +64,23 @@ public abstract partial class Ma2TargetSheetViewModel : ObservableObject
     [ObservableProperty]
     private IReadOnlyList<string> _issues = [];
 
+    private static int? Number(string text) =>
+        int.TryParse(text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var value) ? value : null;
+
+    private string? TypedName => SequenceName.Trim() == _defaultName ? null : Ma2Name.Typed(SequenceName);
+
+    partial void OnSequenceSlotChanged(string value)
+    {
+        var typed = TypedName;
+        _defaultName = Ma2Name.Sanitize(Item.ResolvedName, Number(value) ?? 0);
+        SequenceName = typed ?? _defaultName;
+    }
+
+    /// <summary>Shows the name that will be sent in place of what was typed (#908).</summary>
+    public void CleanSequenceName() => SequenceName = TypedName ?? _defaultName;
+
     public Ma2PushTarget CurrentTarget()
     {
-        static int? Number(string text) =>
-            int.TryParse(text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var value) ? value : null;
-
         return new Ma2PushTarget
         {
             SequenceSlot = Number(SequenceSlot) ?? 0,
@@ -73,7 +89,7 @@ public abstract partial class Ma2TargetSheetViewModel : ObservableObject
             ExecutorNumber = Number(ExecutorNumber),
             TimecodeCommand = TimecodeCommand,
             IncludedTypeIds = Types.Where(type => type.IsSelected).Select(type => type.Id).ToList(),
-            SequenceName = string.IsNullOrWhiteSpace(SequenceName) ? null : SequenceName.Trim()
+            SequenceName = TypedName
         };
     }
 
@@ -236,6 +252,18 @@ public sealed partial class Ma2BatchPushViewModel : ObservableObject
 
     [ObservableProperty]
     private string? _summary;
+
+    /// <summary>About the names of the selected songs (#908). They don't block the push.</summary>
+    public IReadOnlyList<string> NameWarnings => Model.NameIssues().Select(issue => issue switch
+    {
+        Ma2BatchPushModel.NameIssue.SharedName shared =>
+            L.F("%lld songs will be sent with the same name, “%@”.", shared.SongCount, shared.MaName),
+        Ma2BatchPushModel.NameIssue.NoUsableName unusable =>
+            L.F("“%@” has no characters that grandMA2 can show. It will be sent as “%@”.", unusable.Song, unusable.MaName),
+        Ma2BatchPushModel.NameIssue.UnnamedCues unnamed =>
+            L.F("“%@” has cue names that grandMA2 cannot show (%lld). The console will show only their numbers.", unnamed.Song, unnamed.CueCount),
+        _ => throw new InvalidOperationException()
+    }).ToList();
 
     public void Revalidate() => Messages = Model.PreflightMessages().Select(L.T).ToList();
 
