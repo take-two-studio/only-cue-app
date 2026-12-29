@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Diagnostics;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using OnlyCue.App.ViewModels.Document;
@@ -132,6 +133,8 @@ public abstract partial class Ma2TargetSheetViewModel : ObservableObject
 /// per-step progress.</summary>
 public sealed partial class Ma2PushViewModel : Ma2TargetSheetViewModel
 {
+    private static readonly TimeSpan ProgressInterval = TimeSpan.FromSeconds(0.1);
+
     private readonly Ma2Services _services;
     private CancellationTokenSource? _cancellation;
 
@@ -204,11 +207,16 @@ public sealed partial class Ma2PushViewModel : Ma2TargetSheetViewModel
         var runner = new Ma2PushRunner(_services.TransportFactory(Host, Port));
         Runner = runner;
         ConfirmingCommands = null;
-        runner.Changed += (_, _) => Document.Services.Dispatcher.Post(() =>
+        // Commands take milliseconds, and the sheet lays out the whole list for each update.
+        var sinceUpdate = Stopwatch.StartNew();
+        runner.Changed += (_, _) =>
         {
-            Steps = runner.Steps.ToList();
-            IsRunning = runner.IsRunning;
-        });
+            if (sinceUpdate.Elapsed >= ProgressInterval)
+            {
+                sinceUpdate.Restart();
+                Document.Services.Dispatcher.Post(() => Steps = runner.Steps.ToList());
+            }
+        };
         _cancellation = new CancellationTokenSource();
         IsRunning = true;
         await runner.RunAsync(commands, Host, Ma2ConnectionSettings.Username, Ma2ConnectionSettings.Password, _cancellation.Token);
