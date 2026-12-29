@@ -348,7 +348,7 @@ The document window is in one of three **editor modes** — Cue, Lyric, Show —
 | Switcher | `EditorModeSwitcher` — a `Cue \| Lyric \| Show` segmented control in the title bar. | `OnlyCue/UI/EditorModeSwitcher.swift` |
 | Cue-marker gating | `CueMarkersOverlay.isEditable` — dimmed + non-hit-testing outside Cue mode, so clicks fall through to the seek surface. | `OnlyCue/UI/CueMarkersOverlay.swift` |
 | Modules per mode | Each mode has its own `ModuleArrangement`. The cue list is read-only outside Cue mode, the lyrics outside Lyric mode. | `OnlyCue/UI/Workspace/ModuleArrangement.swift` |
-| Media list gating | `ItemListPane.editorMode` disables the list's edit controls, and `DocumentView.importURLs` refuses files, whether dropped or picked. `MediaListGate` ignores a click on another song while one is playing; once paused, a click switches. It gates only the list, because Next Song, Follow MA2 and Auto-Next must switch songs during playback (#912). | `OnlyCue/UI/EditorMode.swift`, `ItemListPane.swift`, `DocumentView+MediaPicker.swift` |
+| Media list gating | `ItemListPane.editorMode` disables the list's edit controls, and `DocumentView.importURLs` refuses files, whether dropped or picked. `MediaListGate` ignores a click on another song while one is playing, or while the next one loads: `PlayerEngine.startSong` runs every change of song that ends in playback, and `isPlayingOrStartingSong` covers the gap (#941). Once paused, a click switches. It gates only the list, because Next Song, Follow MA2 and Auto-Next must switch songs during playback (#912). | `OnlyCue/UI/EditorMode.swift`, `ItemListPane.swift`, `DocumentView+MediaPicker.swift` |
 
 ## Lyrics
 
