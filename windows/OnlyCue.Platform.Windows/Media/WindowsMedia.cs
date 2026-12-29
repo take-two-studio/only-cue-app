@@ -13,9 +13,9 @@ namespace OnlyCue.Platform.Windows.Media;
 /// <summary>
 /// The video engine of spec W2 over <see cref="Windows.Media.Playback.MediaPlayer"/>,
 /// which plays the file's own audio. The WinUI app attaches <see cref="MediaPlayer"/>
-/// to a <c>MediaPlayerElement</c> with <c>SetMediaPlayer</c>. No channel access, so
-/// <see cref="PlayerItem.MusicOnlyChannel"/> / <see cref="PlayerItem.ProgramTap"/> are
-/// not honoured for video (a known difference).
+/// to a <c>MediaPlayerElement</c> with <c>SetMediaPlayer</c>. No channel access:
+/// <see cref="VideoPlaybackBackend"/> adds <see cref="PlayerItem.MusicOnlyChannel"/> and
+/// <see cref="PlayerItem.ProgramTap"/>.
 /// </summary>
 /// <remarks><see cref="ReachedEnd"/> fires on a Media Foundation worker thread.</remarks>
 public sealed class MediaPlayerVideoBackend : IPlaybackBackend
@@ -150,18 +150,20 @@ public sealed class MediaPlayerVideoBackend : IPlaybackBackend
 /// <summary>
 /// The backend the app hands to <see cref="PlayerEngine"/>: audio items play through
 /// <see cref="NAudioPlaybackBackend"/>, video items through
-/// <see cref="MediaPlayerVideoBackend"/> (spec W2). Rate and volume apply to both.
+/// <see cref="VideoPlaybackBackend"/> (spec W2). Rate and volume apply to both.
 /// </summary>
 public sealed class WindowsPlaybackBackend : IPlaybackBackend
 {
     private readonly NAudioPlaybackBackend _audio;
-    private readonly MediaPlayerVideoBackend _video;
+    private readonly MediaPlayerVideoBackend _picture;
+    private readonly VideoPlaybackBackend _video;
     private IPlaybackBackend? _active;
 
     public WindowsPlaybackBackend(NAudioPlaybackBackend? audio = null, MediaPlayerVideoBackend? video = null)
     {
         _audio = audio ?? new NAudioPlaybackBackend();
-        _video = video ?? new MediaPlayerVideoBackend();
+        _picture = video ?? new MediaPlayerVideoBackend();
+        _video = new VideoPlaybackBackend(_picture, new NAudioPlaybackBackend());
         _audio.ReachedEnd += Forward;
         _video.ReachedEnd += Forward;
     }
@@ -169,7 +171,7 @@ public sealed class WindowsPlaybackBackend : IPlaybackBackend
     public event EventHandler<PlayerItem>? ReachedEnd;
 
     /// <summary>Attach to a <c>MediaPlayerElement</c> to show video items.</summary>
-    public MediaPlayer MediaPlayer => _video.MediaPlayer;
+    public MediaPlayer MediaPlayer => _picture.MediaPlayer;
 
     public bool IsPlaying => _active?.IsPlaying ?? false;
 
