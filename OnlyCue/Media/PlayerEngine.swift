@@ -47,9 +47,15 @@ final class PlayerEngine {
 
     var isPlaying: Bool { rate > 0 }
 
-    /// Whether the next song is on its way: chosen, but not playing yet. Nothing
-    /// plays in that gap, though the show goes on (#941).
-    var isStartingSong: Bool { songStarts > 0 }
+    /// Whether a song is playing or on its way. Between two songs nothing plays,
+    /// though the show goes on (#941).
+    ///
+    /// A new song is loaded twice, by `startSong` and by `DocumentView` because the
+    /// active item changed. When the other load takes over, `play()` waits for it;
+    /// when it is late, it resets `rate` although `player` goes on.
+    var isPlayingOrStartingSong: Bool {
+        songStarts > 0 || playsWhenPrepared || player.rate > 0
+    }
     /// How many `startSong` calls are running. Next Song twice in a row makes two.
     private var songStarts = 0
 
@@ -152,7 +158,7 @@ final class PlayerEngine {
     }
 
     /// Runs `work`, which makes another song active, loads it and plays it.
-    /// `isStartingSong` is true from this call until `work` returns, whether the
+    /// `isPlayingOrStartingSong` is true from this call until `work` returns, whether the
     /// song plays by then or could not be loaded.
     @discardableResult
     func startSong(_ work: @escaping @MainActor () async -> Void) -> Task<Void, Never> {

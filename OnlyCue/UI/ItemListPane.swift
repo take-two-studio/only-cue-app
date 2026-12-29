@@ -256,7 +256,7 @@ struct ItemListPane: View {
                 DispatchQueue.main.async {
                     guard MediaListGate.allowsActivation(
                         editorMode: editorMode,
-                        isPlaying: engine.isPlaying || engine.isStartingSong
+                        isPlaying: engine.isPlayingOrStartingSong
                     ) else { return }
                     CueCommands.setActiveItem(id: newID, in: document)
                 }
