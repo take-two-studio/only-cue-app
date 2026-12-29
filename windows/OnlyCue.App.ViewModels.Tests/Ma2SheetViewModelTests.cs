@@ -198,6 +198,26 @@ public sealed class Ma2SheetViewModelTests
     }
 
     [Fact]
+    public async Task ALongPush_DoesNotFloodTheProgressList()
+    {
+        using var vm = MakeVm("Long");
+        vm.Model.Items[0].Cues = Enumerable.Range(1, 500).Select(number => new Cue
+        {
+            Id = Guid.NewGuid(), TypeId = vm.Model.CuePointTypes[0].Id, CueNumber = number, Time = number, Name = "c"
+        }).ToList();
+        var sheet = new Ma2PushViewModel(vm, vm.Model.Items[0], Services);
+        Assert.True(sheet.Prepare());
+        var updates = 0;
+        sheet.PropertyChanged += (_, args) => updates += args.PropertyName == nameof(sheet.Steps) ? 1 : 0;
+
+        await sheet.PushAsync();
+
+        // Without a limit: two for each of the 1500 commands.
+        Assert.InRange(updates, 1, 300);
+        Assert.All(sheet.Steps, step => Assert.Equal(Ma2StepStatus.Done, step.State.Status));
+    }
+
+    [Fact]
     public void SingleSong_WithTwoEqualNumbers_IsStillBlocked()
     {
         using var vm = MakeVmWithNumberGaps();

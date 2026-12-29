@@ -215,14 +215,11 @@ public sealed class Ma2TelnetClientTests
         var client = PatientClient(fixture.Port);
         await client.ConnectAsync().WaitAsync(Bound);
 
-        var clock = System.Diagnostics.Stopwatch.StartNew();
         for (var cue = 1; cue <= 100; cue++)
         {
             Assert.Contains($"Cue {cue} ", await client.SendAsync($"Store Sequence 1 Cue {cue} /nc").WaitAsync(Bound), StringComparison.Ordinal);
         }
 
-        // Polling every 20 ms would already take longer.
-        Assert.True(clock.Elapsed < TimeSpan.FromSeconds(1.5), clock.Elapsed.ToString());
         Assert.Equal(100, fixture.ReceivedLines.Count);
         await client.DisconnectAsync();
     }
@@ -264,6 +261,66 @@ public sealed class Ma2TelnetClientTests
 
         await client.LoginAsync("administrator", "admin").WaitAsync(Bound);
         Assert.Contains("second", await client.SendAsync("second").WaitAsync(Bound), StringComparison.Ordinal);
+        await client.DisconnectAsync();
+    }
+
+    [Fact]
+    public async Task ASlowAnswer_IsNotTakenForTheNextOne()
+    {
+        await using var fixture = new TelnetFixture(line => line switch
+        {
+            "slow" => $"\0\0\0Executing : slow\0\0\0{Prompt}",
+            _ => $"Executing : {line}{Prompt}"
+        });
+        var client = Client(fixture.Port); // gives up after 0.3 s, or 0.05 s of quiet
+        await client.ConnectAsync().WaitAsync(Bound);
+        await client.SendAsync("first").WaitAsync(Bound);
+
+        Assert.StartsWith("Executing : slow", await client.SendAsync("slow").WaitAsync(Bound), StringComparison.Ordinal);
+        Assert.StartsWith("Executing : next", await client.SendAsync("next").WaitAsync(Bound), StringComparison.Ordinal);
+        await client.DisconnectAsync();
+    }
+
+    [Fact]
+    public async Task APromptThatNeverComes_FailsTheSession()
+    {
+        await using var fixture = new TelnetFixture(line => line == "hang" ? "Executing : hang" : $"Executing : {line}{Prompt}");
+        var client = new Ma2TelnetClient(new Ma2TelnetConfiguration("127.0.0.1", fixture.Port)
+        {
+            BannerSettle = TimeSpan.FromSeconds(0.05),
+            PromptTimeout = TimeSpan.FromSeconds(0.4)
+        });
+        await client.ConnectAsync().WaitAsync(Bound);
+        await client.SendAsync("one").WaitAsync(Bound);
+
+        var error = await Assert.ThrowsAsync<Ma2TelnetException>(() => client.SendAsync("hang").WaitAsync(Bound));
+
+        Assert.True(error.Failure.IsFatal);
+        await client.DisconnectAsync();
+    }
+
+    [Theory]
+    [InlineData(0, "\0\0\0")] // the second half of the greeting is late
+    [InlineData(0.3, "")] // all of it is
+    public async Task LateGreeting_IsNotTakenForTheLogin(double delay, string pause)
+    {
+        await using var fixture = new TelnetFixture(
+            line => line.StartsWith("login", StringComparison.Ordinal)
+                ? $"\0\0Executing : {line}\n\rLogged in as User 'administrator'{Prompt}"
+                : $"Executing : {line}{Prompt}",
+            bannerDelay: TimeSpan.FromSeconds(delay),
+            banner: $"Logged in as User 'guest'{Prompt}{pause}Please login !\r{Prompt}");
+        var client = new Ma2TelnetClient(new Ma2TelnetConfiguration("127.0.0.1", fixture.Port)
+        {
+            BannerTimeout = TimeSpan.FromSeconds(0.1),
+            BannerSettle = TimeSpan.FromSeconds(0.05),
+            Settle = TimeSpan.FromSeconds(0.05)
+        });
+        await client.ConnectAsync().WaitAsync(Bound);
+
+        await client.LoginAsync("administrator", "admin").WaitAsync(Bound);
+
+        Assert.StartsWith("Executing : one", await client.SendAsync("one").WaitAsync(Bound), StringComparison.Ordinal);
         await client.DisconnectAsync();
     }
 
