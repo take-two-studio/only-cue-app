@@ -14,18 +14,13 @@ public static partial class CueCommands
     /// </summary>
     public static void AutoFillCueNumbers(Guid itemId, CueListDocument document, UndoManager? undoManager)
     {
-        if (FindItem(document, itemId) is { } item)
+        if (FindItem(document, itemId) is not { } item)
         {
-            FillCueNumbers(CueNumberAutoFill.Assignments(item.Cues), itemId, document, undoManager);
+            return;
         }
-    }
 
-    /// <summary>The same with numbers that were worked out earlier, so that the document gets
-    /// exactly what was sent to the console (#917).</summary>
-    public static void FillCueNumbers(
-        IReadOnlyDictionary<Guid, double> assignments, Guid itemId, CueListDocument document, UndoManager? undoManager)
-    {
-        if (assignments.Count == 0 || FindItem(document, itemId) is not { } item)
+        var assignments = CueNumberAutoFill.Assignments(item.Cues);
+        if (assignments.Count == 0)
         {
             return;
         }

@@ -34,10 +34,10 @@ public static class CueNumberAutoFill
 
     /// <summary>The cues with missing numbers filled in on copies, to preview or send them
     /// without changing the document.</summary>
-    public static List<Cue> Filled(IReadOnlyList<Cue> cues) => Filled(cues, Assignments(cues));
-
-    public static List<Cue> Filled(IReadOnlyList<Cue> cues, IReadOnlyDictionary<Guid, double> assignments) =>
-        cues.Select(cue =>
+    public static List<Cue> Filled(IReadOnlyList<Cue> cues)
+    {
+        var assignments = Assignments(cues);
+        return cues.Select(cue =>
         {
             if (!assignments.TryGetValue(cue.Id, out var number))
             {
@@ -48,6 +48,7 @@ public static class CueNumberAutoFill
             copy.CueNumber = number;
             return copy;
         }).ToList();
+    }
 
     /// <summary>
     /// <c>cue.Id</c> → assigned number, for the null-numbered cues only. Numbered
@@ -91,8 +92,15 @@ public static class CueNumberAutoFill
                 continue;
             }
 
-            // Past 9999.999 nothing is legal, and grandMA2 would get cue 0.
-            if (Pick(lower, nextExisting[index], used) is not { } value || !CueNumberDomain.IsInDomain(value))
+            var picked = Pick(lower, nextExisting[index], used);
+            if (picked > CueNumberDomain.Maximum)
+            {
+                // The next whole number is too high for grandMA2, which would get cue 0. Swift
+                // still returns it (#960), and the golden vectors do not cover it.
+                picked = Pick(lower, CueNumberDomain.Maximum + MinNumber, used);
+            }
+
+            if (picked is not { } value)
             {
                 continue;
             }
