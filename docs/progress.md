@@ -6,11 +6,11 @@ Append-only session log. Newer entries on top.
 
 ## 2026-12-29 — Timecode stops when a song ends (#965)
 
-**On branch `issues/965`, macOS only** (Windows already did this):
+**On branch `issues/965`:**
 
-- **LTC and MTC output stop when a song plays to its end.** They used to run on until someone pressed Pause, MTC with about 120 messages per second, so a console saw timecode past the end of the song. `PlayerEngine` had not noticed that the player had stopped.
+- **LTC and MTC output stop when a song plays to its end** (macOS; Windows already did). They used to run on until someone pressed Pause, MTC with about 120 messages per second, so a console saw timecode past the end of the song. `PlayerEngine` had not noticed that the player had stopped.
 - **Play at the end of a song does nothing** until a seek or another song. It used to bring the same state back.
-- **Choosing another song while stopped sends MTC to that song's start.** It used to send the new song's start plus the old song's position, for example 02:00:03:00 instead of 02:00:00:00. Same change as in #905.
+- **Choosing another song while stopped sends MTC to that song's start.** It used to send the new song's start plus the old song's position, for example 02:00:03:00 instead of 02:00:00:00. On both platforms.
 
 **Still to check by hand:** a real console or LTC reader at the end of a song.
 
