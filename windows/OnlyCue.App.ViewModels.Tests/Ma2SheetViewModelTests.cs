@@ -13,6 +13,7 @@ public sealed class Ma2SheetViewModelTests
 {
     private readonly InMemorySettingsStore _settings = new();
     private readonly RecordingConsole _console = new();
+    private readonly FakeDialogService _dialogs = new();
 
     private sealed class RecordingConsole : IMa2PushTransport
     {
@@ -49,7 +50,7 @@ public sealed class Ma2SheetViewModelTests
 
         document.Model.ActiveItemId = document.Model.Items[0].Id;
         return new DocumentViewModel(document, null, new DocumentServices(
-            new FakeDialogService(), new InlineDispatcher(), new ManualTimerFactory(), new FakePlaybackEngine(),
+            _dialogs, new InlineDispatcher(), new ManualTimerFactory(), new FakePlaybackEngine(),
             new FakeMediaPathResolver(Path.GetTempPath()), new FakeWaveformProvider(), _settings));
     }
 
@@ -96,6 +97,7 @@ public sealed class Ma2SheetViewModelTests
 
     [Theory]
     [InlineData("MA name")]
+    [InlineData("%lld cues without a number will be numbered.")]
     [InlineData("%lld songs will be sent with the same name, “%@”.")]
     [InlineData("“%@” has no characters that grandMA2 can show. It will be sent as “%@”.")]
     [InlineData("“%@” has cue names that grandMA2 cannot show (%lld). The console will show only their numbers.")]
@@ -128,5 +130,85 @@ public sealed class Ma2SheetViewModelTests
         Assert.True(sheet.Prepare());
         Assert.Contains("Label Sequence 7 \"OnlyCue 7\"", sheet.ConfirmingCommands!);
         Assert.Null(vm.Model.Items[0].Ma2PushTarget!.SequenceName);
+    }
+
+    /// <summary>Cues at 1, 2 and 3 seconds, of which only the middle one has a number (#917).</summary>
+    private DocumentViewModel MakeVmWithNumberGaps()
+    {
+        var vm = MakeVm("Live");
+        var item = vm.Model.Items[0];
+        item.Cues = new double?[] { null, 5, null }.Select((number, index) => new Cue
+        {
+            Id = Guid.NewGuid(), TypeId = vm.Model.CuePointTypes[0].Id, CueNumber = number, Time = index + 1, Name = $"c{index}"
+        }).ToList();
+        return vm;
+    }
+
+    private static IEnumerable<double?> Numbers(DocumentViewModel vm) => vm.Model.Items[0].Cues.Select(cue => cue.CueNumber);
+
+    [Fact]
+    public async Task SingleSong_FillsInMissingNumbers_WhenItIsPushed()
+    {
+        using var vm = MakeVmWithNumberGaps();
+        var sheet = new Ma2PushViewModel(vm, vm.Model.Items[0], Services);
+        Assert.Equal("2 cues without a number will be numbered.", sheet.AutoNumberNote);
+
+        Assert.True(sheet.Prepare());
+        Assert.Contains(sheet.ConfirmingCommands!, command => command.EndsWith("\"c2\" /nc", StringComparison.Ordinal));
+        Assert.Equal([null, 5, null], Numbers(vm)); // nothing is confirmed yet
+
+        await sheet.PushAsync();
+        var numbers = Numbers(vm).ToList();
+        Assert.DoesNotContain(null, numbers);
+        Assert.Equal(5, numbers[1]);
+        Assert.Equal(3, _console.Sent.Count(command => command.StartsWith("Store Sequence", StringComparison.Ordinal)));
+
+        vm.Undo.Undo();
+        Assert.Equal([null, 5, null], Numbers(vm));
+    }
+
+    [Fact]
+    public async Task Plugin_FillsInMissingNumbers_WhenAFolderIsChosen()
+    {
+        using var vm = MakeVmWithNumberGaps();
+        var folder = Directory.CreateTempSubdirectory("onlycue-plugin-").FullName;
+        try
+        {
+            var sheet = new Ma2PluginExportViewModel(vm, vm.Model.Items[0]);
+            _dialogs.FolderAnswers.Enqueue(null);
+            Assert.False(await sheet.ExportAsync(DateTimeOffset.UnixEpoch));
+            Assert.Empty(sheet.Issues);
+            Assert.Equal([null, 5, null], Numbers(vm));
+
+            _dialogs.FolderAnswers.Enqueue(folder);
+            Assert.True(await sheet.ExportAsync(DateTimeOffset.UnixEpoch));
+            Assert.Equal(2, Directory.GetFiles(folder).Length);
+            Assert.DoesNotContain(null, Numbers(vm));
+
+            vm.Undo.Undo();
+            Assert.Equal([null, 5, null], Numbers(vm));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void SingleSong_WithTwoEqualNumbers_IsStillBlocked()
+    {
+        using var vm = MakeVmWithNumberGaps();
+        vm.Model.Items[0].Cues[0].CueNumber = 5;
+        var sheet = new Ma2PushViewModel(vm, vm.Model.Items[0], Services);
+
+        Assert.False(sheet.Prepare());
+        Assert.Equal(["Cue number 5 is used by 2 cues."], sheet.Issues);
+    }
+
+    [Fact]
+    public void AutoNumberNote_IsLeftOut_WhenEveryCueHasANumber()
+    {
+        using var vm = MakeVm("Live");
+        Assert.Null(new Ma2PushViewModel(vm, vm.Model.Items[0], Services).AutoNumberNote);
     }
 }
