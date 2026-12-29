@@ -98,15 +98,16 @@ through. Names in the project never change.
   shows as blank are removed. `! $ & , ; ? [ ] { } ~ \ ^ |` and white space become one space.
 - **Cue names and notes**: the same, but only `\ ^ |` become a space. Notes keep their lines.
 - **Typographic characters**: `‘ ’ ´` become `'`, `– — − ～ 〜` become `-`, `“ ”` are
-  removed, `×` becomes `x` between English letters or digits (`8×2`, `A × B`), other non-ASCII punctuation and symbols become a space. The symbols
-  that the console shows stay in saved names, cue names and notes.
+  removed, `×` becomes `x` but does not count as readable, other non-ASCII punctuation and
+  symbols become a space. The other symbols that the console shows stay in saved names, cue
+  names and notes.
 - **Letters with accents** stay in saved names, cue names and notes when the console shows
   them, and lose the accent when it does not. These texts are normalised (NFC) first. The name
   derived from the song still drops every non-ASCII letter, as `golden/ma2-telnet-v1.json` pins,
   unless that leaves nothing, as with an all-Cyrillic name.
 - **Nothing readable left** (something was removed and no letter or digit remains): a song
-  falls back from its saved name to its cleaned own name, then to `OnlyCue <slot>`. A saved
-  `OnlyCue <slot>` counts as the default, because 0.32 saved it. A cue name
+  falls back from its saved name to its cleaned own name, then to `OnlyCue <slot>`. For a song
+  without ASCII letters, a saved `OnlyCue <slot>` counts as the default, because 0.32 saved it. A cue name
   is sent empty, so the console shows `Cue <n>`. A note is not sent.
 - **The plugin** takes the sequence name, also without `* < >`, which Windows file names
   cannot hold, and without non-ASCII letters and the backtick, which the console refuses in
