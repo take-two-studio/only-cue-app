@@ -34,10 +34,10 @@ public static class CueNumberAutoFill
 
     /// <summary>The cues with missing numbers filled in on copies, to preview or send them
     /// without changing the document.</summary>
-    public static List<Cue> Filled(IReadOnlyList<Cue> cues)
-    {
-        var assignments = Assignments(cues);
-        return cues.Select(cue =>
+    public static List<Cue> Filled(IReadOnlyList<Cue> cues) => Filled(cues, Assignments(cues));
+
+    public static List<Cue> Filled(IReadOnlyList<Cue> cues, IReadOnlyDictionary<Guid, double> assignments) =>
+        cues.Select(cue =>
         {
             if (!assignments.TryGetValue(cue.Id, out var number))
             {
@@ -48,7 +48,6 @@ public static class CueNumberAutoFill
             copy.CueNumber = number;
             return copy;
         }).ToList();
-    }
 
     /// <summary>
     /// <c>cue.Id</c> → assigned number, for the null-numbered cues only. Numbered
@@ -92,7 +91,8 @@ public static class CueNumberAutoFill
                 continue;
             }
 
-            if (Pick(lower, nextExisting[index], used) is not { } value)
+            // Past 9999.999 nothing is legal, and grandMA2 would get cue 0.
+            if (Pick(lower, nextExisting[index], used) is not { } value || !CueNumberDomain.IsInDomain(value))
             {
                 continue;
             }

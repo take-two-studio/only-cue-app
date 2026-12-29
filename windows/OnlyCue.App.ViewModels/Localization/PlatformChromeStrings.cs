@@ -72,7 +72,7 @@ internal static class PlatformChromeStrings
         ["Remove from Recents"] = "從最近使用的項目中移除",
         ["Song"] = "歌曲",
         ["MA name"] = "MA 名稱",
-        ["%lld cues without a number will be numbered."] = "有 %lld 個沒有編號的 Cue 會自動編號。",
+        ["%lld cue(s) without a number will be numbered."] = "有 %lld 個沒有編號的 Cue 會自動編號。",
         ["Slot"] = "編號",
         ["Executor"] = "Executor",
         ["%lld songs will be sent with the same name, “%@”."] = "有 %lld 首歌會以相同的名稱「%@」送出。",
