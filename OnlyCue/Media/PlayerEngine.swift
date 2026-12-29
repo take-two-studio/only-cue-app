@@ -47,6 +47,12 @@ final class PlayerEngine {
 
     var isPlaying: Bool { rate > 0 }
 
+    /// Whether the next song is on its way: chosen, but not playing yet. Nothing
+    /// plays in that gap, though the show goes on (#941).
+    var isStartingSong: Bool { songStarts > 0 }
+    /// How many `startSong` calls are running. Next Song twice in a row makes two.
+    private var songStarts = 0
+
     /// Audio-output pipeline latency (seconds) of the current default output
     /// device, refreshed on each `play()`. `PlayheadInterpolator` subtracts it
     /// so the rendered playhead tracks what is *audible now* (#611). Refreshed
@@ -143,6 +149,18 @@ final class PlayerEngine {
         rate = 0
         currentTime = 0
         duration = 0
+    }
+
+    /// Runs `work`, which makes another song active, loads it and plays it.
+    /// `isStartingSong` is true from this call until `work` returns, whether the
+    /// song plays by then or could not be loaded.
+    @discardableResult
+    func startSong(_ work: @escaping @MainActor () async -> Void) -> Task<Void, Never> {
+        songStarts += 1
+        return Task {
+            await work()
+            songStarts -= 1
+        }
     }
 
     func play() {
