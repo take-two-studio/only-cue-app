@@ -16,7 +16,11 @@ public sealed class Ma2NameTests
     [InlineData("夜曲　Live", "Live")]
     [InlineData("---", "---")]
     [InlineData("Катюша", "Катюша")] // no ASCII at all, but shown
-    [InlineData("Cafe\u0301 Set", "Caf Set")] // as the golden vector has it for the composed letter
+    [InlineData("Cafe\u0301 Set", "Cafe Set")] // a file name from a Mac, as macOS sends it
+    [InlineData("周杰倫 × 五月天", "OnlyCue 12")]
+    [InlineData("周杰倫 × Mayday", "Mayday")]
+    [InlineData("Jay × Mayday", "Jay x Mayday")]
+    [InlineData("\ufffd\ufffd - \ufffd", "OnlyCue 12")]
     [InlineData("Don’t Stop – Live", "Don't Stop - Live")]
     [InlineData("!?", "OnlyCue 12")]
     [InlineData("告白氣球 ()", "OnlyCue 12")]
@@ -31,6 +35,7 @@ public sealed class Ma2NameTests
     [InlineData("晴天", "晴天", "OnlyCue 12")]
     [InlineData("  ", "Song", "Song")]
     [InlineData(null, "Song", "Song")]
+    [InlineData("OnlyCue 12", "Катюша", "Катюша")] // the default that 0.32 saved
     public void SequenceName_PrefersAUsableTypedName(string? typed, string song, string expected) =>
         Assert.Equal(expected, Ma2Name.SequenceName(typed, song, 12));
 
@@ -46,6 +51,9 @@ public sealed class Ma2NameTests
     [InlineData("Cafe\u0301", "Café")] // decomposed, as in file names from a Mac
     [InlineData("8×2 bars, 45° ±3", "8x2 bars, 45° ±3")]
     [InlineData("Verse→Chorus～Out −3", "Verse Chorus-Out -3")]
+    [InlineData("Chorus〜Out, don´t", "Chorus-Out, don't")]
+    [InlineData("副歌 × 主歌", "")]
+    [InlineData("\ufffd - \ud83c \ufffe", "")]
     [InlineData("Don’t “stop” – go", "Don't stop - go")]
     [InlineData("Intro，Verse…Chorus（x2）", "Intro Verse Chorus x2")]
     [InlineData("\ud83c x", "x")] // half an emoji
@@ -237,6 +245,16 @@ public sealed class Ma2BatchMaNameTests
         Assert.Equal("OnlyCue 7", model.Rows[0].MaName);
         Assert.Null(model.Target(model.Rows[0]).SequenceName);
         Assert.IsType<Ma2BatchPushModel.NameIssue.NoUsableName>(Assert.Single(model.NameIssues()));
+    }
+
+    [Fact]
+    public void SavedDefaultName_GivesWayToANameThatCanBeShown()
+    {
+        var song = Song("Катюша");
+        song.Ma2PushTarget = Target(5, sequenceName: "OnlyCue 5");
+
+        Assert.Equal("Катюша", Model(song).Rows[0].MaName);
+        Assert.Equal("Катюша", Ma2TargetForm.From(song).SequenceName);
     }
 
     [Fact]
