@@ -36,13 +36,13 @@ final class SplitChannelWaveformScreenshotTests: XCTestCase {
         app.launch()
 
         XCTAssertTrue(
-            app.staticTexts["currentTimeReadout"].waitForExistence(timeout: 15),
+            app.staticTexts["currentTimeReadout"].appears(within: 15),
             "the seeded document window should open within 15 seconds"
         )
         Foregrounding.activateRobustly(app)
 
         let window = app.windows.firstMatch
-        XCTAssertTrue(window.waitForExistence(timeout: 5), "the document window should exist")
+        XCTAssertTrue(window.appears(within: 5), "the document window should exist")
         XCTAssertEqual(
             window.frame.size,
             Self.captureWindowSize,
@@ -54,12 +54,12 @@ final class SplitChannelWaveformScreenshotTests: XCTestCase {
         // split-channel path rather than the combined waveform.
         let lanes = window.descendants(matching: .any)["waveformLanes"]
         XCTAssertTrue(
-            lanes.waitForExistence(timeout: 15),
+            lanes.appears(within: 15),
             "split-channel waveform lanes did not render — the baseline would miss the #720 region"
         )
         let ltcStrip = window.descendants(matching: .any)["ltcStrip"]
         XCTAssertTrue(
-            ltcStrip.waitForExistence(timeout: 5),
+            ltcStrip.appears(within: 5),
             "LTC strip did not render — the baseline would miss the LTC badge region"
         )
 
@@ -70,7 +70,7 @@ final class SplitChannelWaveformScreenshotTests: XCTestCase {
 
     private func captureScreenshot(named name: String, window: XCUIElement? = nil) throws {
         let screenshot: XCUIScreenshot
-        if let window, window.waitForExistence(timeout: 2) {
+        if let window, window.appears(within: 2) {
             screenshot = window.screenshot()
         } else {
             screenshot = XCUIScreen.main.screenshot()

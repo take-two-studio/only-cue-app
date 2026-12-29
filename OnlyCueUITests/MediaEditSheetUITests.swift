@@ -20,7 +20,7 @@ final class MediaEditSheetUITests: OnlyCueUITestCase {
 
         XCTContext.runActivity(named: "Identity and preview") { _ in
             let nameField = app.textFields["mediaEditNameField"]
-            XCTAssertTrue(nameField.waitForExistence(timeout: 3), "Sheet should open.")
+            XCTAssertTrue(nameField.appears(within: 3), "Sheet should open.")
             XCTAssertTrue(
                 app.descendants(matching: .any)
                     .matching(identifier: "mediaEditPreviewStrip").firstMatch.exists,
@@ -39,13 +39,13 @@ final class MediaEditSheetUITests: OnlyCueUITestCase {
             XCTAssertTrue(
                 app.descendants(matching: .any)
                     .matching(identifier: "mediaEditLTCChannelPicker").firstMatch
-                    .waitForExistence(timeout: 3),
+                    .appears(within: 3),
                 "LTC channel picker should be present in the Edit Media sheet (#793)."
             )
             let status = app.descendants(matching: .any)
                 .matching(identifier: "mediaEditLTCStatus").firstMatch
             XCTAssertTrue(
-                status.waitForExistence(timeout: 3),
+                status.appears(within: 3),
                 "LTC status line should be present in the Edit Media sheet (#793)."
             )
             let value = (status.value as? String) ?? status.label
@@ -54,7 +54,7 @@ final class MediaEditSheetUITests: OnlyCueUITestCase {
 
         XCTContext.runActivity(named: "Start timecode") { _ in
             let field = app.textFields["mediaEditStartTimecodeField"]
-            XCTAssertTrue(field.waitForExistence(timeout: 3), "Start timecode field should exist.")
+            XCTAssertTrue(field.appears(within: 3), "Start timecode field should exist.")
             field.click()
             field.typeKey("a", modifierFlags: .command)
             field.typeText("01:23:45:12")
@@ -85,24 +85,24 @@ final class MediaEditSheetUITests: OnlyCueUITestCase {
         try openEditSheet(in: app)
 
         let picker = app.popUpButtons["mediaEditLTCChannelPicker"]
-        XCTAssertTrue(picker.waitForExistence(timeout: 5), "LTC channel picker should be present.")
+        XCTAssertTrue(picker.appears(within: 5), "LTC channel picker should be present.")
         picker.click()
         // Within the picker: the Window menu has a "Right" of its own.
         let right = picker.menuItems["Right"]
-        XCTAssertTrue(right.waitForExistence(timeout: 5), "A stereo file should offer Left and Right.")
+        XCTAssertTrue(right.appears(within: 5), "A stereo file should offer Left and Right.")
         right.click()
 
         let status = app.staticTexts["mediaEditLTCStatus"]
-        let filtered = NSPredicate(format: "value == %@", "Right channel filtered · no readable timecode")
-        expectation(for: filtered, evaluatedWith: status)
-        waitForExpectations(timeout: 15)
+        XCTAssertTrue(waitUntil(within: 15) {
+            status.exists && status.value as? String == "Right channel filtered · no readable timecode"
+        }, "Naming the right channel should filter it.")
         app.buttons["mediaEditCancel"].click()
 
         let badge = app.staticTexts.matching(NSPredicate(format: "value == %@", "R = LTC (muted)")).firstMatch
-        XCTAssertTrue(badge.waitForExistence(timeout: 5), "The filter should reach the active clip.")
+        XCTAssertTrue(badge.appears(within: 5), "The filter should reach the active clip.")
 
         app.typeKey("z", modifierFlags: .command)
-        XCTAssertTrue(badge.waitForNonExistence(timeout: 5), "Undo should remove the filter.")
+        XCTAssertTrue(badge.disappears(within: 5), "Undo should remove the filter.")
     }
 
     /// #868
@@ -114,13 +114,14 @@ final class MediaEditSheetUITests: OnlyCueUITestCase {
         let app = launchWithSeed(.unreadableAudio)
         // Scoped to the alert: macOS can mirror its buttons on a Touch Bar.
         let proceed = app.sheets.buttons["Continue without media"]
-        XCTAssertTrue(proceed.waitForExistence(timeout: 15), "The app should say the file could not be opened.")
+        XCTAssertTrue(proceed.appears(within: 15), "The app should say the file could not be opened.")
         proceed.click()
         try openEditSheet(in: app)
 
         let status = app.staticTexts["mediaEditLTCStatus"]
-        expectation(for: NSPredicate(format: "value == %@", "Could not read the audio"), evaluatedWith: status)
-        waitForExpectations(timeout: 15)
+        XCTAssertTrue(waitUntil(within: 15) {
+            status.exists && status.value as? String == "Could not read the audio"
+        }, "The status should say the audio could not be read.")
     }
 
     /// Opens the per-media edit sheet by right-clicking the sidebar row and
@@ -129,7 +130,7 @@ final class MediaEditSheetUITests: OnlyCueUITestCase {
     /// `XCTSkip`ing.
     private func openEditSheet(in app: XCUIApplication) throws {
         let row = app.descendants(matching: .any).matching(identifier: "itemRow").firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 15), "Sidebar media row should appear after seed opens.")
+        XCTAssertTrue(row.appears(within: 15), "Sidebar media row should appear after seed opens.")
         Thread.sleep(forTimeInterval: 1)
         row.click()
         Thread.sleep(forTimeInterval: 0.3)
@@ -137,7 +138,7 @@ final class MediaEditSheetUITests: OnlyCueUITestCase {
         let editMenuItem = app.menuItems["contextMenuEditMedia"]
 
         row.rightClick()
-        if editMenuItem.waitForExistence(timeout: 2) {
+        if editMenuItem.appears(within: 2) {
             editMenuItem.click()
             return
         }
@@ -146,7 +147,7 @@ final class MediaEditSheetUITests: OnlyCueUITestCase {
         // path that doesn't see the element's center via `.rightClick()`.
         let coord = row.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         coord.rightClick()
-        if editMenuItem.waitForExistence(timeout: 2) {
+        if editMenuItem.appears(within: 2) {
             editMenuItem.click()
             return
         }

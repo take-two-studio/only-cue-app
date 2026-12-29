@@ -17,7 +17,7 @@ final class SplitChannelWaveformUITests: OnlyCueUITestCase {
 
         // The lanes appear once the file has been read.
         let lanes = window.descendants(matching: .any)["waveformLanes"].firstMatch
-        XCTAssertTrue(lanes.waitForExistence(timeout: 15), "the waveform should switch to lanes")
+        XCTAssertTrue(lanes.appears(within: 15), "the waveform should switch to lanes")
         XCTAssertTrue(window.descendants(matching: .any)["ltcStrip"].firstMatch.exists, "the LTC strip should stay visible")
     }
 }

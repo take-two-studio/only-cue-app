@@ -55,7 +55,7 @@ final class CueCommandWindowScopeUITests: OnlyCueUITestCase {
 
     private func selectFirstCue(in window: XCUIElement) throws {
         let row = rows(in: window).firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 15), "The seeded document should list its cues.")
+        XCTAssertTrue(row.appears(within: 15), "The seeded document should list its cues.")
         XCTAssertEqual(rows(in: window).count, 3)
         row.click()
         Thread.sleep(forTimeInterval: 0.5)
@@ -64,9 +64,7 @@ final class CueCommandWindowScopeUITests: OnlyCueUITestCase {
     private func openEmptyDocument(in app: XCUIApplication) {
         let before = app.windows.count
         app.typeKey("n", modifierFlags: .command)
-        let opened = NSPredicate { _, _ in app.windows.count > before }
-        let result = XCTWaiter().wait(for: [expectation(for: opened, evaluatedWith: nil)], timeout: 10)
-        XCTAssertEqual(result, .completed, "Command-N should open a second document.")
+        XCTAssertTrue(waitUntil(within: 10) { app.windows.count > before }, "Command-N should open a second document.")
         Thread.sleep(forTimeInterval: 0.5)
     }
 
@@ -87,7 +85,6 @@ final class CueCommandWindowScopeUITests: OnlyCueUITestCase {
     }
 
     private func waitForRowCount(_ count: Int, in window: XCUIElement) -> Bool {
-        let settled = NSPredicate { [self] _, _ in rows(in: window).count == count }
-        return XCTWaiter().wait(for: [expectation(for: settled, evaluatedWith: nil)], timeout: 5) == .completed
+        waitUntil(within: 5) { rows(in: window).count == count }
     }
 }

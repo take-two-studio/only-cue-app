@@ -35,15 +35,15 @@ final class BreakdownReshowLaneUITests: OnlyCueUITestCase {
     /// Then the footer offers a "Show hidden lanes" menu (not just "show all").
     func test_hidingLanes_surfacesReshowMenu() throws {
         let app = launchApp(seed: .setListActI)
-        XCTAssertTrue(element(app, "module-waveform").waitForExistence(timeout: 15))
+        XCTAssertTrue(element(app, "module-waveform").appears(within: 15))
         showBreakdown(app)
 
         // Hide the Amber and Teal lanes via their (labelled) hide buttons — their
         // existence also confirms the breakdown rendered with per-lane controls.
         let hideAmber = labelled(app, "Hide the Amber lane")
-        XCTAssertTrue(hideAmber.waitForExistence(timeout: 10), "the breakdown lanes rendered")
+        XCTAssertTrue(hideAmber.appears(within: 10), "the breakdown lanes rendered")
         hideAmber.click()
-        XCTAssertTrue(labelled(app, "Hide the Teal lane").waitForExistence(timeout: 5))
+        XCTAssertTrue(labelled(app, "Hide the Teal lane").appears(within: 5))
         labelled(app, "Hide the Teal lane").click()
 
         // The new single-lane re-show affordance appears once lanes are hidden.
@@ -52,7 +52,7 @@ final class BreakdownReshowLaneUITests: OnlyCueUITestCase {
             NSPredicate(format: "label == %@ OR title == %@", "Show hidden lanes", "2 hidden lanes")
         ).firstMatch
         XCTAssertTrue(
-            reshowMenu.waitForExistence(timeout: 5),
+            reshowMenu.appears(within: 5),
             "the footer offers the hidden-lanes menu"
         )
         // Amber and Teal are gone as lanes; Gold (untouched) is still shown.

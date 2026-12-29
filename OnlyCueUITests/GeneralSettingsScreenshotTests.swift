@@ -22,7 +22,7 @@ final class GeneralSettingsScreenshotTests: XCTestCase {
         app.launch()
         app.typeKey("n", modifierFlags: .command)
         XCTAssertTrue(
-            app.buttons["importMediaButton"].waitForExistence(timeout: 15),
+            app.buttons["importMediaButton"].appears(within: 15),
             "a document window should open within 15 seconds"
         )
 
@@ -32,9 +32,9 @@ final class GeneralSettingsScreenshotTests: XCTestCase {
         )
 
         let generalTab = app.radioButtons["General"].exists ? app.radioButtons["General"] : app.buttons["General"]
-        if generalTab.waitForExistence(timeout: 3) {
+        if generalTab.appears(within: 3) {
             generalTab.click()
-            _ = app.popUpButtons["languagePicker"].waitForExistence(timeout: 3)
+            _ = app.popUpButtons["languagePicker"].appears(within: 3)
         }
 
         Thread.sleep(forTimeInterval: 0.9)

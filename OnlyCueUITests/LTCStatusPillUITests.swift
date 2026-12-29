@@ -24,7 +24,7 @@ final class LTCStatusPillUITests: OnlyCueUITestCase {
         // than a not-yet-drawn view.
         let clock = window.descendants(matching: .staticText)
             .matching(identifier: "playheadClock").firstMatch
-        XCTAssertTrue(clock.waitForExistence(timeout: 15), "playheadClock must exist")
+        XCTAssertTrue(clock.appears(within: 15), "playheadClock must exist")
 
         let ltcPill = window.descendants(matching: .any).matching(identifier: "ltcPill").firstMatch
         XCTAssertTrue(ltcPill.staysAbsent(for: 1), "the LTC pill must not appear when LTC output is off")
@@ -38,9 +38,9 @@ final class LTCStatusPillUITests: OnlyCueUITestCase {
 
         let clock = window.descendants(matching: .staticText)
             .matching(identifier: "playheadClock").firstMatch
-        XCTAssertTrue(clock.waitForExistence(timeout: 15), "playheadClock must exist")
+        XCTAssertTrue(clock.appears(within: 15), "playheadClock must exist")
 
         let pill = window.descendants(matching: .any).matching(identifier: "ltcPill").firstMatch
-        XCTAssertTrue(pill.waitForExistence(timeout: 10), "the LTC pill must appear when LTC output is on")
+        XCTAssertTrue(pill.appears(within: 10), "the LTC pill must appear when LTC output is on")
     }
 }

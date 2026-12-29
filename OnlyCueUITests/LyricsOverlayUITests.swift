@@ -21,7 +21,7 @@ final class LyricsOverlayUITests: OnlyCueUITestCase {
         let app = launchApp(seed: .songWithLyrics)
 
         XCTAssertTrue(
-            element("module-waveform", in: app).waitForExistence(timeout: 15),
+            element("module-waveform", in: app).appears(within: 15),
             "seed document should open"
         )
 
@@ -35,7 +35,7 @@ final class LyricsOverlayUITests: OnlyCueUITestCase {
         // titles and click only when the overlay is currently off.
         let showItem = app.menuItems["Show Lyrics Overlay"]
         let hideItem = app.menuItems["Hide Lyrics Overlay"]
-        if showItem.waitForExistence(timeout: 3) {
+        if showItem.appears(within: 3) {
             showItem.click()
         } else if hideItem.exists {
             // Already on — dismiss the menu; the HUD assertion below still
@@ -46,7 +46,7 @@ final class LyricsOverlayUITests: OnlyCueUITestCase {
         }
 
         XCTAssertTrue(
-            app.staticTexts["Seeded opening line"].waitForExistence(timeout: 5),
+            app.staticTexts["Seeded opening line"].appears(within: 5),
             "the lyrics HUD should show the line active at the opening playhead"
         )
     }

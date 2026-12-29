@@ -35,7 +35,7 @@ final class CueRowContextMenuUITests: OnlyCueUITestCase {
         let tempo = app.menuItems["cueRowContextTempo"]
         let changeType = app.menuItems["cueRowContextChangeType"]
 
-        XCTAssertTrue(notes.waitForExistence(timeout: 3), "Right-click must reveal 'Edit Notes…'.")
+        XCTAssertTrue(notes.appears(within: 3), "Right-click must reveal 'Edit Notes…'.")
         XCTAssertTrue(tempo.exists, "Right-click must reveal 'Tempo…'.")
         XCTAssertTrue(changeType.exists, "Right-click must reveal 'Change Type ▸'.")
 
@@ -71,7 +71,7 @@ final class CueRowContextMenuUITests: OnlyCueUITestCase {
         let row = window.descendants(matching: .any)
             .matching(NSPredicate(format: "identifier BEGINSWITH 'cueRow-'"))
             .firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 15), "Seeded document should display at least one cue row.")
+        XCTAssertTrue(row.appears(within: 15), "Seeded document should display at least one cue row.")
         return row
     }
 }

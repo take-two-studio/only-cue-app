@@ -40,7 +40,7 @@ final class AudioSettingsScreenshotTests: XCTestCase {
         app.launch()
         app.typeKey("n", modifierFlags: .command)
         XCTAssertTrue(
-            app.buttons["importMediaButton"].waitForExistence(timeout: 15),
+            app.buttons["importMediaButton"].appears(within: 15),
             "a document window should open within 5 seconds"
         )
 
@@ -50,14 +50,14 @@ final class AudioSettingsScreenshotTests: XCTestCase {
         )
 
         let audioTab = app.radioButtons["Audio"].exists ? app.radioButtons["Audio"] : app.buttons["Audio"]
-        if audioTab.waitForExistence(timeout: 3) {
+        if audioTab.appears(within: 3) {
             audioTab.click()
-            _ = app.otherElements["audioSettings"].waitForExistence(timeout: 3)
+            _ = app.otherElements["audioSettings"].appears(within: 3)
         }
 
         // LTC is enabled in memory via --ui-test-ltc-enabled, so the device +
         // channel cards are already present — wait for one before capturing.
-        _ = app.popUpButtons["audioChannelRolePicker.0"].waitForExistence(timeout: 3)
+        _ = app.popUpButtons["audioChannelRolePicker.0"].appears(within: 3)
 
         Thread.sleep(forTimeInterval: 0.9)
         try captureScreenshot(named: screenshotName, window: SettingsWindowFinder.window(in: app))

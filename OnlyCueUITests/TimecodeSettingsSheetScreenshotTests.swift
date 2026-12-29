@@ -38,21 +38,21 @@ final class TimecodeSettingsSheetScreenshotTests: XCTestCase {
         app.launch()
 
         XCTAssertTrue(
-            app.descendants(matching: .any).matching(identifier: "itemRow").firstMatch.waitForExistence(timeout: 15),
+            app.descendants(matching: .any).matching(identifier: "itemRow").firstMatch.appears(within: 15),
             "the seeded document's media should load within 15 seconds"
         )
 
         Foregrounding.activateRobustly(app)
 
         let toolsMenu = app.menuBars.menuBarItems["Tools"]
-        XCTAssertTrue(toolsMenu.waitForExistence(timeout: 3))
+        XCTAssertTrue(toolsMenu.appears(within: 3))
         toolsMenu.click()
         let item = app.menuItems["Timecode Settings…"]
-        XCTAssertTrue(item.waitForExistence(timeout: 3))
+        XCTAssertTrue(item.appears(within: 3))
         item.click()
 
         let mediaCard = app.descendants(matching: .any).matching(identifier: "timecodeSheetItemList").firstMatch
-        _ = mediaCard.waitForExistence(timeout: 3)
+        _ = mediaCard.appears(within: 3)
         // Fixed delay so the sheet animates in before the screenshot fires.
         Thread.sleep(forTimeInterval: 1.2)
 
@@ -62,7 +62,7 @@ final class TimecodeSettingsSheetScreenshotTests: XCTestCase {
 
     private func captureScreenshot(named name: String, window: XCUIElement? = nil) throws {
         let screenshot: XCUIScreenshot
-        if let window, window.waitForExistence(timeout: 2) {
+        if let window, window.appears(within: 2) {
             screenshot = window.screenshot()
         } else {
             screenshot = XCUIScreen.main.screenshot()

@@ -38,13 +38,13 @@ final class TransportBarScreenshotTests: XCTestCase {
 
         let timeReadout = app.staticTexts["currentTimeReadout"]
         XCTAssertTrue(
-            timeReadout.waitForExistence(timeout: 10),
+            timeReadout.appears(within: 10),
             "the transport should render for the seeded document within 10 seconds"
         )
-        // Wait rather than check instantly: the striped-LTC scan is async, so an
+        // Watched for a while: the striped-LTC scan is async, so an
         // immediate `exists` would pass before it could have published (#712).
-        XCTAssertFalse(
-            app.staticTexts["smpteTimecode"].waitForExistence(timeout: 5),
+        XCTAssertTrue(
+            app.staticTexts["smpteTimecode"].staysAbsent(for: 5),
             "the timecode readout must be hidden with no file timecode and LTC output off (#712)"
         )
 
@@ -81,7 +81,7 @@ final class TransportBarScreenshotTests: XCTestCase {
 
         let timeReadout = app.staticTexts["currentTimeReadout"]
         XCTAssertTrue(
-            timeReadout.waitForExistence(timeout: 10),
+            timeReadout.appears(within: 10),
             "the transport should render for the seeded document in Dark appearance within 10 seconds"
         )
 
@@ -106,7 +106,7 @@ final class TransportBarScreenshotTests: XCTestCase {
     /// display.
     private func captureScreenshot(named name: String, window: XCUIElement? = nil) throws {
         let screenshot: XCUIScreenshot
-        if let window, window.waitForExistence(timeout: 2) {
+        if let window, window.appears(within: 2) {
             screenshot = window.screenshot()
         } else {
             screenshot = XCUIScreen.main.screenshot()

@@ -9,7 +9,7 @@ final class AudioSettingsUITests: OnlyCueUITestCase {
         let app = launchApp()
         app.typeKey("n", modifierFlags: .command)
         XCTAssertTrue(
-            app.buttons["importMediaButton"].waitForExistence(timeout: 15),
+            app.buttons["importMediaButton"].appears(within: 15),
             "a document window should open within 5 seconds"
         )
 
@@ -19,12 +19,12 @@ final class AudioSettingsUITests: OnlyCueUITestCase {
         )
 
         let audioTab = app.radioButtons["Audio"].exists ? app.radioButtons["Audio"] : app.buttons["Audio"]
-        if audioTab.waitForExistence(timeout: 3) {
+        if audioTab.appears(within: 3) {
             audioTab.click()
         }
 
         let toggle = enableToggle(in: app)
-        XCTAssertTrue(toggle.waitForExistence(timeout: 15), "the Enable LTC output toggle should appear in the Audio pane")
+        XCTAssertTrue(toggle.appears(within: 15), "the Enable LTC output toggle should appear in the Audio pane")
 
         // Default: LTC disabled — the channel-routing table is hidden.
         XCTAssertTrue(app.popUpButtons["audioChannelRolePicker.0"].staysAbsent(for: 1), "channel table hidden when LTC is off")
@@ -32,15 +32,16 @@ final class AudioSettingsUITests: OnlyCueUITestCase {
 
         toggle.click()
         XCTAssertTrue(
-            app.popUpButtons["audioChannelRolePicker.0"].waitForExistence(timeout: 3),
+            app.popUpButtons["audioChannelRolePicker.0"].appears(within: 3),
             "enabling LTC should reveal the channel table"
         )
         XCTAssertTrue(app.popUpButtons["audioOutputDevicePicker"].exists, "enabling LTC should reveal the device picker")
 
         enableToggle(in: app).click()
-        let gone = NSPredicate(format: "exists == false")
-        expectation(for: gone, evaluatedWith: app.popUpButtons["audioChannelRolePicker.0"], handler: nil)
-        waitForExpectations(timeout: 3)
+        XCTAssertTrue(
+            app.popUpButtons["audioChannelRolePicker.0"].disappears(within: 3),
+            "disabling LTC should hide the channel table"
+        )
     }
 
     /// The "Enable LTC output" control — a SwiftUI `Toggle`, which surfaces as a

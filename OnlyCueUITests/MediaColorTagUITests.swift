@@ -65,7 +65,7 @@ final class MediaColorTagUITests: OnlyCueUITestCase {
     private func mediaRows(in window: XCUIElement) throws -> XCUIElementQuery {
         let rows = window.descendants(matching: .any)
             .matching(NSPredicate(format: "identifier == 'itemRow'"))
-        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 15), "Seed should display media rows.")
+        XCTAssertTrue(rows.firstMatch.appears(within: 15), "Seed should display media rows.")
         return rows
     }
 }

@@ -12,14 +12,14 @@ final class ShowModeMediaListUITests: OnlyCueUITestCase {
         let app = launchApp(seed: .mediaColorTags)
         let window = try waitForSeedWindow(in: app)
         let row = window.descendants(matching: .any).matching(identifier: "itemRow").element(boundBy: 1)
-        XCTAssertTrue(row.waitForExistence(timeout: 15), "the seed should list its songs")
+        XCTAssertTrue(row.appears(within: 15), "the seed should list its songs")
         let pencils = window.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'inlineEditMedia-'"))
         let editing = ["Edit Media…", "Color", "Play Original Source Audio (with timecode)", "Remove"]
 
         XCTContext.runActivity(named: "Cue mode can edit") { _ in
             // The pencil only appears under the pointer.
             row.hover()
-            XCTAssertTrue(pencils.firstMatch.waitForExistence(timeout: 3), "the song should have its pencil")
+            XCTAssertTrue(pencils.firstMatch.appears(within: 3), "the song should have its pencil")
             checkSongMenu(of: row, in: app, enabled: editing)
             checkImportMenuItem(in: app, isEnabled: true)
         }
@@ -28,15 +28,15 @@ final class ShowModeMediaListUITests: OnlyCueUITestCase {
             row.rightClick()
             app.menuItems["contextMenuEditMedia"].click()
             let name = app.textFields["mediaEditNameField"]
-            XCTAssertTrue(name.waitForExistence(timeout: 5), "Edit Media should open")
+            XCTAssertTrue(name.appears(within: 5), "Edit Media should open")
             name.click()
             name.typeText("Unsaved draft")
 
             app.typeKey("3", modifierFlags: .command)
 
-            XCTAssertTrue(name.waitForNonExistence(timeout: 5), "Edit Media should close")
+            XCTAssertTrue(name.disappears(within: 5), "Edit Media should close")
             XCTAssertTrue(window.buttons["transportGo"].exists, "the window should be in Show mode")
-            XCTAssertTrue(row.staticTexts["Interlude.wav"].exists, "the draft should not be saved")
+            XCTAssertTrue(holds(for: 1) { row.staticTexts["Interlude.wav"].exists }, "the draft should not be saved")
         }
 
         XCTContext.runActivity(named: "Show mode cannot edit") { _ in
@@ -72,14 +72,13 @@ final class ShowModeMediaListUITests: OnlyCueUITestCase {
         XCTAssertTrue(clock.staticTexts["Opening.wav"].exists)
         let readout = window.staticTexts["currentTimeReadout"]
         let before = readout.value as? String
-        expectation(for: NSPredicate(format: "value != %@", before ?? ""), evaluatedWith: readout)
-        waitForExpectations(timeout: 3)
+        XCTAssertTrue(waitUntil(within: 3) { readout.value as? String != before }, "it should still be playing")
 
         // The same row as before: the list must not think it is already selected.
         play.click()
         other.click()
         XCTAssertTrue(
-            clock.staticTexts["Interlude.wav"].waitForExistence(timeout: 5),
+            clock.staticTexts["Interlude.wav"].appears(within: 5),
             "while paused, a click should switch songs"
         )
     }
@@ -93,7 +92,7 @@ final class ShowModeMediaListUITests: OnlyCueUITestCase {
         disabled: [String] = []
     ) {
         row.rightClick()
-        XCTAssertTrue(app.menuItems["contextMenuEditMedia"].waitForExistence(timeout: 3), "the song's menu should open")
+        XCTAssertTrue(app.menuItems["contextMenuEditMedia"].appears(within: 3), "the song's menu should open")
         for name in enabled {
             XCTAssertTrue(app.menuItems[name].firstMatch.isEnabled, "'\(name)' should be available")
         }
@@ -106,7 +105,7 @@ final class ShowModeMediaListUITests: OnlyCueUITestCase {
     private func checkImportMenuItem(in app: XCUIApplication, isEnabled: Bool) {
         app.menuBars.menuBarItems["File"].click()
         let item = app.menuBars.menuItems["Import Media…"]
-        XCTAssertTrue(item.waitForExistence(timeout: 3))
+        XCTAssertTrue(item.appears(within: 3))
         XCTAssertEqual(item.isEnabled, isEnabled, "Import Media in the File menu")
         app.typeKey(.escape, modifierFlags: [])
     }

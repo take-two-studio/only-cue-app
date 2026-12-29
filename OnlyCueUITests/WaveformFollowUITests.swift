@@ -12,11 +12,11 @@ final class WaveformFollowUITests: OnlyCueUITestCase {
 
     func test_playbackFollow_pinsPlayheadNearOneThird_whenZoomed() throws {
         let app = launchApp(seed: .threeCuesAt1And3And6)
-        XCTAssertTrue(app.buttons["transportPlayPause"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["transportPlayPause"].appears(within: 15))
 
         // Loading a waveform resets the zoom, so let it finish first.
         let playhead = app.descendants(matching: .any).matching(identifier: "playheadOverlay").firstMatch
-        XCTAssertTrue(playhead.waitForExistence(timeout: 15), "the waveform should load")
+        XCTAssertTrue(playhead.appears(within: 15), "the waveform should load")
 
         // Zoom in deep (≈1.5^8 ≈ 26×) so the 30s clip scrolls fast during
         // playback — the high-zoom regime that used to hang the app by
@@ -31,8 +31,8 @@ final class WaveformFollowUITests: OnlyCueUITestCase {
         app.buttons["transportPlayPause"].click() // pause to sample a stable frame
 
         let preview = app.descendants(matching: .any).matching(identifier: "module-waveform").firstMatch
-        XCTAssertTrue(preview.waitForExistence(timeout: 5))
-        XCTAssertTrue(playhead.waitForExistence(timeout: 5))
+        XCTAssertTrue(preview.appears(within: 5))
+        XCTAssertTrue(playhead.appears(within: 5))
 
         let trackLeft = preview.frame.minX + trackInset
         let trackWidth = preview.frame.width - 2 * trackInset

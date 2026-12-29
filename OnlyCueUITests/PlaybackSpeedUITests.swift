@@ -9,11 +9,11 @@ final class PlaybackSpeedUITests: OnlyCueUITestCase {
         clickPlaybackItem(in: app, title: "Speed Up")
 
         let badge = app.buttons["playbackRateBadge"]
-        XCTAssertTrue(badge.waitForExistence(timeout: 3))
+        XCTAssertTrue(badge.appears(within: 3))
         XCTAssertEqual(badge.label, "1.1×")
 
         clickPlaybackItem(in: app, title: "Reset Speed")
-        XCTAssertTrue(badge.waitForNonExistence(timeout: 4))
+        XCTAssertTrue(badge.disappears(within: 4))
     }
 
     // Popover content (slider + reset button) isn't reliably reachable through
@@ -23,10 +23,10 @@ final class PlaybackSpeedUITests: OnlyCueUITestCase {
 
     private func clickPlaybackItem(in app: XCUIApplication, title: String) {
         let playbackMenu = app.menuBars.menuBarItems["Playback"]
-        XCTAssertTrue(playbackMenu.waitForExistence(timeout: 3))
+        XCTAssertTrue(playbackMenu.appears(within: 3))
         playbackMenu.click()
         let item = app.menuItems[title]
-        XCTAssertTrue(item.waitForExistence(timeout: 2))
+        XCTAssertTrue(item.appears(within: 2))
         item.click()
     }
 }

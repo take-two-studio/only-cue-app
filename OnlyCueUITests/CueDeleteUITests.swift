@@ -39,7 +39,7 @@ final class CueDeleteUITests: OnlyCueUITestCase {
         stripe(0, in: app).click()
         app.typeKey("m", modifierFlags: [.command, .option])
         let panel = app.windows.containing(.any, identifier: "miniPlayerBar").firstMatch
-        XCTAssertTrue(panel.waitForExistence(timeout: 5), "⌘⌥M must open the Mini Player")
+        XCTAssertTrue(panel.appears(within: 5), "⌘⌥M must open the Mini Player")
         // Its title bar: the body would scrub or press a button.
         panel.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: 8)).click()
         app.typeKey(.delete, modifierFlags: [])
@@ -55,12 +55,12 @@ final class CueDeleteUITests: OnlyCueUITestCase {
         let before = rowIDs(in: app)
 
         app.staticTexts["Lights Up"].click()
-        XCTAssertTrue(app.textFields.firstMatch.waitForExistence(timeout: 3))
+        XCTAssertTrue(app.textFields.firstMatch.appears(within: 3))
         app.typeKey(.rightArrow, modifierFlags: .command)
         app.typeKey(.delete, modifierFlags: [])
         app.typeText("\r")
 
-        XCTAssertTrue(app.staticTexts["Lights U"].waitForExistence(timeout: 5), "one character must go")
+        XCTAssertTrue(app.staticTexts["Lights U"].appears(within: 5), "one character must go")
         XCTAssertTrue(holds(for: 1) { rowIDs(in: app) == before }, "the cue must stay")
     }
 
@@ -75,7 +75,7 @@ final class CueDeleteUITests: OnlyCueUITestCase {
         try openRowMenu(in: app)
         app.menuItems["cueRowContextRenumberSelected"].click()
         let sheet = app.descendants(matching: .any).matching(identifier: "renumberCuesSheet").firstMatch
-        XCTAssertTrue(sheet.waitForExistence(timeout: 5), "the renumber sheet must open")
+        XCTAssertTrue(sheet.appears(within: 5), "the renumber sheet must open")
         app.typeKey(.delete, modifierFlags: [])
         app.typeKey(.delete, modifierFlags: [])
         app.typeKey(.escape, modifierFlags: [])
@@ -95,7 +95,7 @@ final class CueDeleteUITests: OnlyCueUITestCase {
             app.typeKey(.delete, modifierFlags: [])
             app.typeKey(.forwardDelete, modifierFlags: [])
             selectMode("Cue Mode", in: app)
-            XCTAssertTrue(stripe(0, in: app).waitForExistence(timeout: 5))
+            XCTAssertTrue(stripe(0, in: app).appears(within: 5))
             XCTAssertTrue(holds(for: 1) { rowIDs(in: app) == before }, "Delete must do nothing in \(mode)")
         }
     }
@@ -108,7 +108,7 @@ final class CueDeleteUITests: OnlyCueUITestCase {
         XCUIElement.perform(withKeyModifiers: .shift) { stripe(1, in: app).click() }
         try openRowMenu(in: app)
         let delete = app.menuItems["cueRowContextDelete"]
-        XCTAssertTrue(delete.waitForExistence(timeout: 3), "the row menu must offer Delete")
+        XCTAssertTrue(delete.appears(within: 3), "the row menu must offer Delete")
         delete.click()
         waitForRows(Array(before.dropFirst(2)), in: app)
 
@@ -127,7 +127,7 @@ final class CueDeleteUITests: OnlyCueUITestCase {
     /// so wait on the rows.
     private func launchSetList() throws -> XCUIApplication {
         let app = launchApp(seed: .setListActI)
-        XCTAssertTrue(stripe(5, in: app).waitForExistence(timeout: 15), "the seed must show six cue rows")
+        XCTAssertTrue(stripe(5, in: app).appears(within: 15), "the seed must show six cue rows")
         return app
     }
 
@@ -166,8 +166,7 @@ final class CueDeleteUITests: OnlyCueUITestCase {
     }
 
     private func waitForRows(_ expected: [String], in app: XCUIApplication, line: UInt = #line) {
-        let deadline = Date().addingTimeInterval(5)
-        while rowIDs(in: app) != expected, Date() < deadline { Thread.sleep(forTimeInterval: 0.2) }
+        _ = waitUntil(within: 5) { rowIDs(in: app) == expected }
         XCTAssertEqual(rowIDs(in: app), expected, line: line)
     }
 }

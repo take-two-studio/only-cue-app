@@ -48,12 +48,7 @@ final class ShowModeGoLTCUITests: OnlyCueUITestCase {
     /// which is fps-independent. Returns false on timeout. Preferred over a fixed
     /// sleep so a slow load/seek extends the wait instead of flaking.
     private func waitForReadoutPrefix(_ app: XCUIApplication, _ prefix: String, timeout: TimeInterval) -> Bool {
-        let deadline = Date().addingTimeInterval(timeout)
-        while Date() < deadline {
-            if readout(app).hasPrefix(prefix) { return true }
-            Thread.sleep(forTimeInterval: 0.05)
-        }
-        return false
+        waitUntil(within: timeout) { readout(app).hasPrefix(prefix) }
     }
 
     /// The seeded cue times (`three-cues-2-12-24`), and the framerate the readout
@@ -125,20 +120,20 @@ final class ShowModeGoLTCUITests: OnlyCueUITestCase {
 
         // Transport renders for the seeded document.
         XCTAssertTrue(
-            app.buttons["transportPlayPause"].waitForExistence(timeout: 15),
+            app.buttons["transportPlayPause"].appears(within: 15),
             "transport should render for the seeded document"
         )
         // LTC enabled ⇒ the LTC strip is shown.
         let ltcStrip = app.descendants(matching: .any).matching(identifier: "ltcStrip").firstMatch
         XCTAssertTrue(
-            ltcStrip.waitForExistence(timeout: 5),
+            ltcStrip.appears(within: 5),
             "the LTC strip should be visible when LTC output is enabled"
         )
 
         // Enter Show mode — the GO button only renders there.
         app.buttons["editorModeSegment-show"].click()
         let go = app.buttons["transportGo"]
-        XCTAssertTrue(go.waitForExistence(timeout: 5), "the GO button should render in Show mode")
+        XCTAssertTrue(go.appears(within: 5), "the GO button should render in Show mode")
         XCTAssertTrue(go.isHittable, "the GO button should be clickable")
 
         // Playhead starts stopped at zero. GO from a stopped state must seek to

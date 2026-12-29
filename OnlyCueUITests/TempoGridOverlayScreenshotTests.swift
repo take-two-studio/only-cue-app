@@ -21,7 +21,7 @@ final class TempoGridOverlayScreenshotTests: XCTestCase {
         app.typeKey("n", modifierFlags: .command)            // new document
 
         XCTAssertTrue(
-            app.buttons["importMediaButton"].waitForExistence(timeout: 10),
+            app.buttons["importMediaButton"].appears(within: 10),
             "a document window should open"
         )
 
@@ -29,7 +29,7 @@ final class TempoGridOverlayScreenshotTests: XCTestCase {
         app.typeKey("g", modifierFlags: [.command, .shift])
 
         Foregrounding.activateRobustly(app)
-        let screenshot = app.windows.firstMatch.waitForExistence(timeout: 2)
+        let screenshot = app.windows.firstMatch.appears(within: 2)
             ? app.windows.firstMatch.screenshot()
             : XCUIScreen.main.screenshot()
         let attachment = XCTAttachment(screenshot: screenshot)

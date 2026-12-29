@@ -20,10 +20,10 @@ final class ModeAwareInspectorUITests: OnlyCueUITestCase {
     /// Then the lyrics inspector pane is present.
     func test_lyricMode_showsLyricsInspector() throws {
         let app = launchApp(seed: .lyricsWithPlacedLines)
-        XCTAssertTrue(element(app, "cueListPane").waitForExistence(timeout: 15))
+        XCTAssertTrue(element(app, "cueListPane").appears(within: 15))
         selectMode(app, "Lyric Mode")
         XCTAssertTrue(
-            element(app, "lyricsInspectorPane").waitForExistence(timeout: 5),
+            element(app, "lyricsInspectorPane").appears(within: 5),
             "Lyric mode should show the lyrics inspector"
         )
     }

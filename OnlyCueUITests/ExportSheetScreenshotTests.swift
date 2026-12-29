@@ -38,7 +38,7 @@ final class ExportSheetScreenshotTests: XCTestCase {
         app.typeKey("n", modifierFlags: .command)
 
         XCTAssertTrue(
-            app.buttons["importMediaButton"].waitForExistence(timeout: 15),
+            app.buttons["importMediaButton"].appears(within: 15),
             "a document window should open within 5 seconds"
         )
 
@@ -53,10 +53,10 @@ final class ExportSheetScreenshotTests: XCTestCase {
         // the sheet since macOS sheets layer over the parent window — and
         // rely on visual review for the assertion.
         let fileMenu = app.menuBars.menuBarItems["File"]
-        XCTAssertTrue(fileMenu.waitForExistence(timeout: 2))
+        XCTAssertTrue(fileMenu.appears(within: 2))
         fileMenu.click()
         let exportItem = app.menuItems["Export Cues…"]
-        XCTAssertTrue(exportItem.waitForExistence(timeout: 2))
+        XCTAssertTrue(exportItem.appears(within: 2))
         exportItem.click()
 
         // Fixed delay so the sheet animates in before the screenshot fires.
@@ -68,7 +68,7 @@ final class ExportSheetScreenshotTests: XCTestCase {
 
     private func captureScreenshot(named name: String, window: XCUIElement? = nil) throws {
         let screenshot: XCUIScreenshot
-        if let window, window.waitForExistence(timeout: 2) {
+        if let window, window.appears(within: 2) {
             screenshot = window.screenshot()
         } else {
             screenshot = XCUIScreen.main.screenshot()

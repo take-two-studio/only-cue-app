@@ -13,7 +13,7 @@ final class CueListColumnAlignmentUITests: OnlyCueUITestCase {
     func test_headerColumns_alignWithRowValues() throws {
         let app = launchApp(seed: .setListActI)
         XCTAssertTrue(
-            app.descendants(matching: .any).matching(identifier: "cueListPane").firstMatch.waitForExistence(timeout: 15)
+            app.descendants(matching: .any).matching(identifier: "cueListPane").firstMatch.appears(within: 15)
         )
 
         // Header labels render uppercased via `.textCase(.uppercase)`; the row
@@ -21,8 +21,8 @@ final class CueListColumnAlignmentUITests: OnlyCueUITestCase {
         // stamping as accessibility labels.
         let nameHeader = app.staticTexts["NAME"]
         let rowName = app.staticTexts["Lights Up"]   // cue 1 in setListActI
-        XCTAssertTrue(nameHeader.waitForExistence(timeout: 10), "NAME header present")
-        XCTAssertTrue(rowName.waitForExistence(timeout: 5), "a cue name value is present")
+        XCTAssertTrue(nameHeader.appears(within: 10), "NAME header present")
+        XCTAssertTrue(rowName.appears(within: 5), "a cue name value is present")
 
         // The NAME column: header left edge lines up with the name value's left edge.
         XCTAssertEqual(
