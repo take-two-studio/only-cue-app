@@ -185,7 +185,7 @@ internal class ManualWavePlayer : IWavePlayer
 
     public bool Disposed { get; private set; }
 
-    public void Init(IWaveProvider waveProvider) => _provider = waveProvider;
+    public virtual void Init(IWaveProvider waveProvider) => _provider = waveProvider;
 
     public void Play() => PlaybackState = PlaybackState.Playing;
 
