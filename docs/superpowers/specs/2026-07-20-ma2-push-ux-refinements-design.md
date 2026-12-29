@@ -83,7 +83,8 @@ Tested over telnet on grandMA2 onPC 3.9.63.11 on 2026-12-29, in an empty show:
 | `! $ & , ; ? [ ] { } ~` | **`Error #13: ILLEGAL NAME`** | accepted |
 | `\ ^ \|` and DEL | **`Error #3`**, the name is cut there | **`Error #3`**, the name is cut there |
 | Chinese, Japanese, Korean, full-width and typographic punctuation (`’ – …`) | accepted, but **shown as blank** | accepted, but **shown as blank** |
-| `é`, `Ü` and other accented Latin letters, Greek, Cyrillic | accepted and shown | accepted and shown |
+| Greek, Cyrillic, most of `À` to `ÿ`, and `Ąą Ćć Đđ Ęę Łł Ńń Œœ Śś Ÿ Źź Żż` | accepted and shown | accepted and shown |
+| Other accented letters, such as `Š Č Ő Ì Ò Ý` | accepted, but **shown as blank** | accepted, but **shown as blank** |
 
 - An empty cue name is shown as `Cue <n>`, which is better than a blank one.
 - XML import (the plugin) accepts any name, but the plugin then runs `Label Sequence` and `Label Timecode`, which fail as above.
@@ -95,19 +96,23 @@ through. Names in the project never change.
 - **Sequence, timecode and plugin names**: `"`, control characters and anything the console
   shows as blank are removed. `! $ & , ; ? [ ] { } ~ \ ^ |` and white space become one space.
 - **Cue names and notes**: the same, but only `\ ^ |` become a space. Notes keep their lines.
+- **Typographic characters**: `‘ ’` become `'`, `– —` become `-`, `“ ”` are removed, other
+  non-ASCII punctuation becomes a space.
+- **Letters with accents** stay in saved names, cue names and notes when the console shows
+  them, and lose the accent when it does not. The text is normalised (NFC) first. The name
+  derived from the song still drops every non-ASCII letter, as `golden/ma2-telnet-v1.json` pins.
 - **Nothing readable left** (something was removed and no letter or digit remains): a song
   falls back from its saved name to its cleaned own name, then to `OnlyCue <slot>`. A cue name
   is sent empty, so the console shows `Cue <n>`. A note is not sent.
-- Accented Latin letters (U+00C0 to U+00FF) stay in saved names, cue names and notes. The name
-  derived from the song still drops them, as `golden/ma2-telnet-v1.json` pins.
 - **The plugin** takes the sequence name, also without `* < >`, which Windows file names
-  cannot hold, and without accents and the backtick, which the console refuses in the name of
-  a file to import (`Error #42`).
+  cannot hold, and without non-ASCII letters and the backtick, which the console refuses in
+  the name of a file to import (`Error #42`). Unless that is exactly the song's name, the slot
+  is added, so that `夜曲 Live` and `晴天 Live` do not overwrite each other's files.
 
 The batch sheet has an editable **MA name** per song that shows exactly what will be sent. It is
 saved in `sequenceName` only when the user typed it and the push succeeded. The sheet warns, and
 still allows the push, when two selected songs share a name, a song falls back to
-`OnlyCue <slot>`, or cue names cannot be shown.
+`OnlyCue <slot>`, or cue names or notes cannot be shown.
 
 ## Item 3 — Cue info → grandMA2 Info
 
