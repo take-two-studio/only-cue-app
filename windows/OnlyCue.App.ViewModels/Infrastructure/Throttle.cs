@@ -20,7 +20,8 @@ internal sealed class Throttle(TimeSpan interval, Action action)
                 await Task.Delay(interval).ConfigureAwait(false);
             }
 
-            Volatile.Write(ref _running, 0);
+            // With a full fence, or this thread and a new request could miss each other.
+            Interlocked.Exchange(ref _running, 0);
         }
     }
 }
