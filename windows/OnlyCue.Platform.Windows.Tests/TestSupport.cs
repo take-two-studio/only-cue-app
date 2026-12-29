@@ -171,7 +171,7 @@ internal sealed class MidiInputFactAttribute : FactAttribute
 /// <summary>An in-memory <see cref="IWavePlayer"/>: the test pulls frames with
 /// <see cref="Pump"/> instead of a sound card — the "in-memory sink" that lets the
 /// NAudio playback chain run without hardware.</summary>
-internal sealed class ManualWavePlayer : IWavePlayer
+internal class ManualWavePlayer : IWavePlayer
 {
     private IWaveProvider? _provider;
 
@@ -199,7 +199,7 @@ internal sealed class ManualWavePlayer : IWavePlayer
 
     /// <summary>Pulls <paramref name="frames"/> frames as the device would, returning
     /// the interleaved floats.</summary>
-    public float[] Pump(int frames)
+    public virtual float[] Pump(int frames)
     {
         var format = _provider!.WaveFormat;
         var bytes = new byte[frames * format.BlockAlign];

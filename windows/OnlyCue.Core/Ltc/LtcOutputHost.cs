@@ -228,25 +228,13 @@ public sealed class LtcOutputHost : IDisposable
         });
     }
 
-    private void OnUiThread(Action action)
+    private void OnUiThread(Action action) => _context.PostOrRun(() =>
     {
-        void Run()
+        if (!_disposed)
         {
-            if (!_disposed)
-            {
-                action();
-            }
+            action();
         }
-
-        if (_context is { } context)
-        {
-            context.Post(_ => Run(), null);
-        }
-        else
-        {
-            Run();
-        }
-    }
+    });
 
     /// <summary>Filters <paramref name="item"/> before it enters the player, by the
     /// selection and the remembered track.</summary>
