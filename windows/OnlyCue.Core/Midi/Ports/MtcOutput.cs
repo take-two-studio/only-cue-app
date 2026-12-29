@@ -600,7 +600,7 @@ public sealed class MtcOutputHost : IDisposable
     private readonly IOutputHostDocument _document;
     private readonly TimeProvider _clock;
     private double? _lastLocateAt;
-    private bool _hadSong;
+    private bool _hasChosenSong;
 
     public MtcOutputHost(PlayerEngine engine, IMtcOutput output, MtcOutputStore store, IOutputHostDocument document, TimeProvider? clock = null)
     {
@@ -612,13 +612,16 @@ public sealed class MtcOutputHost : IDisposable
         _engine.PlayingChanged += OnPlayingChanged;
         _engine.CurrentTimeChanged += OnCurrentTimeChanged;
         _engine.LoadedItemChanged += OnLoadedItemChanged;
-        _hadSong = _engine.LoadedItem is not null;
         _store.Changed += OnSettingsChanged;
     }
 
     public void OnTimecodeSettingsChanged() => Refresh(_engine.IsPlaying);
 
-    public void OnActiveItemChanged() => Refresh(_engine.IsPlaying);
+    public void OnActiveItemChanged()
+    {
+        _hasChosenSong = true;
+        Refresh(_engine.IsPlaying);
+    }
 
     public void Dispose()
     {
@@ -633,13 +636,11 @@ public sealed class MtcOutputHost : IDisposable
 
     private void OnSettingsChanged(object? sender, EventArgs e) => Refresh(_engine.IsPlaying);
 
-    /// <summary>Not for the first song: opening a document must not move a console that
+    /// <summary>Not for the song a document opens with: that must not move a console that
     /// follows another window (#965).</summary>
     private void OnLoadedItemChanged(object? sender, EventArgs e)
     {
-        var isFirst = !_hadSong;
-        _hadSong = _engine.LoadedItem is not null;
-        if (!isFirst)
+        if (_hasChosenSong)
         {
             Refresh(_engine.IsPlaying);
         }
