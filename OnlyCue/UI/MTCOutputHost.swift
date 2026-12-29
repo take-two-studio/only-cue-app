@@ -36,6 +36,9 @@ private struct MTCOutputHost: ViewModifier {
     /// it survives view-struct recreations.
     @State private var lastLocateAt: TimeInterval?
 
+    /// Whether another song was made active since the document opened.
+    @State private var hasChosenSong = false
+
     private var timecodeSettings: ProjectTimecodeSettings { document.model.timecodeSettings }
 
     func body(content: Content) -> some View {
@@ -56,12 +59,13 @@ private struct MTCOutputHost: ViewModifier {
                 refresh(playing: engine.isPlaying)
             }
             .onChange(of: document.model.activeItem?.id) { _, _ in
+                hasChosenSong = true
                 refresh(playing: engine.isPlaying)
             }
-            .onChange(of: engine.loadedItem) { previous, _ in
-                // Not for the first song: opening a document must not move a console
-                // that follows another window (#965).
-                guard previous != nil else { return }
+            .onChange(of: engine.loadedItem) { _, _ in
+                // Not for the song a document opens with: that must not move a
+                // console that follows another window (#965).
+                guard hasChosenSong else { return }
                 refresh(playing: engine.isPlaying)
             }
             .onDisappear { output.stop() }
