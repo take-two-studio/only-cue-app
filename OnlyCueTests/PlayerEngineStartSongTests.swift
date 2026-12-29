@@ -7,13 +7,13 @@ final class PlayerEngineStartSongTests: XCTestCase {
 
     func test_isStartingSong_fromTheCallUntilTheWorkIsDone() async {
         let engine = PlayerEngine()
-        let load = Gate()
+        let (load, loaded) = AsyncStream<Void>.makeStream()
         XCTAssertFalse(engine.isStartingSong)
 
-        let change = engine.startSong { await load.wait() }
+        let change = engine.startSong { for await _ in load {} }
 
         XCTAssertTrue(engine.isStartingSong, "from the call on, not from when the work first runs")
-        load.open()
+        loaded.finish()
         await change.value
         XCTAssertFalse(engine.isStartingSong)
     }
@@ -21,15 +21,16 @@ final class PlayerEngineStartSongTests: XCTestCase {
     /// Next Song twice in a row: the first load is dropped and ends early.
     func test_isStartingSong_untilTheLastOfTwoIsDone() async {
         let engine = PlayerEngine()
-        let first = Gate(), second = Gate()
-        let firstChange = engine.startSong { await first.wait() }
-        let secondChange = engine.startSong { await second.wait() }
+        let (first, firstLoaded) = AsyncStream<Void>.makeStream()
+        let (second, secondLoaded) = AsyncStream<Void>.makeStream()
+        let firstChange = engine.startSong { for await _ in first {} }
+        let secondChange = engine.startSong { for await _ in second {} }
 
-        first.open()
+        firstLoaded.finish()
         await firstChange.value
         XCTAssertTrue(engine.isStartingSong)
 
-        second.open()
+        secondLoaded.finish()
         await secondChange.value
         XCTAssertFalse(engine.isStartingSong)
     }

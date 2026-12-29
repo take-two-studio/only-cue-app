@@ -13,14 +13,14 @@ final class ItemListPaneShowModeTests: XCTestCase {
     func test_showMode_whileTheNextSongLoads_aClickKeepsIt() async throws {
         let document = Self.document()
         let table = try await mountList(of: document, mode: .show)
-        let load = Gate()
-        let change = engine.startSong { await load.wait() }
+        let (load, loaded) = AsyncStream<Void>.makeStream()
+        let change = engine.startSong { for await _ in load {} }
 
         click(row: 2, in: table)
         try await Task.sleep(for: .milliseconds(200))
 
         XCTAssertEqual(document.model.activeItemID, document.model.items[0].id)
-        load.open()
+        loaded.finish()
         await change.value
     }
 
@@ -38,13 +38,13 @@ final class ItemListPaneShowModeTests: XCTestCase {
     func test_cueMode_whileTheNextSongLoads_aClickSwitches() async throws {
         let document = Self.document()
         let table = try await mountList(of: document, mode: .cue)
-        let load = Gate()
-        let change = engine.startSong { await load.wait() }
+        let (load, loaded) = AsyncStream<Void>.makeStream()
+        let change = engine.startSong { for await _ in load {} }
 
         click(row: 2, in: table)
 
         try await waitUntil { document.model.activeItemID == document.model.items[2].id }
-        load.open()
+        loaded.finish()
         await change.value
     }
 
@@ -97,22 +97,5 @@ final class ItemListPaneShowModeTests: XCTestCase {
     private func waitUntil(_ condition: () -> Bool, line: UInt = #line) async throws {
         for _ in 0..<100 where !condition() { try await Task.sleep(for: .milliseconds(20)) }
         XCTAssertTrue(condition(), line: line)
-    }
-}
-
-/// Holds `wait()` until `open()`, like a file on a slow disk.
-@MainActor
-final class Gate {
-    private var isOpen = false
-    private var waiting: [CheckedContinuation<Void, Never>] = []
-
-    func wait() async {
-        if !isOpen { await withCheckedContinuation { waiting.append($0) } }
-    }
-
-    func open() {
-        isOpen = true
-        waiting.forEach { $0.resume() }
-        waiting = []
     }
 }
