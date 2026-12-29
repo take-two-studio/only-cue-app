@@ -201,8 +201,9 @@ public sealed class Ma2TelnetClientTests
     private const string Prompt = "\n\r\r [Channel]>\u001b[K";
 
     /// <summary>Waits so long without a prompt that a test which needs them fails its bound.</summary>
-    private static Ma2TelnetClient PatientClient(int port) => new(new Ma2TelnetConfiguration("127.0.0.1", port)
+    private static Ma2TelnetClient PatientClient(int port, TimeSpan? bannerTimeout = null) => new(new Ma2TelnetConfiguration("127.0.0.1", port)
     {
+        BannerTimeout = bannerTimeout ?? TimeSpan.FromSeconds(5),
         BannerSettle = TimeSpan.FromSeconds(0.25),
         FirstByteTimeout = TimeSpan.FromSeconds(30),
         Settle = TimeSpan.FromSeconds(30)
@@ -377,6 +378,40 @@ public sealed class Ma2TelnetClientTests
         var error = await Assert.ThrowsAsync<Ma2TelnetException>(() => client.LoginAsync("administrator", "admin").WaitAsync(Bound));
 
         Assert.Equal(Ma2TelnetFailureKind.LoginRejected, error.Failure.Kind);
+        await client.DisconnectAsync();
+    }
+
+    [Fact]
+    public async Task AFirstPromptWithTextAfterIt_StillMakesTheClientWaitForPrompts()
+    {
+        await using var fixture = new TelnetFixture(line => line == "slow"
+            ? $"\0\0\0\0\0\0Executing : slow{Prompt}"
+            : $"Executing : {line}{Prompt}A message for everyone");
+        var client = Client(fixture.Port); // takes 0.3 s without a byte for silence
+        await client.ConnectAsync().WaitAsync(Bound);
+        await client.SendAsync("one").WaitAsync(Bound);
+
+        Assert.StartsWith("Executing : slow", await client.SendAsync("slow").WaitAsync(Bound), StringComparison.Ordinal);
+        await client.DisconnectAsync();
+    }
+
+    [Theory]
+    [InlineData(true)] // the console hangs up in the middle of its greeting
+    [InlineData(false)] // it greets, but not like onPC
+    public async Task AnUnusualGreeting_DoesNotTakeTheWholeTimeout(bool hangsUp)
+    {
+        await using var fixture = new TelnetFixture(_ => null, banner: $"Logged in as User 'guest'{Prompt}Welcome!");
+        var client = PatientClient(fixture.Port, bannerTimeout: TimeSpan.FromSeconds(30));
+        var connect = client.ConnectAsync();
+        if (hangsUp)
+        {
+            await Task.Delay(300);
+            fixture.DropSessions();
+            await connect.WaitAsync(TimeSpan.FromSeconds(1.2));
+            await Assert.ThrowsAsync<Ma2TelnetException>(() => client.SendAsync("one").WaitAsync(Bound));
+        }
+
+        await connect.WaitAsync(Bound);
         await client.DisconnectAsync();
     }
 
