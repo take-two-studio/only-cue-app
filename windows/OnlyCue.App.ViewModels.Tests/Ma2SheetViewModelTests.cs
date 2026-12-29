@@ -99,6 +99,7 @@ public sealed class Ma2SheetViewModelTests
     [InlineData("%lld songs will be sent with the same name, “%@”.")]
     [InlineData("“%@” has no characters that grandMA2 can show. It will be sent as “%@”.")]
     [InlineData("“%@” has cue names that grandMA2 cannot show (%lld). The console will show only their numbers.")]
+    [InlineData("“%@” has notes that grandMA2 cannot show (%lld). They will not be sent.")]
     public void Texts_AreTranslated(string key) => Assert.NotEqual(key, StringCatalog.Embedded.Get(key, "zh-Hant"));
 
     [Fact]
