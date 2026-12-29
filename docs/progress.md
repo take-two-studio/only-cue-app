@@ -11,7 +11,9 @@ Append-only session log. Newer entries on top.
 - **The media's sound plays in full on Track L / R of the LTC device.** Since v0.3.0 almost nothing of it came through: buffers were sized in timecode frames, 3 samples instead of about 4800. Of a 3 s tone, 0.06 s was heard; now all of it, to the end of the song.
 - **The device now pulls the music as it needs it**, as on Windows. Only correcting the size would have left it 0.48 s behind LTC.
 
-**Known limit:** each start of playback loses the first quarter second, or runs that much late (#970).
+- **Music never lands on the LTC channel** when the device has fewer channels than the routing was made for. With the music audible, a console could have lost timecode there.
+
+**Known limit:** each start of playback can lose the first quarter second, or run that much late (#970).
 
 **Still to check by ear** on a real interface (#971).
 
