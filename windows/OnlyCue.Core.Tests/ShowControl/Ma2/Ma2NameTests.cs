@@ -15,6 +15,8 @@ public sealed class Ma2NameTests
     [InlineData("Don't Stop (Live) #1 - 50% * a/b.c:d <e>=@_`+", "Don't Stop (Live) #1 - 50% * a/b.c:d <e>=@_`+")]
     [InlineData("夜曲　Live", "Live")]
     [InlineData("---", "---")]
+    [InlineData("Катюша", "Катюша")] // no ASCII at all, but shown
+    [InlineData("Cafe\u0301 Set", "Caf Set")] // as the golden vector has it for the composed letter
     [InlineData("Don’t Stop – Live", "Don't Stop - Live")]
     [InlineData("!?", "OnlyCue 12")]
     [InlineData("告白氣球 ()", "OnlyCue 12")]
@@ -40,8 +42,10 @@ public sealed class Ma2NameTests
     [InlineData("副歌 2", "2")]
     [InlineData("Refrão", "Refrão")]
     [InlineData("Куплет Ґ, Άλφα Ω, Łódź Œ", "Куплет Ґ, Άλφα Ω, Łódź Œ")] // onPC shows these letters
-    [InlineData("Šárka Ò Ý", "Sárka O Y")] // and these as blank
+    [InlineData("Šárka Ò Ý Сѐ ἀρχή", "Sárka O Y Се αρχή")] // and these as blank
     [InlineData("Cafe\u0301", "Café")] // decomposed, as in file names from a Mac
+    [InlineData("8×2 bars, 45° ±3", "8x2 bars, 45° ±3")]
+    [InlineData("Verse→Chorus～Out −3", "Verse Chorus-Out -3")]
     [InlineData("Don’t “stop” – go", "Don't stop - go")]
     [InlineData("Intro，Verse…Chorus（x2）", "Intro Verse Chorus x2")]
     [InlineData("\ud83c x", "x")] // half an emoji
@@ -111,10 +115,10 @@ public sealed class Ma2NameTests
     }
 
     [Theory]
-    [InlineData("Set * <One>", "Set One 18")] // the slot, because two songs can end up with one name
+    [InlineData("Set * <One>", "Set One 18")]
     [InlineData("***", "OnlyCue 18")]
     [InlineData("It`s Café", "It s Caf 18")] // Error #42 on import
-    [InlineData("Night Live", "Night Live")]
+    [InlineData("Night Live", "Night Live 18")]
     public void Plugin_IsNamedAfterTheSequence_AsAFileThatCanBeWrittenAndImported(string song, string expected)
     {
         var bundle = Ma2PushRequestBuilder.PluginOutcome(
@@ -125,12 +129,25 @@ public sealed class Ma2NameTests
     }
 
     [Fact]
-    public void Plugins_OfSongsWithTheSameMaName_AreDifferentFiles()
+    public void Plugins_OfDifferentSlots_AreDifferentFiles()
     {
         string File(string song, int slot) => Ma2PushRequestBuilder.PluginOutcome(
             Item("x.wav", [Cue(1)], alternateName: song), Target(slot), SmpteFramerate.Fps30, "d").Ready!.LuaFilename;
 
-        Assert.Equal(["OnlyCue_Live 1_PLUGIN.lua", "OnlyCue_Live 2_PLUGIN.lua"], [File("夜曲 Live", 1), File("晴天 Live", 2)]);
+        string[] files = [File("夜曲 Live", 1), File("晴天 Live", 2), File("Live 2", 3), File("A/B", 4), File("A:B", 5), File("告白氣球", 6), File("OnlyCue 6", 7)];
+        Assert.Equal("OnlyCue_Live 1_PLUGIN.lua", files[0]);
+        Assert.Equal(files.Length, files.Distinct().Count());
+    }
+
+    [Fact]
+    public void AnyCharacter_IsHandled()
+    {
+        for (var character = 0; character <= char.MaxValue; character++)
+        {
+            var text = $"a{(char)character}b";
+            Assert.StartsWith("a", Ma2Name.CueText(text), StringComparison.Ordinal);
+            Assert.StartsWith("a", Ma2Name.Sanitize(text, 1), StringComparison.Ordinal);
+        }
     }
 }
 
