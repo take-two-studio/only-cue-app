@@ -101,7 +101,8 @@ through. Names in the project never change.
 - Accented Latin letters (U+00C0 to U+00FF) stay in saved names, cue names and notes. The name
   derived from the song still drops them, as `golden/ma2-telnet-v1.json` pins.
 - **The plugin** takes the sequence name, also without `* < >`, which Windows file names
-  cannot hold.
+  cannot hold, and without accents and the backtick, which the console refuses in the name of
+  a file to import (`Error #42`).
 
 The batch sheet has an editable **MA name** per song that shows exactly what will be sent. It is
 saved in `sequenceName` only when the user typed it and the push succeeded. The sheet warns, and
