@@ -2,6 +2,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using OnlyCue.App.ViewModels.Localization;
+using OnlyCue.App.ViewModels.Settings;
 using OnlyCue.Core.AppModel.Keyboard;
 using OnlyCue.Core.Ltc;
 using OnlyCue.Core.Midi;
@@ -16,6 +17,7 @@ public sealed partial class AudioSettingsPage : UserControl
     private readonly AppShell _shell;
     private readonly IAudioOutputDeviceCatalog _devices;
     private readonly StackPanel _channels = new() { Spacing = 6 };
+    private readonly TextBlock _hint = new() { Style = (Style)Application.Current.Resources["DSSmall"], TextWrapping = TextWrapping.Wrap };
 
     public AudioSettingsPage(AppShell shell, IAudioOutputDeviceCatalog devices)
     {
@@ -43,6 +45,7 @@ public sealed partial class AudioSettingsPage : UserControl
         var level = new Slider { Header = L.T("LTC level"), Minimum = 0, Maximum = 1, StepFrequency = 0.01, Value = settings.Amplitude, Width = 320, HorizontalAlignment = HorizontalAlignment.Left };
         level.ValueChanged += (_, args) => Update(shell.LtcRouting.Settings.SettingAmplitude((float)args.NewValue));
 
+        AutomationProperties.SetAutomationId(_hint, "audioNoTrackChannelsHint");
         RebuildChannels();
         Content = new StackPanel
         {
@@ -52,7 +55,7 @@ public sealed partial class AudioSettingsPage : UserControl
             Children =
             {
                 new TextBlock { Text = L.T("AUDIO"), Style = (Style)Application.Current.Resources["DSSectionHeader"] },
-                enabled, device, new TextBlock { Text = L.T("Channel roles"), Style = (Style)Application.Current.Resources["DSLabel"] }, _channels, level,
+                enabled, device, new TextBlock { Text = L.T("Channel roles"), Style = (Style)Application.Current.Resources["DSLabel"] }, _channels, _hint, level,
                 new TextBlock
                 {
                     Text = L.T("LTC follows the transport. Speed changes are disabled while it runs."),
@@ -90,10 +93,20 @@ public sealed partial class AudioSettingsPage : UserControl
                 if (picker.SelectedIndex >= 0)
                 {
                     _shell.LtcRouting.Update(_shell.LtcRouting.Settings.Resized(count).Assigning(roles[picker.SelectedIndex], index));
+                    UpdateHint();
                 }
             };
             _channels.Children.Add(picker);
         }
+
+        UpdateHint();
+    }
+
+    private void UpdateHint()
+    {
+        var hint = AudioRoutingHint.For(_shell.LtcRouting.Settings);
+        _hint.Text = hint is null ? string.Empty : L.T(hint);
+        _hint.Visibility = hint is null ? Visibility.Collapsed : Visibility.Visible;
     }
 }
 
