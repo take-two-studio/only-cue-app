@@ -17,16 +17,28 @@ public sealed class Ma2SheetViewModelTests
 
     private sealed class RecordingConsole : IMa2PushTransport
     {
+        private readonly TaskCompletionSource _released = new();
+
         public List<string> Sent { get; } = [];
 
-        public Task ConnectAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+        /// <summary>The console hangs on this command, or on <c>connect</c>.</summary>
+        public string? HangsOn { get; set; }
+
+        public void Release() => _released.SetResult();
+
+        public Task ConnectAsync(CancellationToken cancellationToken = default) => HangsOn == "connect" ? _released.Task : Task.CompletedTask;
 
         public Task LoginAsync(string username, string password, CancellationToken cancellationToken = default) => Task.CompletedTask;
 
-        public Task<string> SendAsync(string command, CancellationToken cancellationToken = default)
+        public async Task<string> SendAsync(string command, CancellationToken cancellationToken = default)
         {
             Sent.Add(command);
-            return Task.FromResult(string.Empty);
+            if (command == HangsOn)
+            {
+                await _released.Task;
+            }
+
+            return string.Empty;
         }
 
         public Task DisconnectAsync() => Task.CompletedTask;
@@ -197,14 +209,42 @@ public sealed class Ma2SheetViewModelTests
         }
     }
 
-    [Fact]
-    public async Task ALongPush_DoesNotFloodTheProgressList()
+    private DocumentViewModel MakeVmWithALongSong()
     {
-        using var vm = MakeVm("Long");
+        var vm = MakeVm("Long");
         vm.Model.Items[0].Cues = Enumerable.Range(1, 500).Select(number => new Cue
         {
             Id = Guid.NewGuid(), TypeId = vm.Model.CuePointTypes[0].Id, CueNumber = number, Time = number, Name = "c"
         }).ToList();
+        return vm;
+    }
+
+    [Theory]
+    [InlineData("connect", "Connect to 127.0.0.1")]
+    [InlineData("Store Sequence 1 Cue 300 \"c\" /nc", "Store Sequence 1 Cue 300 \"c\" /nc")]
+    public async Task WhenTheConsoleHangs_TheProgressListShowsWhere(string hangsOn, string title)
+    {
+        using var vm = MakeVmWithALongSong();
+        var sheet = new Ma2PushViewModel(vm, vm.Model.Items[0], Services);
+        Assert.True(sheet.Prepare());
+        _console.HangsOn = hangsOn;
+
+        var push = sheet.PushAsync();
+        string? Running() => sheet.Steps.FirstOrDefault(step => step.State.Status == Ma2StepStatus.Running)?.Title;
+        for (var i = 0; i < 100 && Running() != title; i++)
+        {
+            await Task.Delay(50);
+        }
+
+        Assert.Equal(title, Running());
+        _console.Release();
+        await push.WaitAsync(TimeSpan.FromSeconds(10));
+    }
+
+    [Fact]
+    public async Task ALongPush_DoesNotFloodTheProgressList()
+    {
+        using var vm = MakeVmWithALongSong();
         var sheet = new Ma2PushViewModel(vm, vm.Model.Items[0], Services);
         Assert.True(sheet.Prepare());
         var updates = 0;
