@@ -4,6 +4,20 @@ Append-only session log. Newer entries on top.
 
 ---
 
+## 2026-12-29 (later) — Windows 0.32.1 (#952)
+
+**Released from `dev`** as `windows-v0.32.1`; the macOS release stays 0.33.0. It carries the Windows side of #868, #912, #914 and #916, plus:
+
+- **Sound and LTC on Windows** (#913, #915, PR #944). A video is heard on the Track channels, and a clip never mixes onto the LTC channel. A clip's own LTC is filtered out again; it had not been since 0.32.0. #915 is still open for macOS.
+- **Stop returns to the start** (#920), and Esc closes an open menu or dialog without stopping playback.
+- **Double-clicking a `.cuelist` file opens it**, and only one copy of the app runs (#933). There is an installer next to the zip (#928).
+
+**Still to check by hand:** LTC with a real audio interface and a lighting console (#950).
+
+**Known gaps:** F1 does not open the shortcut list (#946), sound does not come back after its output is unplugged until a clip is loaded again (#947), and undoing a relink keeps the other file's LTC result (#948).
+
+---
+
 ## 2026-12-29 — Show mode locks the media list (#912)
 
 **On branch `issues/912`:**
@@ -25,7 +39,7 @@ Append-only session log. Newer entries on top.
 - **PotPlayer export keeps every bookmark file** (#916, macOS and Windows). `Song.wav` and `Song.mp4` used to share one `Song.pbf`; the second is now exported as `Song-2.mp4` with `Song-2.pbf`.
 - **LTC and waveform of stereo movies with a padded `chan` atom** (#868). macOS refused to read them, and Edit Media said "Not found". Audio that really cannot be read now has its own status, on Windows too, and is tried again next time.
 
-PRs #927, #929, #930 and #931. Not released yet.
+PRs #927, #929, #930 and #931. The Windows side is in Windows 0.32.1; macOS is not released yet.
 
 **Still to check by hand:** LTC detection on the two show files from #864 and the ProRes delivery from #868 (client material); an exported folder in PotPlayer itself; all four changes in the running Windows app.
 

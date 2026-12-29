@@ -8,7 +8,7 @@ This page covers **macOS**. Windows has its own version, tags and releases (ADR-
 
 | | macOS | Windows |
 |---|---|---|
-| Tag | `v0.33.0` | `windows-v0.32.0` |
+| Tag | `v0.33.0` | `windows-v0.32.1` |
 | Version lives in | `OnlyCue/Resources/Info.plist` | `windows/OnlyCue.App/OnlyCue.App.csproj` |
 | Package | `scripts/make-dmg.sh` | `windows/scripts/publish.ps1` (zip and Setup.exe) |
 | GitHub "Latest" | always | never (`gh release create --latest=false`) |
