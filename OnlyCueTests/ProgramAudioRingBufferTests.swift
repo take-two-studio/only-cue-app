@@ -60,6 +60,29 @@ final class ProgramAudioRingBufferTests: XCTestCase {
         XCTAssertEqual(ring.drain(frameCount: 1), [0, 0])
     }
 
+    // MARK: - Reserve (#967)
+
+    /// Without one, the ring runs dry at the end of every push, and the slightest
+    /// difference between two devices' clocks is heard as a gap.
+    func test_reserve_isHeldBackBeforeTheFirstFrame() {
+        let ring = ProgramAudioRingBuffer(capacityFrames: 16, reserveFrames: 2)
+        XCTAssertEqual(ring.drain(frameCount: 2), [0, 0, 0, 0], "nothing to hold back yet")
+        ring.push(interleavedStereo: [1, 1, 2, 2, 3, 3, 4, 4])
+        XCTAssertEqual(ring.drain(frameCount: 2), [0, 0, 0, 0], "the reserve")
+        XCTAssertEqual(ring.drain(frameCount: 2), [1, 1, 2, 2])
+        XCTAssertEqual(ring.drain(frameCount: 2), [3, 3, 4, 4], "the last frames are not kept")
+    }
+
+    func test_reserve_isBuiltUpAgainAfterRunningDry() {
+        let ring = ProgramAudioRingBuffer(capacityFrames: 16, reserveFrames: 2)
+        ring.push(interleavedStereo: [1, 1])
+        _ = ring.drain(frameCount: 2)
+        XCTAssertEqual(ring.drain(frameCount: 2), [1, 1, 0, 0])
+        ring.push(interleavedStereo: [2, 2, 3, 3])
+        XCTAssertEqual(ring.drain(frameCount: 2), [0, 0, 0, 0])
+        XCTAssertEqual(ring.drain(frameCount: 2), [2, 2, 3, 3])
+    }
+
     func test_emptyPush_isNoOp() {
         let ring = ProgramAudioRingBuffer(capacityFrames: 4)
         ring.push(interleavedStereo: [])

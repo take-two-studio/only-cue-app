@@ -126,20 +126,29 @@ final class LTCAudioOutputTests: XCTestCase {
         XCTAssertEqual(channels[0], [Float](repeating: 1, count: 100) + [Float](repeating: 0, count: 156))
     }
 
-    /// The routing may name a channel that a smaller device does not have.
-    func test_programSource_clampsAChannelTheDeviceLacks() throws {
-        let ring = ProgramAudioRingBuffer(capacityFrames: 64)
-        ring.push(interleavedStereo: [Float](repeating: 1, count: 2 * 64))
+    /// The routing may have been made for a larger device. Music must not end up on
+    /// the timecode, or the console loses it.
+    func test_programChannels_leaveOutLTCAndChannelsTheDeviceLacks() {
+        var routing = LTCRoutingSettings(deviceUID: nil, channelRoles: [.trackLeft, .ltc, .trackLeft, .trackRight])
+        var channels = LTCAudioOutput.programChannels(routing, channelCount: 4)
+        XCTAssertEqual(channels.left, [0, 2])
+        XCTAssertEqual(channels.right, [3])
 
-        let channels = try render(ring, frames: 64, left: [7], right: [])
+        channels = LTCAudioOutput.programChannels(routing, channelCount: 2)
+        XCTAssertEqual(channels.left, [0])
+        XCTAssertEqual(channels.right, [])
 
-        XCTAssertEqual(channels[1], [Float](repeating: 1, count: 64))
+        // LTC itself moves to the last channel there is.
+        routing = LTCRoutingSettings(deviceUID: nil, channelRoles: [.trackLeft, .trackRight, .ltc])
+        channels = LTCAudioOutput.programChannels(routing, channelCount: 2)
+        XCTAssertEqual(channels.left, [0])
+        XCTAssertEqual(channels.right, [])
     }
 
     /// Runs the source in an engine without a device, and returns what each of the
     /// device's channels gets.
     private func render(_ ring: ProgramAudioRingBuffer, frames: Int, left: [Int], right: [Int]) throws -> [[Float]] {
-        let count = max(2, (left + right).filter { $0 < 7 }.max().map { $0 + 1 } ?? 2)
+        let count = max(2, (left + right + [0]).reduce(0, max) + 1)
         let format = try XCTUnwrap(LTCAudioOutput.renderFormat(channelCount: count, sampleRate: 48_000))
         let engine = AVAudioEngine()
         try engine.enableManualRenderingMode(.offline, format: format, maximumFrameCount: AVAudioFrameCount(frames))
