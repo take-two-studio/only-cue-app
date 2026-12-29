@@ -61,10 +61,26 @@ final class MTCOutputHostTests: XCTestCase {
         XCTAssertEqual(received.all, ["01:00:01:00", "02:00:00:00"])
     }
 
+    /// The first song to load is not the one the document opened with.
+    func test_choosingASongAfterAMissingOne_locatesToItsStart() async throws {
+        let (document, engine) = try open(songsStartingAt: [1, 2], firstIsMissing: true)
+        try await settle()
+        XCTAssertNil(engine.loadedItem)
+
+        CueCommands.setActiveItem(id: document.model.items[1].id, in: document)
+        try await waitUntil("the next song loads") { engine.loadedClipID == document.model.items[1].id }
+        try await settle()
+
+        XCTAssertEqual(received.all, ["02:00:00:00"])
+    }
+
     // MARK: - Helpers
 
     /// Opens a document with silent songs that start at the given hours.
-    private func open(songsStartingAt hours: [Int]) throws -> (CueListDocument, PlayerEngine) {
+    private func open(
+        songsStartingAt hours: [Int],
+        firstIsMissing: Bool = false
+    ) throws -> (CueListDocument, PlayerEngine) {
         let document = CueListDocument()
         document.model.items = try hours.map { hour in
             let url = try SilentAudioFixture.makeWAV(duration: 2)
@@ -75,6 +91,7 @@ final class MTCOutputHostTests: XCTestCase {
             item.startTimecodeFrames = hour * 3600 * 30
             return item
         }
+        if firstIsMissing { try FileManager.default.removeItem(at: urls[0]) }
         document.model.activeItemID = document.model.items.first?.id
         let engine = PlayerEngine()
         let hosting = NSHostingView(rootView: LoadsActiveSong(document: document, engine: engine))
