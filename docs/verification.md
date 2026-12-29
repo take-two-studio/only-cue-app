@@ -56,23 +56,35 @@ Cheap, fast tests that catch the regressions that humans miss.
 - `ProgramAudioRingBufferTests` — push/drain ordering, wrap-around, underrun zero-fill, overflow drops oldest, push larger than capacity keeps newest, flush, odd/empty push are no-ops.
 - `LTCAudioOutputTests` — `makeBuffer(channels:format:)` places each source on its channel with silence elsewhere, clamps out-of-range, nil on mismatched/empty; `renderFormat` non-standard channel counts; `buffersToSchedule` gap-fill.
 
-### UI smoke (XCUITest)
+### UI tests (XCUITest)
 
-One scripted flow:
+`OnlyCueUITests/` drives the real app: it launches it with a seeded document, clicks and types, and
+checks what the window shows. A full run holds the screen for about ten minutes.
 
-1. Launch fresh document.
-2. Programmatically open a bundled fixture media file.
-3. Send `M` keystroke twice.
-4. Assert two rows in the cue list.
-5. Save to a temp URL.
-6. Close, reopen the saved doc.
-7. Assert the same two rows are still present.
+**When to add one.** Only for behavior a unit test cannot reach: keyboard focus, menus and context
+menus, windows and sheets, drags, and what a mode hides or disables. Rules and calculations belong in
+`OnlyCueTests`. Before adding a launch, see whether a suite that already opens the same seed can check
+it too, in its own `XCTContext.runActivity`. Checks that change the document go last, or launch their own app.
 
-We deliberately keep UI tests minimal — they are slow and flaky. Coverage lives in unit tests.
+Subclass `OnlyCueUITestCase` and start with `launchApp(seed:)`, which resets the settings and quits
+any copy left running.
 
-> The flow above describes the original single smoke test. `OnlyCueUITests/` has since grown to
-> dozens of suites; this section has not been rewritten to match, and should not be read as the
-> current inventory.
+**How to wait.** XCTest's own waits look for the first time only after a full second. SwiftLint refuses
+them here; use `Support/Waiting.swift`, which looks at once and then every 0.05 s (#909):
+
+| To check that | Use |
+|---|---|
+| something shows up | `element.appears(within: 5)` |
+| something goes away | `element.disappears(within: 5)` |
+| a value or count is reached | `waitUntil(within: 5) { … }` |
+| something does **not** happen | `element.staysAbsent(for: 1)` or `holds(for: 1) { … }` |
+
+The last row matters most. Right after a click, a wrong result may not be on screen yet, so a bare
+`XCTAssertFalse(element.exists)` passes whether the app is right or not. Wait first for something in the
+same part of the window, or it may only mean that nothing has been drawn yet. Break the app once on
+purpose to see such a check fail.
+
+If a test is unstable, wait for the state it needs rather than adding a `Thread.sleep`.
 
 #### Which suites run where
 
