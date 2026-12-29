@@ -20,11 +20,11 @@ public sealed record Ma2TelnetConfiguration(string Host, int Port = Ma2Connectio
     /// command as silently accepted.</summary>
     public TimeSpan FirstByteTimeout { get; init; } = TimeSpan.FromSeconds(2);
 
-    /// <summary>How long connecting waits for the welcome banner before giving up
-    /// on draining it.</summary>
-    public TimeSpan BannerTimeout { get; init; } = TimeSpan.FromSeconds(2);
+    /// <summary>How long connecting waits for the whole welcome banner. A console that greets
+    /// promptly costs less.</summary>
+    public TimeSpan BannerTimeout { get; init; } = TimeSpan.FromSeconds(5);
 
-    /// <summary>Quiet period after which the banner is complete.</summary>
+    /// <summary>Quiet period after which a banner without a prompt is complete.</summary>
     public TimeSpan BannerSettle { get; init; } = TimeSpan.FromSeconds(0.3);
 
     /// <summary>Quiet period after which a response without a prompt is complete. Long,
@@ -104,8 +104,7 @@ public sealed class Ma2TelnetClient(Ma2TelnetConfiguration configuration) : IMa2
         // sticky failure for the first send.
         try
         {
-            // The banner holds two prompts, so only quiet tells that it is over.
-            await AwaitQuietAsync(_inbound, configuration.BannerTimeout, configuration.BannerSettle, cancellationToken);
+            await AwaitBannerAsync(_inbound, cancellationToken);
         }
         catch (Ma2TelnetException)
         {
@@ -117,10 +116,11 @@ public sealed class Ma2TelnetClient(Ma2TelnetConfiguration configuration) : IMa2
 
     public async Task LoginAsync(string username, string password, CancellationToken cancellationToken = default)
     {
-        // The console repeats the command, with the name in double quotes. A late greeting has a
-        // prompt and "Logged in as User 'guest'", but not that.
-        var response = await SendAsync($"login \"{username}\" \"{password}\"", $"\"{username}\"", cancellationToken);
-        if (!response.Contains("logged in", StringComparison.OrdinalIgnoreCase))
+        var response = await SendAsync($"login \"{username}\" \"{password}\"", cancellationToken);
+        // A banner that came after all says "Logged in as User 'guest'". The real answer would
+        // then be taken for the next command's.
+        if (!response.Contains("logged in", StringComparison.OrdinalIgnoreCase)
+            || response.Contains("'guest'", StringComparison.OrdinalIgnoreCase))
         {
             // The credentials are grandMA2's published defaults (#690): surface
             // the console's text verbatim, no redaction.
@@ -131,11 +131,7 @@ public sealed class Ma2TelnetClient(Ma2TelnetConfiguration configuration) : IMa2
     /// <summary>Sends one CRLF-terminated command line and returns the console's
     /// response (trimmed), or <c>""</c> when the console stays silent. A console that has
     /// shown a prompt may not: that fails the session.</summary>
-    public Task<string> SendAsync(string command, CancellationToken cancellationToken = default) =>
-        SendAsync(command, string.Empty, cancellationToken);
-
-    /// <param name="answerContains">Tells the answer from text that was still under way.</param>
-    private async Task<string> SendAsync(string command, string answerContains, CancellationToken cancellationToken)
+    public async Task<string> SendAsync(string command, CancellationToken cancellationToken = default)
     {
         if (_stream is not { } stream)
         {
@@ -158,7 +154,7 @@ public sealed class Ma2TelnetClient(Ma2TelnetConfiguration configuration) : IMa2
             inbound.Fail(error.Message);
         }
 
-        if (!await AwaitAnswerAsync(inbound, answerContains, cancellationToken))
+        if (!await AwaitAnswerAsync(inbound, cancellationToken))
         {
             return string.Empty;
         }
@@ -197,43 +193,50 @@ public sealed class Ma2TelnetClient(Ma2TelnetConfiguration configuration) : IMa2
         return Task.CompletedTask;
     }
 
-    /// <summary>Waits for the first inbound byte, then for <paramref name="settle"/> of quiet
-    /// after the last one. <c>false</c> when nothing arrived inside
-    /// <paramref name="firstByteTimeout"/>.</summary>
-    private async Task<bool> AwaitQuietAsync(
-        InboundBuffer inbound, TimeSpan firstByteTimeout, TimeSpan settle, CancellationToken cancellationToken)
+    /// <summary>onPC greets with "Logged in as User 'guest'" and a prompt, then with "Please
+    /// login !" and another one. Without a prompt, quiet tells that the banner is over.</summary>
+    private async Task AwaitBannerAsync(InboundBuffer inbound, CancellationToken cancellationToken)
     {
-        while (await inbound.WaitForChangeAsync(inbound.Count == 0 ? firstByteTimeout : settle, cancellationToken))
+        var clock = Stopwatch.StartNew();
+        while (!(inbound.EndsWithPrompt && inbound.Contains("Please login"u8)))
         {
             ThrowIfLost(inbound);
+            _hasPrompt |= inbound.HasPrompt;
+            var wait = configuration.BannerTimeout - clock.Elapsed;
+            if (inbound.Count > 0 && !_hasPrompt && configuration.BannerSettle < wait)
+            {
+                wait = configuration.BannerSettle;
+            }
+
+            if (wait <= TimeSpan.Zero || !await inbound.WaitForChangeAsync(wait, cancellationToken))
+            {
+                return;
+            }
         }
 
-        return inbound.Count > 0;
+        _hasPrompt = true;
     }
 
     /// <summary>Waits for the prompt that ends the answer, or for quiet until the session has
     /// shown a prompt. <c>false</c> when the console stayed silent.</summary>
-    private async Task<bool> AwaitAnswerAsync(InboundBuffer inbound, string answerContains, CancellationToken cancellationToken)
+    private async Task<bool> AwaitAnswerAsync(InboundBuffer inbound, CancellationToken cancellationToken)
     {
         var clock = Stopwatch.StartNew();
-        while (true)
+        while (!inbound.EndsWithPrompt)
         {
             ThrowIfLost(inbound);
             var isEmpty = inbound.Count == 0;
-            var hasPrompt = inbound.HasPrompt;
-            var isExpected = inbound.Contains(answerContains);
-            _hasPrompt |= hasPrompt;
-            if (isExpected && inbound.EndsWithPrompt)
+            var wait = configuration.PromptTimeout - clock.Elapsed;
+            if (isEmpty && !_hasPrompt)
             {
-                return true;
+                wait = configuration.FirstByteTimeout - clock.Elapsed;
+            }
+            else if ((inbound.HasPrompt || !_hasPrompt) && configuration.Settle < wait)
+            {
+                // Also when something follows the prompt.
+                wait = configuration.Settle;
             }
 
-            // Something may follow the prompt, or a console may not repeat the command. Quiet
-            // then ends the answer after all.
-            var wait = hasPrompt ? (isExpected ? configuration.Settle : configuration.FirstByteTimeout)
-                : _hasPrompt ? configuration.PromptTimeout - clock.Elapsed
-                : isEmpty ? configuration.FirstByteTimeout - clock.Elapsed
-                : configuration.Settle;
             if (wait > TimeSpan.Zero && await inbound.WaitForChangeAsync(wait, cancellationToken))
             {
                 continue;
@@ -251,6 +254,9 @@ public sealed class Ma2TelnetClient(Ma2TelnetConfiguration configuration) : IMa2
                 return !isEmpty;
             }
         }
+
+        _hasPrompt = true;
+        return true;
     }
 
     /// <summary>What arrived before the connection was lost still counts, unless its prompt is
@@ -326,22 +332,13 @@ public sealed class Ma2TelnetClient(Ma2TelnetConfiguration configuration) : IMa2
             }
         }
 
-        public bool HasPrompt
-        {
-            get
-            {
-                lock (_gate)
-                {
-                    return CollectionsMarshal.AsSpan(_data).IndexOf(PromptEnd) >= 0;
-                }
-            }
-        }
+        public bool HasPrompt => Contains(PromptEnd);
 
-        public bool Contains(string text)
+        public bool Contains(ReadOnlySpan<byte> text)
         {
             lock (_gate)
             {
-                return CollectionsMarshal.AsSpan(_data).IndexOf(Encoding.UTF8.GetBytes(text)) >= 0;
+                return CollectionsMarshal.AsSpan(_data).IndexOf(text) >= 0;
             }
         }
 

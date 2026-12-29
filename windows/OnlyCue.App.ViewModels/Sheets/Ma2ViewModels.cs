@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using System.Diagnostics;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using OnlyCue.App.ViewModels.Document;
@@ -208,17 +207,8 @@ public sealed partial class Ma2PushViewModel : Ma2TargetSheetViewModel
         Runner = runner;
         ConfirmingCommands = null;
         // Commands take milliseconds, and the sheet lays out the whole list for each update.
-        var isDue = 1;
-        runner.Changed += async (_, _) =>
-        {
-            if (Interlocked.Exchange(ref isDue, 0) == 1)
-            {
-                Document.Services.Dispatcher.Post(() => Steps = runner.Steps.ToList());
-                await Task.Delay(ProgressInterval).ConfigureAwait(false);
-                Volatile.Write(ref isDue, 1);
-                Document.Services.Dispatcher.Post(() => Steps = runner.Steps.ToList());
-            }
-        };
+        var progress = new Throttle(ProgressInterval, () => Document.Services.Dispatcher.Post(() => Steps = runner.Steps.ToList()));
+        runner.Changed += (_, _) => progress.Request();
         _cancellation = new CancellationTokenSource();
         IsRunning = true;
         await runner.RunAsync(commands, Host, Ma2ConnectionSettings.Username, Ma2ConnectionSettings.Password, _cancellation.Token);
