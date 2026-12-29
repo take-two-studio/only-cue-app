@@ -59,4 +59,24 @@ final class MTCLocateGateTests: XCTestCase {
     func test_shouldSend_recoversFromANonMonotonicTimestamp() {
         XCTAssertTrue(MTCLocateGate.shouldSend(now: 99.0, lastSentAt: 100.0))
     }
+
+    // MARK: - Which song the position belongs to
+
+    /// While a song loads, the player still holds the one before (#965).
+    func test_timecode_needsTheActiveSongLoaded() {
+        let song = MediaItem(
+            id: UUID(),
+            media: MediaReference(displayName: "A", kind: .audio, duration: 30, bookmarkData: Data()),
+            cues: []
+        )
+        var model = CueListDocument().model
+        model.items = [song]
+        model.activeItemID = song.id
+        XCTAssertNil(MTCLocateGate.timecode(at: 20, loadedClipID: UUID(), in: model))
+        XCTAssertNil(MTCLocateGate.timecode(at: 20, loadedClipID: nil, in: model))
+        XCTAssertEqual(
+            MTCLocateGate.timecode(at: 20, loadedClipID: song.id, in: model),
+            model.timecodeSettings.timecode(atPlaybackSeconds: 20, forItem: song)
+        )
+    }
 }
