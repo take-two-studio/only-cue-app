@@ -98,6 +98,9 @@ public sealed class Ma2SheetViewModelTests
     [Theory]
     [InlineData("MA name")]
     [InlineData("%lld cue(s) without a number will be numbered.")]
+    [InlineData("%lld cue(s) have no cue number.")]
+    [InlineData("Cue number %@ is used by %lld cues.")]
+    [InlineData("The cues have changed. Nothing was sent. Open the sheet again to check them.")]
     [InlineData("%lld songs will be sent with the same name, “%@”.")]
     [InlineData("“%@” has no characters that grandMA2 can show. It will be sent as “%@”.")]
     [InlineData("“%@” has cue names that grandMA2 cannot show (%lld). The console will show only their numbers.")]
@@ -205,23 +208,58 @@ public sealed class Ma2SheetViewModelTests
         Assert.Equal(["Cue number 5 is used by 2 cues."], sheet.Issues);
     }
 
-    [Fact]
-    public async Task ACueAddedWhileConfirming_DoesNotChangeTheSavedNumbers()
+    [Theory]
+    [InlineData("cue added")]
+    [InlineData("number changed")]
+    [InlineData("show mode")]
+    public async Task ASongThatChangesWhileConfirming_IsNotSent(string change)
     {
-        // OSC can add a cue behind the dialog. The console and the document must agree.
+        // OSC and shortcuts still reach the document behind the dialog.
         using var vm = MakeVmWithNumberGaps();
         var sheet = new Ma2PushViewModel(vm, vm.Model.Items[0], Services);
         Assert.True(sheet.Prepare());
-        vm.Model.Items[0].Cues.Add(new Cue { Id = Guid.NewGuid(), TypeId = vm.Model.CuePointTypes[0].Id, Time = 0.5, Name = "late" });
-
-        await sheet.PushAsync();
-
-        foreach (var cue in vm.Model.Items[0].Cues.Where(cue => cue.Name != "late"))
+        switch (change)
         {
-            Assert.Contains($"Store Sequence 1 Cue {cue.CueNumber} \"{cue.Name}\" /nc", _console.Sent);
+            case "cue added":
+                vm.Model.Items[0].Cues.Add(new Cue { Id = Guid.NewGuid(), TypeId = vm.Model.CuePointTypes[0].Id, Time = 0.5, Name = "late" });
+                break;
+            case "number changed":
+                vm.Model.Items[0].Cues[0].CueNumber = 7;
+                break;
+            default:
+                vm.EditorMode = EditorModeKind.Show;
+                break;
         }
 
-        Assert.Null(vm.Model.Items[0].Cues.Single(cue => cue.Name == "late").CueNumber);
+        var before = Numbers(vm).ToList();
+        await sheet.PushAsync();
+
+        Assert.Empty(_console.Sent);
+        Assert.Equal(before, Numbers(vm));
+        Assert.Equal("The cues have changed. Nothing was sent. Open the sheet again to check them.", sheet.ResultText);
+    }
+
+    [Fact]
+    public async Task Plugin_HasTheCuesOfTheMomentTheFolderIsChosen()
+    {
+        using var vm = MakeVmWithNumberGaps();
+        var folder = Directory.CreateTempSubdirectory("onlycue-plugin-").FullName;
+        try
+        {
+            var sheet = new Ma2PluginExportViewModel(vm, vm.Model.Items[0]);
+            _dialogs.OnPickFolder = () => vm.Model.Items[0].Cues.Add(new Cue { Id = Guid.NewGuid(), TypeId = vm.Model.CuePointTypes[0].Id, Time = 0.5, Name = "late" });
+            _dialogs.FolderAnswers.Enqueue(folder);
+
+            Assert.True(await sheet.ExportAsync(DateTimeOffset.UnixEpoch));
+
+            var lua = File.ReadAllText(Directory.GetFiles(folder, "*.lua").Single());
+            Assert.Contains("name=\"late\"", lua, StringComparison.Ordinal);
+            Assert.DoesNotContain(null, Numbers(vm));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
     }
 
     [Fact]
@@ -234,6 +272,17 @@ public sealed class Ma2SheetViewModelTests
         Assert.Null(sheet.AutoNumberNote);
         Assert.False(sheet.Prepare());
         Assert.Equal(["2 cue(s) have no cue number."], sheet.Issues);
+    }
+
+    [Fact]
+    public void After9999_TheRemainingNumbersAreUsed()
+    {
+        using var vm = MakeVmWithNumberGaps();
+        vm.Model.Items[0].Cues[1].CueNumber = 9999;
+        var sheet = new Ma2PushViewModel(vm, vm.Model.Items[0], Services);
+
+        Assert.True(sheet.Prepare());
+        Assert.Contains("Store Sequence 1 Cue 9999.1 \"c2\" /nc", sheet.ConfirmingCommands!);
     }
 
     [Fact]
