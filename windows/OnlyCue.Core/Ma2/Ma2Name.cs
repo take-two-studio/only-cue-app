@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace OnlyCue.Core.Ma2;
 
@@ -9,7 +10,7 @@ namespace OnlyCue.Core.Ma2;
 /// <c>docs/superpowers/specs/2026-07-20-ma2-push-ux-refinements-design.md</c>, Item 2).
 /// Swift's <c>MA2Name</c> (<c>OnlyCue/MA2/MA2Name.swift</c>) follows in #954.
 /// </summary>
-public static class Ma2Name
+public static partial class Ma2Name
 {
     /// <summary>End the command early (Error #3).</summary>
     private const string NotInCommands = "\\^|";
@@ -35,11 +36,12 @@ public static class Ma2Name
     /// <summary>The same, but <c>null</c> also for the default. That one follows the song and
     /// the slot, so it is not to be saved.</summary>
     public static string? Typed(string? raw, string songName, int slot) =>
-        Typed(raw) is { } name && name != Sanitize(songName, slot) ? name : null;
+        Typed(raw) is { } name && name != Sanitize(songName, slot) && name != Fallback(slot) ? name : null;
 
     /// <summary>The name a push sends for a song: the typed one when usable, else the
     /// song's own.</summary>
-    public static string SequenceName(string? typed, string songName, int slot) => Typed(typed) ?? Sanitize(songName, slot);
+    public static string SequenceName(string? typed, string songName, int slot) =>
+        Typed(typed, songName, slot) ?? Sanitize(songName, slot);
 
     /// <summary>The plugin is also a pair of files, which the console imports by name. It
     /// refuses accents there. The slot keeps songs apart whose names end up the same.</summary>
@@ -67,13 +69,12 @@ public static class Ma2Name
     {
         var kept = new StringBuilder(raw.Length);
         var changed = false;
-        foreach (var rune in Composed(raw).EnumerateRunes())
+        foreach (var rune in Times().Replace(keepAccents ? Composed(raw) : raw, "x").EnumerateRunes())
         {
             char? character = rune.Value switch
             {
-                '‘' or '’' => '\'',
-                '–' or '—' or '−' or '～' => '-',
-                '×' => 'x',
+                '‘' or '’' or '´' => '\'',
+                '–' or '—' or '−' or '～' or '〜' => '-',
                 '"' or '“' or '”' => null,
                 > 0x20 and < 0x7F when !rejected.Contains((char)rune.Value, StringComparison.Ordinal) => (char)rune.Value,
                 _ when Rune.IsControl(rune) && !Rune.IsWhiteSpace(rune) => null,
@@ -92,11 +93,14 @@ public static class Ma2Name
         return name.Length == 0 || (changed && !name.Any(char.IsLetterOrDigit)) ? null : name;
     }
 
+    /// <summary>The sign in "8×2" and "A × B". Next to Chinese it would be all that is left.</summary>
+    [GeneratedRegex("(?<=[A-Za-z0-9] ?)×(?= ?[A-Za-z0-9])")]
+    private static partial Regex Times();
+
     /// <summary>Accents joined to their letters. Broken surrogates and U+FFFE, which cannot be
-    /// normalised, are left out.</summary>
-    private static string Composed(string raw) => string.Concat(
-        raw.EnumerateRunes().Where(rune => rune.Value is not (0xFFFD or 0xFFFE)).Select(rune => rune.ToString()))
-        .Normalize(NormalizationForm.FormC);
+    /// normalised, become U+FFFD.</summary>
+    private static string Composed(string raw) => string.Concat(raw.EnumerateRunes().Select(rune => rune.ToString()))
+        .Replace('\ufffe', '\ufffd').Normalize(NormalizationForm.FormC);
 
     /// <summary>The character if onPC shows it, else the letter without its accent, else
     /// <c>null</c>.</summary>
@@ -118,6 +122,6 @@ public static class Ma2Name
         >= 0xC0 and <= 0xFF => true,
         >= 0x386 and <= 0x3CE => true, // Greek
         >= 0x401 and <= 0x45F or 0x490 or 0x491 => true, // Cyrillic
-        _ => character <= char.MaxValue && "¡§©ª«°±²³´µº»¿ĄąĆćĐđĘęŁłŃńŒœŚśŸŹźŻż".Contains((char)character, StringComparison.Ordinal)
+        _ => character <= char.MaxValue && "¡§©ª«°±²³µº»¿ĄąĆćĐđĘęŁłŃńŒœŚśŸŹźŻż".Contains((char)character, StringComparison.Ordinal)
     };
 }
