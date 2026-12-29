@@ -57,6 +57,13 @@ internal sealed class FakeLtcOutput : ILtcAudioOutput
         LastRing = null;
     }
 
+    /// <summary>The device goes away and cannot be opened again.</summary>
+    public void Die()
+    {
+        IsRunning = false;
+        StateChanged?.Invoke(this, EventArgs.Empty);
+    }
+
     public void Update(Timecode timecode) => Updates.Add(timecode);
 
     public void SetLtcMuted(bool muted) => Muted = muted;
@@ -368,6 +375,25 @@ public sealed class LtcOutputHostTests
 
         Assert.False(_output.IsRunning);
         Assert.Equal(1f, _backend.Volume);
+    }
+
+    [Theory]
+    [InlineData(ChannelRole.Silent)]
+    [InlineData(ChannelRole.TrackLeft)]
+    public async Task LtcDyingDuringPlayback_MakesThePlayerAudible(ChannelRole second)
+    {
+        MakeClip(LtcChannelSelection.Channel(1));
+        _routing.Update(new LtcRoutingSettings(true, "speakers", [ChannelRole.Ltc, second]));
+        using var host = Host();
+        await LoadActive();
+        _engine.Play();
+        Assert.Equal(0f, _backend.Volume);
+
+        _output.Die();
+
+        Assert.Equal(1f, _backend.Volume);
+        Assert.Null(_engine.LoadedItem!.ProgramTap);
+        Assert.Equal(1, _engine.LoadedItem.MusicOnlyChannel); // or the clip's own LTC would be heard
     }
 
     [Fact]

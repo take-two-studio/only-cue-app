@@ -152,6 +152,21 @@ public sealed class VideoPlaybackBackendTests : IDisposable
     }
 
     [Fact]
+    public async Task SeekingBack_AfterTheSoundRanOut_StartsItAgain()
+    {
+        // The audio track can be shorter than the picture.
+        var item = new PlayerItem(_wavs.Mono(TempWavs.Sine(1, 440)), MediaKind.Video, null) { MusicOnlyChannel = 1 };
+        await _backend.OpenAsync(item, CancellationToken.None);
+        _backend.Play();
+        _sink.Pump(60_000);
+        Assert.Equal(PlaybackState.Paused, _sink.PlaybackState);
+
+        await _backend.SeekAsync(0.2);
+
+        Assert.Equal(PlaybackState.Playing, _sink.PlaybackState);
+    }
+
+    [Fact]
     public async Task SoundThatIsOff_IsMovedBackToThePicture()
     {
         await Open(musicOnly: 1);
@@ -322,8 +337,9 @@ public sealed class VideoPlaybackBackendTests : IDisposable
     }
 }
 
-/// <summary>Moving the sound while the device still holds a block of the old audio.</summary>
-public sealed class SeekAudibleTests
+/// <summary>The audio engine and its device: the block a device still holds, a device that is
+/// unplugged, and one that cannot start.</summary>
+public sealed class PlaybackDeviceTests
 {
     [Fact]
     public async Task SeekAudible_AllowsForWhatTheDeviceStillHasToPlay()
@@ -352,6 +368,44 @@ public sealed class SeekAudibleTests
             backend.OpenAsync(new PlayerItem(path, MediaKind.Audio, null), CancellationToken.None));
 
         File.Delete(path); // throws while a reader still has it open
+    }
+
+    [Fact]
+    public async Task AnUnpluggedDevice_ReportsNothingBuffered()
+    {
+        using var wavs = new TempWavs();
+        var output = new UnpluggedOutput();
+        using var backend = new NAudioPlaybackBackend(() => output);
+        await backend.OpenAsync(new PlayerItem(wavs.Mono(TempWavs.Sine(5, 440)), MediaKind.Audio, null), CancellationToken.None);
+        backend.Play();
+        output.Pump(48_000);
+
+        Assert.Equal(1, backend.Position, 0.01);
+        backend.SeekAudible(3);
+        Assert.Equal(3, backend.Position, 0.01);
+    }
+
+    [Fact]
+    public async Task ADeviceThatCannotStart_IsDisposed()
+    {
+        using var wavs = new TempWavs();
+        var output = new UnusableOutput();
+        using var backend = new NAudioPlaybackBackend(() => output);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            backend.OpenAsync(new PlayerItem(wavs.Mono(TempWavs.Sine(1, 440)), MediaKind.Audio, null), CancellationToken.None));
+
+        Assert.True(output.Disposed);
+    }
+
+    private sealed class UnpluggedOutput : ManualWavePlayer, IWavePosition
+    {
+        public long GetPosition() => throw new System.Runtime.InteropServices.COMException("device invalidated");
+    }
+
+    private sealed class UnusableOutput : ManualWavePlayer
+    {
+        public override void Init(IWaveProvider waveProvider) => throw new InvalidOperationException("in exclusive use");
     }
 
     /// <summary>An output that reports its position <see cref="LagFrames"/> behind what it took.</summary>
