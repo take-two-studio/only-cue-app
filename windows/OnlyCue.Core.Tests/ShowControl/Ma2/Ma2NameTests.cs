@@ -15,6 +15,7 @@ public sealed class Ma2NameTests
     [InlineData("Don't Stop (Live) #1 - 50% * a/b.c:d <e>=@_`+", "Don't Stop (Live) #1 - 50% * a/b.c:d <e>=@_`+")]
     [InlineData("夜曲　Live", "Live")]
     [InlineData("---", "---")]
+    [InlineData("Don’t Stop – Live", "Don't Stop - Live")]
     [InlineData("!?", "OnlyCue 12")]
     [InlineData("告白氣球 ()", "OnlyCue 12")]
     [InlineData("a\u007fb", "ab")]
@@ -38,6 +39,12 @@ public sealed class Ma2NameTests
     [InlineData("副歌！", "")]
     [InlineData("副歌 2", "2")]
     [InlineData("Refrão", "Refrão")]
+    [InlineData("Куплет Ґ, Άλφα Ω, Łódź Œ", "Куплет Ґ, Άλφα Ω, Łódź Œ")] // onPC shows these letters
+    [InlineData("Šárka Ò Ý", "Sárka O Y")] // and these as blank
+    [InlineData("Cafe\u0301", "Café")] // decomposed, as in file names from a Mac
+    [InlineData("Don’t “stop” – go", "Don't stop - go")]
+    [InlineData("Intro，Verse…Chorus（x2）", "Intro Verse Chorus x2")]
+    [InlineData("\ud83c x", "x")] // half an emoji
     [InlineData("???", "???")]
     public void CueText_KeepsWhatACueNameAccepts(string raw, string expected) =>
         Assert.Equal(expected, Ma2Name.CueText(raw));
@@ -104,16 +111,26 @@ public sealed class Ma2NameTests
     }
 
     [Theory]
-    [InlineData("Set * <One>", "Set One")]
+    [InlineData("Set * <One>", "Set One 18")] // the slot, because two songs can end up with one name
     [InlineData("***", "OnlyCue 18")]
-    [InlineData("It`s Café", "It s Caf")] // Error #42 on import
+    [InlineData("It`s Café", "It s Caf 18")] // Error #42 on import
+    [InlineData("Night Live", "Night Live")]
     public void Plugin_IsNamedAfterTheSequence_AsAFileThatCanBeWrittenAndImported(string song, string expected)
     {
         var bundle = Ma2PushRequestBuilder.PluginOutcome(
-            Item("x.wav", [Cue(1)], alternateName: "x"), Target(18, 3, sequenceName: song), SmpteFramerate.Fps30, "d").Ready!;
+            Item("x.wav", [Cue(1)], alternateName: song), Target(18, 3, sequenceName: song), SmpteFramerate.Fps30, "d").Ready!;
 
         Assert.Equal($"OnlyCue_{expected}.xml", bundle.ManifestFilename);
         Assert.Contains($"name=\"{expected}\"", bundle.ManifestXml, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Plugins_OfSongsWithTheSameMaName_AreDifferentFiles()
+    {
+        string File(string song, int slot) => Ma2PushRequestBuilder.PluginOutcome(
+            Item("x.wav", [Cue(1)], alternateName: song), Target(slot), SmpteFramerate.Fps30, "d").Ready!.LuaFilename;
+
+        Assert.Equal(["OnlyCue_Live 1_PLUGIN.lua", "OnlyCue_Live 2_PLUGIN.lua"], [File("夜曲 Live", 1), File("晴天 Live", 2)]);
     }
 }
 
@@ -178,6 +195,16 @@ public sealed class Ma2BatchMaNameTests
         unusable.Ma2PushTarget = Target(6, sequenceName: "晴天");
 
         Assert.Equal(["Sunny", "Sunny Day"], Model(saved, unusable).Rows.Select(row => row.MaName));
+    }
+
+    [Fact]
+    public void NameIssues_CountNotesThatAreNotSent()
+    {
+        var song = Song("Named", Cue(1), Cue(2), Cue(3));
+        song.Cues[0].Notes = "等鼓手";
+        song.Cues[1].Notes = "2 beats 後";
+
+        Assert.Equal([new Ma2BatchPushModel.NameIssue.UnsentNotes("Named", 1)], Model(song).NameIssues());
     }
 
     [Fact]
