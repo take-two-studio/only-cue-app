@@ -73,6 +73,41 @@ consoles found on 192.168.0.0/24, 2.0.0.0/24".
   re-pushes instead of re-sanitizing every time. The command/plugin planners take the
   resolved name from the target (falling back to the sanitized clip name when `nil`).
 
+### Update 2026-12-29: what the console accepts (#908 Windows, #954 macOS)
+
+Tested over telnet on grandMA2 onPC 3.9.63.11 on 2026-12-29, in an empty show:
+
+| Text | Sequence name (`Label`) | Cue name (`Store`) and note (`/info`) |
+|---|---|---|
+| Letters, digits, space and `# % ' ( ) * + - . / : < = > @ _` and the backtick | accepted | accepted |
+| `! $ & , ; ? [ ] { } ~` | **`Error #13: ILLEGAL NAME`** | accepted |
+| `\ ^ \|` and DEL | **`Error #3`**, the name is cut there | **`Error #3`**, the name is cut there |
+| Chinese, Japanese, Korean, full-width and typographic punctuation (`’ – …`) | accepted, but **shown as blank** | accepted, but **shown as blank** |
+| `é`, `Ü` and other accented Latin letters, Greek, Cyrillic | accepted and shown | accepted and shown |
+
+- An empty cue name is shown as `Cue <n>`, which is better than a blank one.
+- XML import (the plugin) accepts any name, but the plugin then runs `Label Sequence` and `Label Timecode`, which fail as above.
+- Names are cut at 127 characters.
+
+The rule is applied in the request builder, which every push and the plugin export go
+through. Names in the project never change.
+
+- **Sequence, timecode and plugin names**: `"`, control characters and anything the console
+  shows as blank are removed. `! $ & , ; ? [ ] { } ~ \ ^ |` and white space become one space.
+- **Cue names and notes**: the same, but only `\ ^ |` become a space. Notes keep their lines.
+- **Nothing readable left** (something was removed and no letter or digit remains): a song
+  falls back from its saved name to its cleaned own name, then to `OnlyCue <slot>`. A cue name
+  is sent empty, so the console shows `Cue <n>`. A note is not sent.
+- Accented Latin letters (U+00C0 to U+00FF) stay in saved names, cue names and notes. The name
+  derived from the song still drops them, as `golden/ma2-telnet-v1.json` pins.
+- **The plugin** takes the sequence name, also without `* < >`, which Windows file names
+  cannot hold.
+
+The batch sheet has an editable **MA name** per song that shows exactly what will be sent. It is
+saved in `sequenceName` only when the user typed it and the push succeeded. The sheet warns, and
+still allows the push, when two selected songs share a name, a song falls back to
+`OnlyCue <slot>`, or cue names cannot be shown.
+
 ## Item 3 — Cue info → grandMA2 Info
 
 - **Command path (`MA2CommandPlanner`):** for each cue with non-empty `notes`, emit
