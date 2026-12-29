@@ -108,7 +108,7 @@ public static class Ma2PushRequestBuilder
         var outcome = Outcome(item, target, framerate, "OnlyCue", datetime);
         return outcome.Ready is { } plan
             ? Ma2PushOutcome<Ma2PluginBundle>.ReadyWith(Ma2PluginGenerator.Bundle(
-                plan, Ma2Name.PluginName(ResolvedSequenceName(item, target), item.ResolvedName, target.SequenceSlot), datetime))
+                plan, Ma2Name.PluginName(ResolvedSequenceName(item, target), target.SequenceSlot), datetime))
             : Ma2PushOutcome<Ma2PluginBundle>.Blocked(outcome.Issues);
     }
 }
