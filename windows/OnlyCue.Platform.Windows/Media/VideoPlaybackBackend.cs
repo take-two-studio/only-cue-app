@@ -1,3 +1,4 @@
+using OnlyCue.Core;
 using OnlyCue.Core.Media;
 
 namespace OnlyCue.Platform.Windows.Media;
@@ -23,10 +24,11 @@ public sealed class VideoPlaybackBackend : IPlaybackBackend
     private readonly NAudioPlaybackBackend _sound;
     private readonly Func<TimeSpan, CancellationToken, Task> _delay;
     private readonly SynchronizationContext? _context;
+
+    // The open item, when its sound opened too.
     private PlayerItem? _item;
     private CancellationTokenSource? _checks;
     private float _volume = 1;
-    private bool _soundIsOpen;
     private bool _usesSound;
     private bool _updatePending;
     private bool _disposed;
@@ -96,10 +98,14 @@ public sealed class VideoPlaybackBackend : IPlaybackBackend
             throw;
         }
 
-        _soundIsOpen = await openingSound.ConfigureAwait(true);
+        var soundIsOpen = await openingSound.ConfigureAwait(true);
         cancellationToken.ThrowIfCancellationRequested();
-        _item = item;
-        item.AudioFiltersChanged += OnFiltersChanged;
+        if (soundIsOpen)
+        {
+            _item = item;
+            item.AudioFiltersChanged += OnFiltersChanged;
+        }
+
         Update();
         return duration;
     }
@@ -168,7 +174,6 @@ public sealed class VideoPlaybackBackend : IPlaybackBackend
         }
 
         _item = null;
-        _soundIsOpen = false;
         _usesSound = false;
     }
 
@@ -191,7 +196,7 @@ public sealed class VideoPlaybackBackend : IPlaybackBackend
 
     private void Update()
     {
-        var usesSound = _soundIsOpen && _item is { } item && (item.ProgramTap is not null || item.MusicOnlyChannel is not null);
+        var usesSound = _item is { } item && (item.ProgramTap is not null || item.MusicOnlyChannel is not null);
         if (usesSound != _usesSound)
         {
             _usesSound = usesSound;
@@ -246,15 +251,9 @@ public sealed class VideoPlaybackBackend : IPlaybackBackend
         {
             while (true)
             {
-                await _delay(CheckInterval, stop).ConfigureAwait(false);
+                await _delay(CheckInterval, stop).ConfigureAwait(true);
                 stop.ThrowIfCancellationRequested();
-                OnUiThread(() =>
-                {
-                    if (!stop.IsCancellationRequested)
-                    {
-                        Align();
-                    }
-                });
+                Align();
             }
         }
         catch (OperationCanceledException)
@@ -283,23 +282,11 @@ public sealed class VideoPlaybackBackend : IPlaybackBackend
         ReachedEnd?.Invoke(this, item);
     }
 
-    private void OnUiThread(Action action)
+    private void OnUiThread(Action action) => _context.PostOrRun(() =>
     {
-        void Run()
+        if (!_disposed)
         {
-            if (!_disposed)
-            {
-                action();
-            }
+            action();
         }
-
-        if (_context is { } context)
-        {
-            context.Post(_ => Run(), null);
-        }
-        else
-        {
-            Run();
-        }
-    }
+    });
 }

@@ -27,8 +27,9 @@ public sealed class VideoPlaybackBackendTests : IDisposable
         _sound = new NAudioPlaybackBackend(() => _sink);
         _backend = new VideoPlaybackBackend(_picture, _sound, (_, _) =>
         {
+            var tick = _tick.Task;
             _waiting.Release();
-            return _tick.Task;
+            return tick;
         });
     }
 
@@ -354,39 +355,16 @@ public sealed class SeekAudibleTests
     }
 
     /// <summary>An output that reports its position <see cref="LagFrames"/> behind what it took.</summary>
-    private sealed class LaggingWavePlayer : IWavePlayer, IWavePosition
+    private sealed class LaggingWavePlayer : ManualWavePlayer, IWavePosition
     {
-        private readonly ManualWavePlayer _inner = new();
         private long _frames;
-
-        public event EventHandler<StoppedEventArgs>? PlaybackStopped
-        {
-            add => _inner.PlaybackStopped += value;
-            remove => _inner.PlaybackStopped -= value;
-        }
 
         public int LagFrames { get; init; }
 
-        public float Volume { get => _inner.Volume; set => _inner.Volume = value; }
-
-        public PlaybackState PlaybackState => _inner.PlaybackState;
-
-        public WaveFormat OutputWaveFormat => _inner.OutputWaveFormat;
-
-        public void Init(IWaveProvider waveProvider) => _inner.Init(waveProvider);
-
-        public void Play() => _inner.Play();
-
-        public void Pause() => _inner.Pause();
-
-        public void Stop() => _inner.Stop();
-
-        public void Dispose() => _inner.Dispose();
-
-        public void Pump(int frames)
+        public override float[] Pump(int frames)
         {
-            _inner.Pump(frames);
             _frames += frames;
+            return base.Pump(frames);
         }
 
         public long GetPosition() => Math.Max(0, _frames - LagFrames) * OutputWaveFormat.BlockAlign;
