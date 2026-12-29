@@ -78,8 +78,9 @@ sync with OnlyCue playback with no manual programming beyond lighting content.
   called cues agree across both.
   **Update (#763, #917):** missing numbers are now filled in first, and the same numbers are
   written to the document when the push or the plugin export goes ahead. Existing numbers
-  never change, duplicates still block, and Show mode still blocks missing numbers for a
-  single song. The macOS plugin export follows in #960.
+  never change and duplicates still block. On Windows, the single-song push and the plugin
+  export still block missing numbers in Show mode, and a push is not sent when the cues
+  changed while the user confirmed. The macOS plugin export follows in #960.
 - **Failure handling**: stop on first error, show which step failed and the
   console's text response. No rollback — every push starts from delete +
   rebuild, so the operation is idempotent and re-pushing after fixing the
