@@ -89,7 +89,12 @@ final class ItemListPaneTypeSelectTests: XCTestCase {
     // MARK: - Hosting
 
     private func mountInWindow(for document: CueListDocument) throws -> (NSWindow, NSTableView) {
-        let hosting = NSHostingView(rootView: ItemListPane(document: document, onDropURLs: { _ in }))
+        let hosting = NSHostingView(rootView: ItemListPane(
+            document: document,
+            engine: PlayerEngine(),
+            editorMode: .cue,
+            onDropURLs: { _ in }
+        ))
         hosting.frame = CGRect(x: 0, y: 0, width: 260, height: 400)
         let window = NSWindow(
             contentRect: hosting.frame,

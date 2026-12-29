@@ -5,6 +5,7 @@ import SwiftUI
 /// stack here are gone; they appear only once media exists (ADR-024).
 struct DocumentEmptyState: View {
 
+    let canImport: Bool
     let onImport: () -> Void
     @State private var showShortcuts = false
 
@@ -26,6 +27,7 @@ struct DocumentEmptyState: View {
                 // queryable as a button for XCUITest's readiness probe.
                 .buttonStyle(.borderedProminent)
                 .tint(DS.Color.cueIndigo)
+                .disabled(!canImport)
                 .accessibilityIdentifier("importMediaButton")
                 .help("Import Media (⌘O)")
                 .padding(.top, DS.Space.xs)

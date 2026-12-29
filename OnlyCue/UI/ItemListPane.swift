@@ -4,6 +4,9 @@ import SwiftUI
 struct ItemListPane: View {
 
     @ObservedObject var document: CueListDocument
+    /// Not observed: only a click asks whether a song is playing.
+    let engine: PlayerEngine
+    let editorMode: EditorMode
     let onDropURLs: ([URL]) -> Void
 
     /// Gates the per-clip "Mute LTC" context-menu item to when LTC routing is on
@@ -11,6 +14,9 @@ struct ItemListPane: View {
     @ObservedObject private var ltcRoutingStore = LTCRoutingStore.shared
     @Environment(\.undoManager) private var undoManager
     @State private var editingItemID: MediaItem.ID?
+
+    /// Show mode locks the list; the song menu keeps only what changes nothing (#912).
+    private var isReadOnly: Bool { editorMode.isReadOnly }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -24,10 +30,12 @@ struct ItemListPane: View {
         .background(DS.Color.panel)
         .accessibilityIdentifier("itemListPane")
         .dropDestination(for: URL.self) { urls, _ in
-            guard !urls.isEmpty else { return false }
+            guard !urls.isEmpty, !isReadOnly else { return false }
             onDropURLs(urls)
             return true
         }
+        // Closes an open Edit Media and drops its draft.
+        .onChange(of: editorMode) { if isReadOnly { editingItemID = nil } }
         .sheet(item: editingItemBinding) { editing in
             MediaEditSheet(
                 item: editing.item,
@@ -105,10 +113,11 @@ struct ItemListPane: View {
     private var itemList: some View {
         List(selection: selectionBinding) {
             ForEach(document.model.items) { item in
-                ItemRowView(item: item, onEdit: { editingItemID = item.id })
+                ItemRowView(item: item, onEdit: isReadOnly ? nil : { editingItemID = item.id })
                 .frame(height: 30)
                 .contextMenu {
                     Button("Edit Media…") { editingItemID = item.id }
+                        .disabled(isReadOnly)
                         .accessibilityIdentifier("contextMenuEditMedia")
                     let revealURL = MediaReveal.revealURL(for: item.media)
                     Button("Show in Finder") {
@@ -118,7 +127,13 @@ struct ItemListPane: View {
                     }
                     .disabled(revealURL == nil)
                     .accessibilityIdentifier("contextMenuShowInFinder")
-                    colorMenu(for: item)
+                    if isReadOnly {
+                        // A disabled `Menu` greys its choices but still opens.
+                        Button("Color") {}
+                            .disabled(true)
+                    } else {
+                        colorMenu(for: item)
+                    }
                     Button("Send to grandMA2…") {
                         NotificationCenter.default.post(name: .sendToMA2Requested, object: item.id)
                     }
@@ -136,6 +151,7 @@ struct ItemListPane: View {
                                 undoManager: undoManager
                             )
                         }
+                        .disabled(isReadOnly)
                         .accessibilityIdentifier("contextMenuToggleLTCMute")
                     }
                     Button(item.playsOriginalSourceAudio ? "Play Music Only" : "Play Original Source Audio (with timecode)") {
@@ -146,6 +162,7 @@ struct ItemListPane: View {
                             undoManager: undoManager
                         )
                     }
+                    .disabled(isReadOnly)
                     .accessibilityIdentifier("contextMenuToggleSourceAudioMode")
                     Divider()
                     Button(role: .destructive) {
@@ -153,6 +170,7 @@ struct ItemListPane: View {
                     } label: {
                         Text("Remove")
                     }
+                    .disabled(isReadOnly)
                 }
                 .tag(Optional(item.id))
                 // Fixed 30pt rows on a 32pt pitch with an inset rounded
@@ -174,8 +192,8 @@ struct ItemListPane: View {
                 // swallow digit cue hotkeys (#750).
                 .plainListSelectionHighlight(disableTypeSelect: true)
             }
-            .onMove(perform: move)
-            .onDelete(perform: deleteAtOffsets)
+            .onMove(perform: isReadOnly ? nil : move)
+            .onDelete(perform: isReadOnly ? nil : deleteAtOffsets)
         }
         .listStyle(.plain)
         // ⌫ delete: reachable via VoiceOver/other focus, but not the plain
@@ -239,6 +257,7 @@ struct ItemListPane: View {
                 // within view updates" runtime warning. Defer to the next
                 // runloop tick to escape the update pass.
                 DispatchQueue.main.async {
+                    guard MediaListGate.allowsActivation(editorMode: editorMode, isPlaying: engine.isPlaying) else { return }
                     CueCommands.setActiveItem(id: newID, in: document)
                 }
             }
@@ -266,7 +285,7 @@ struct ItemListPane: View {
     }
 
     private func deleteSelected() {
-        guard let id = document.model.activeItemID else { return }
+        guard !isReadOnly, let id = document.model.activeItemID else { return }
         CueCommands.removeItem(id: id, document: document, undoManager: undoManager)
     }
 }

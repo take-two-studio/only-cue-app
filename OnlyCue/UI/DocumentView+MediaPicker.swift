@@ -53,7 +53,10 @@ extension DocumentView {
         }
     }
 
+    /// Checks the mode here too: the file picker can still be open when the
+    /// window enters Show mode (#912).
     func importURLs(_ urls: [URL]) {
+        guard !editorMode.isReadOnly else { return }
         Task { @MainActor in
             do {
                 try await MediaImporter.importMedia(
