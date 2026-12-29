@@ -67,18 +67,16 @@ final class ProgramAudioRingBuffer: @unchecked Sendable {
     func drain(frameCount: Int, _ deliver: (Int, Float, Float) -> Void) {
         guard frameCount > 0 else { return }
         lock.withLock {
-            var take = min(frameCount, count)
-            if take > 0, reserveLeft > 0 {
-                reserveLeft -= frameCount
-                take = 0
-            } else if take < frameCount {
-                reserveLeft = reserveFrames
-            }
+            let heldBack = count >= 1 ? min(reserveLeft, frameCount) : 0
+            reserveLeft -= heldBack
+            let take = min(frameCount - heldBack, count)
+            if heldBack + take < frameCount { reserveLeft = reserveFrames }
+            for frame in 0..<heldBack { deliver(frame, 0, 0) }
             for offset in 0..<take {
                 let srcFrame = (head + offset) % capacityFrames
-                deliver(offset, storage[srcFrame * 2], storage[srcFrame * 2 + 1])
+                deliver(heldBack + offset, storage[srcFrame * 2], storage[srcFrame * 2 + 1])
             }
-            for offset in take..<frameCount { deliver(offset, 0, 0) }
+            for frame in (heldBack + take)..<frameCount { deliver(frame, 0, 0) }
             head = (head + take) % capacityFrames
             count -= take
         }
@@ -88,6 +86,7 @@ final class ProgramAudioRingBuffer: @unchecked Sendable {
         lock.withLock {
             head = 0
             count = 0
+            reserveLeft = reserveFrames
         }
     }
 }
