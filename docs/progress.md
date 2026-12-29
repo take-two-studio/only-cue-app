@@ -4,9 +4,22 @@ Append-only session log. Newer entries on top.
 
 ---
 
+## 2026-12-29 (last) — Windows 0.32.2 (#973)
+
+**Released from `dev`** as `windows-v0.32.2`; the macOS release stays 0.33.0. It carries:
+
+- **grandMA2:** names that the console accepts and shows (#908), missing cue numbers (#917) and the fast push (#766).
+- **The Windows side of #941 and #965:** a click between two songs keeps the show, and MTC locates to the start of a newly chosen song.
+
+**Still to check by hand:** a physical console, also over a network (#956), and LTC with a real audio interface (#950).
+
+**Known gaps:** shortcuts still act on the document behind an open dialog (#961), F1 does not open the shortcut list (#946), and sound does not come back after its output is unplugged until a clip is loaded again (#947).
+
+---
+
 ## 2026-12-29 (late) — Fast grandMA2 push on Windows (#766)
 
-**On branch `issues/766`:**
+**Shipped to `dev`** (PR #968):
 
 - **A push no longer waits 0.6 s after every command.** Windows sends the next command when the console's prompt arrives. The same five songs took 47 s before and 0.6 s now, on onPC 3.9.60.
 - **The timing settings from the plan are dropped.** The prompt says when the console is ready, so there is nothing to tune. A console without a prompt gets the old pace.

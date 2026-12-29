@@ -2,7 +2,7 @@
 
 The Windows port of OnlyCue: a WinUI 3 app on .NET 10 that opens, edits and saves
 the same `.cuelist` documents as the macOS app. It has its own version and releases
-(ADR-038), currently **0.32.1**, with the feature set of macOS 0.32.0 (see "Parity with
+(ADR-038), currently **0.32.2**, with the feature set of macOS 0.32.0 (see "Parity with
 macOS 0.32.0" in the spec). The modular window of macOS 0.33.0 is not ported yet. Design:
 [`docs/superpowers/specs/2026-12-25-windows-app-design.md`](../docs/superpowers/specs/2026-12-25-windows-app-design.md)
 (parent: [`2026-08-08-windows-port-design.md`](../docs/superpowers/specs/2026-08-08-windows-port-design.md)),
@@ -71,7 +71,7 @@ A change confined to `windows/` no longer needs the Mac's `make verify`; see
 ## Package
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File windows/scripts/publish.ps1   # -> windows/dist/OnlyCue-0.32.1-win-x64.zip and OnlyCue-0.32.1-Setup.exe
+powershell -ExecutionPolicy Bypass -File windows/scripts/publish.ps1   # -> windows/dist/OnlyCue-0.32.2-win-x64.zip and OnlyCue-0.32.2-Setup.exe
 ```
 
 The zip is a self-contained folder: unzip and run `OnlyCue.exe`, no install and no
