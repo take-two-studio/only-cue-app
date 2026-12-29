@@ -14,7 +14,10 @@ final class CueCommandWindowScopeUITests: OnlyCueUITestCase {
 
         openEmptyDocument(in: app)
         duplicateAtPlayhead(in: app)
-        XCTAssertEqual(rows(in: app.windows[title]).count, 3, "The document behind must not change.")
+        XCTAssertTrue(
+            holds(for: 1) { rows(in: app.windows[title]).count == 3 },
+            "The document behind must not change."
+        )
 
         // The same command does work once that document is in front, so the
         // selection was there all along.
@@ -36,7 +39,11 @@ final class CueCommandWindowScopeUITests: OnlyCueUITestCase {
         duplicateAtPlayhead(in: app)
 
         bringSeededDocumentForward(in: app)
-        XCTAssertTrue(waitForRowCount(3, in: app.windows[title]), "The minimized document must not change.")
+        XCTAssertTrue(waitForRowCount(3, in: app.windows[title]), "The document should come back.")
+        XCTAssertTrue(
+            holds(for: 1) { rows(in: app.windows[title]).count == 3 },
+            "The minimized document must not change."
+        )
     }
 
     // MARK: - Helpers

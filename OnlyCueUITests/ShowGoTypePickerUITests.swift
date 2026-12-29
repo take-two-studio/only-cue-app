@@ -31,8 +31,8 @@ final class ShowGoTypePickerUITests: OnlyCueUITestCase {
         let app = launchApp(seed: .setListActI)
 
         XCTAssertTrue(element(app, "cueListPane").waitForExistence(timeout: 15))
-        XCTAssertFalse(
-            picker(app).exists,
+        XCTAssertTrue(
+            picker(app).staysAbsent(for: 1),
             "the GO-by-type picker must not appear in Cue mode"
         )
 

@@ -27,7 +27,7 @@ final class AudioSettingsUITests: OnlyCueUITestCase {
         XCTAssertTrue(toggle.waitForExistence(timeout: 15), "the Enable LTC output toggle should appear in the Audio pane")
 
         // Default: LTC disabled — the channel-routing table is hidden.
-        XCTAssertFalse(app.popUpButtons["audioChannelRolePicker.0"].exists, "channel table hidden when LTC is off")
+        XCTAssertTrue(app.popUpButtons["audioChannelRolePicker.0"].staysAbsent(for: 1), "channel table hidden when LTC is off")
         XCTAssertFalse(app.popUpButtons["audioOutputDevicePicker"].exists, "device picker hidden when LTC is off")
 
         toggle.click()

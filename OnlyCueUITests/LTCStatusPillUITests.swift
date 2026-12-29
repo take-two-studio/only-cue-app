@@ -27,7 +27,7 @@ final class LTCStatusPillUITests: OnlyCueUITestCase {
         XCTAssertTrue(clock.waitForExistence(timeout: 15), "playheadClock must exist")
 
         let ltcPill = window.descendants(matching: .any).matching(identifier: "ltcPill").firstMatch
-        XCTAssertFalse(ltcPill.exists, "the LTC pill must not appear when LTC output is off")
+        XCTAssertTrue(ltcPill.staysAbsent(for: 1), "the LTC pill must not appear when LTC output is off")
         let mtcPill = window.descendants(matching: .any).matching(identifier: "mtcPill").firstMatch
         XCTAssertFalse(mtcPill.exists, "the MTC pill must not appear when MTC output is off")
     }
