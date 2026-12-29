@@ -89,34 +89,38 @@ public abstract partial class Ma2TargetSheetViewModel : ObservableObject
         };
     }
 
-    private IReadOnlyDictionary<Guid, double> _sentNumbers = new Dictionary<Guid, double>();
-
-    /// <summary>None in Show mode, where cues are read-only: the pre-flight then reports them.</summary>
-    private IReadOnlyDictionary<Guid, double> MissingNumbers() =>
-        Document.IsShowMode ? new Dictionary<Guid, double>() : CueNumberAutoFill.Assignments(Item.Cues);
-
     /// <summary>Says how many cues get a number (#917); <c>null</c> when none do.</summary>
-    public string? AutoNumberNote => MissingNumbers().Count is > 0 and var count
+    public string? AutoNumberNote => !Document.IsShowMode && CueNumberAutoFill.Assignments(Item.Cues).Count is > 0 and var count
         ? L.F("%lld cue(s) without a number will be numbered.", count)
         : null;
 
-    /// <summary>The song as it is sent: missing numbers filled in, on a copy.</summary>
+    /// <summary>The song as it is sent: missing numbers filled in, on a copy. In Show mode cues
+    /// are read-only, so the pre-flight reports the missing numbers instead.</summary>
     protected MediaItem NumberedItem()
     {
-        _sentNumbers = MissingNumbers();
         var item = Item.DeepClone();
-        item.Cues = CueNumberAutoFill.Filled(Item.Cues, _sentNumbers);
+        if (!Document.IsShowMode)
+        {
+            item.Cues = CueNumberAutoFill.Filled(Item.Cues);
+        }
+
         return item;
     }
 
-    /// <summary>Writes the numbers of the last <see cref="NumberedItem"/> to the document, as
-    /// one undo step. Call it only once the user has confirmed.</summary>
-    protected void SaveNumbers() => CueCommands.FillCueNumbers(_sentNumbers, Item.Id, Document.Document, Document.Undo);
+    /// <summary>Writes the numbers of <see cref="NumberedItem"/> to the document, as one undo
+    /// step. Build what is sent right before, so that both have the same numbers.</summary>
+    protected void SaveNumbers() => CueCommands.AutoFillCueNumbers(Item.Id, Document.Document, Document.Undo);
 
     public bool IsTargetValid => CurrentTarget().IsValid;
 
     protected void ShowIssues(IReadOnlyList<Ma2PushPreflight.Issue> issues) =>
-        Issues = issues.Select(issue => L.T(Ma2PushPreflight.Describe(issue))).ToList();
+        Issues = issues.Select(issue => issue switch
+        {
+            Ma2PushPreflight.Issue.Unnumbered unnumbered => L.F("%lld cue(s) have no cue number.", unnumbered.Cues.Count),
+            Ma2PushPreflight.Issue.DuplicateNumber duplicate => L.F(
+                "Cue number %@ is used by %lld cues.", FadeTimeFormatting.FormatNumber(duplicate.Number), duplicate.Cues.Count),
+            _ => L.T(Ma2PushPreflight.Describe(issue))
+        }).ToList();
 
     /// <summary>Persists the target undoably — only for an attempt that can proceed.</summary>
     protected void SaveTarget(Ma2PushTarget target) =>
@@ -164,7 +168,7 @@ public sealed partial class Ma2PushViewModel : Ma2TargetSheetViewModel
     public bool Prepare()
     {
         var target = CurrentTarget();
-        var outcome = Ma2PushRequestBuilder.CommandOutcome(NumberedItem(), target, Document.Model.TimecodeSettings.Framerate);
+        var outcome = Outcome(target);
         if (outcome.Ready is not { } commands)
         {
             ShowIssues(outcome.Issues);
@@ -178,10 +182,21 @@ public sealed partial class Ma2PushViewModel : Ma2TargetSheetViewModel
         return true;
     }
 
+    private Ma2PushOutcome<IReadOnlyList<string>> Outcome(Ma2PushTarget target) =>
+        Ma2PushRequestBuilder.CommandOutcome(NumberedItem(), target, Document.Model.TimecodeSettings.Framerate);
+
     public async Task PushAsync()
     {
         if (ConfirmingCommands is not { } commands || !Ma2ConnectionSettings.IsValidPort(Port))
         {
+            return;
+        }
+
+        // OSC and shortcuts reach the document while the user confirms.
+        if (Outcome(CurrentTarget()).Ready is not { } current || !current.SequenceEqual(commands))
+        {
+            ConfirmingCommands = null;
+            ResultText = L.T("The cues have changed. Nothing was sent. Open the sheet again to check them.");
             return;
         }
 
@@ -213,17 +228,27 @@ public sealed class Ma2PluginExportViewModel(DocumentViewModel document, MediaIt
     {
         var target = CurrentTarget();
         var datetime = now.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
-        var outcome = Ma2PushRequestBuilder.PluginOutcome(NumberedItem(), target, Document.Model.TimecodeSettings.Framerate, datetime);
-        if (outcome.Ready is not { } bundle)
+        Ma2PluginBundle? Build()
         {
+            var outcome = Ma2PushRequestBuilder.PluginOutcome(NumberedItem(), target, Document.Model.TimecodeSettings.Framerate, datetime);
             ShowIssues(outcome.Issues);
+            return outcome.Ready;
+        }
+
+        if (Build() is null)
+        {
             return false;
         }
 
         SaveTarget(target);
-        Issues = [];
         var folder = await Document.Services.Dialogs.PickFolderAsync(L.T("Export grandMA2 plugin…"));
         if (folder is null)
+        {
+            return false;
+        }
+
+        // Again, because OSC and shortcuts reach the document while the picker is open.
+        if (Build() is not { } bundle)
         {
             return false;
         }
