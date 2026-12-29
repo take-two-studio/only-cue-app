@@ -105,7 +105,7 @@ public sealed class Ma2NameTests
 
     [Theory]
     [InlineData("Set * <One>", "Set One")]
-    [InlineData("告白氣球", "OnlyCue 18")]
+    [InlineData("***", "OnlyCue 18")]
     [InlineData("It`s Café", "It s Caf")] // Error #42 on import
     public void Plugin_IsNamedAfterTheSequence_AsAFileThatCanBeWrittenAndImported(string song, string expected)
     {
