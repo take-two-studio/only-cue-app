@@ -56,4 +56,31 @@ public sealed class Ma2BatchSheetTests
         Assert.True(app.WaitUntil(() => Name(1).Text == "Sunny Live"), Name(1).Text);
         Assert.True(app.WaitUntil(() => WarningLines().Length == 1), Warnings());
     }
+
+    [UiFact]
+    public void PluginSheet_SaysThatCuesWillBeNumbered()
+    {
+        // Scenario: Export a plugin with unnumbered cues (#917).
+        var workDir = Path.Combine(Path.GetTempPath(), "onlycue-ui-" + Guid.NewGuid().ToString("N")[..8]);
+        Directory.CreateDirectory(workDir);
+        var media = Path.Combine(workDir, "tone-stereo-60s.m4a");
+        File.Copy(AppSession.FixturePath("tone-stereo-60s.m4a"), media);
+        var document = CueListDocument.CreateNew();
+        var item = new MediaItem
+        {
+            Id = Guid.NewGuid(),
+            Media = new MediaReference { DisplayName = "tone-stereo-60s.m4a", Kind = MediaKind.Audio, Duration = 60, BookmarkData = WindowsMediaPath.Encode(media) },
+            Cues = [new Cue { Id = Guid.NewGuid(), TypeId = document.Model.CuePointTypes[0].Id, Time = 1, Name = "Verse" }]
+        };
+        document.Model.Items.Add(item);
+        document.Model.ActiveItemId = item.Id;
+        var path = Path.Combine(workDir, "Show.cuelist");
+        File.WriteAllBytes(path, CueListDocument.EncodeModel(document.Model));
+
+        using var app = AppSession.Launch(path);
+        app.Find("menuFile").Click();
+        app.FindAnywhere("exportMA2PluginMenuItem").Patterns.Invoke.Pattern.Invoke();
+
+        Assert.Contains("1", app.FindAnywhere("ma2AutoNumberNote").Name);
+    }
 }
