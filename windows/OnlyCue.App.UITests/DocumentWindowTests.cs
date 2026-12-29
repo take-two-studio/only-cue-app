@@ -33,6 +33,33 @@ public sealed class DocumentWindowTests
     }
 
     [UiFact]
+    public void Escape_ClosesWhatIsOpen_BeforeItStopsPlayback()
+    {
+        // Stop returns to the start (#920), so closing a menu must not trigger it mid-show.
+        var workDir = Path.Combine(Path.GetTempPath(), "onlycue-ui-" + Guid.NewGuid().ToString("N")[..8]);
+        Directory.CreateDirectory(workDir);
+        using var app = AppSession.Launch(MakeDocument(workDir));
+        string Clock() => app.Find("playheadClock").Name;
+        bool MovesOn(string from) => app.WaitUntil(() => string.CompareOrdinal(Clock(), from) > 0, TimeSpan.FromSeconds(2));
+        var start = Clock();
+        // Play does nothing until the clip has loaded.
+        Assert.True(app.WaitUntil(() =>
+        {
+            app.Find("playPauseButton").AsButton().Invoke();
+            return MovesOn(start);
+        }));
+
+        app.Find("menuFile").Click();
+        app.FindAnywhere("settingsMenuItem");
+        app.Press(VirtualKeyShort.ESCAPE);
+        Assert.True(app.WaitUntil(() => app.IsGone("settingsMenuItem")));
+        Assert.True(MovesOn(Clock()), Clock());
+
+        app.Press(VirtualKeyShort.ESCAPE);
+        Assert.True(app.WaitUntil(() => Clock() == start), Clock());
+    }
+
+    [UiFact]
     public void Launch_WithoutADocument_ShowsTheStartPage()
     {
         using var app = AppSession.Launch();

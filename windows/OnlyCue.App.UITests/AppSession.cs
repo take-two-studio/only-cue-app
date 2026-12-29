@@ -80,6 +80,20 @@ public sealed class AppSession : IDisposable
             timeout ?? TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200)).Result
         ?? throw new Xunit.Sdk.XunitException($"Element '{automationId}' not found in any window.");
 
+    /// <summary>No window of the app shows the element. A window that closes during the
+    /// search proves nothing, so that counts as not gone yet.</summary>
+    public bool IsGone(string automationId)
+    {
+        try
+        {
+            return Automation.GetDesktop().FindFirstDescendant(cf => cf.ByAutomationId(automationId).And(cf.ByProcessId(ProcessId))) is null;
+        }
+        catch (System.Runtime.InteropServices.COMException)
+        {
+            return false;
+        }
+    }
+
     public IReadOnlyList<AutomationElement> FindAllByIdPrefix(string prefix) =>
         RefreshMainWindow().FindAllDescendants()
             .Where(element => SafeId(element).StartsWith(prefix, StringComparison.Ordinal))
