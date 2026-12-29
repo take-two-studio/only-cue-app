@@ -84,7 +84,7 @@ OnlyCue/
     └── Bookmarks.swift           # Security-scoped bookmark helpers
 
 OnlyCueTests/                     # Unit: model round-trip, commands, time math
-OnlyCueUITests/                   # Smoke: new doc → import → cue → save → reopen
+OnlyCueUITests/                   # UI: focus, menus, windows, drags, what each mode allows
 ```
 
 ## Layer responsibilities
