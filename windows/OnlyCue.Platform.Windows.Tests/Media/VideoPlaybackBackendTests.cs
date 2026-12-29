@@ -239,15 +239,58 @@ public sealed class VideoPlaybackBackendTests : IDisposable
         Assert.False(_sound.IsPlaying);
     }
 
+    [Fact]
+    public async Task AnUpdateThatArrivesAfterDispose_IsIgnored()
+    {
+        // Closing a document removes the filters and disposes the player in one go.
+        var ui = new QueuedContext();
+        SynchronizationContext.SetSynchronizationContext(ui);
+        var picture = new FakePicture();
+        var backend = new VideoPlaybackBackend(picture, new NAudioPlaybackBackend(() => new ManualWavePlayer()));
+        SynchronizationContext.SetSynchronizationContext(null);
+        var item = new PlayerItem(_wavs.Mono(TempWavs.Sine(1, 440)), MediaKind.Video, null) { MusicOnlyChannel = 0 };
+        await backend.OpenAsync(item, CancellationToken.None);
+
+        item.MusicOnlyChannel = null;
+        backend.Dispose();
+        ui.RunAll();
+    }
+
+    private sealed class QueuedContext : SynchronizationContext
+    {
+        private readonly Queue<Action> _queue = new();
+
+        public override void Post(SendOrPostCallback d, object? state) => _queue.Enqueue(() => d(state));
+
+        public void RunAll()
+        {
+            while (_queue.TryDequeue(out var action))
+            {
+                action();
+            }
+        }
+    }
+
     private sealed class FakePicture : IPlaybackBackend
     {
+        private float _volume = 1;
+        private bool _disposed;
+
         public event EventHandler<PlayerItem>? ReachedEnd;
 
         public bool IsPlaying { get; private set; }
 
         public float Rate { get; set; } = 1;
 
-        public float Volume { get; set; } = 1;
+        public float Volume
+        {
+            get => _volume;
+            set
+            {
+                ObjectDisposedException.ThrowIf(_disposed, this);
+                _volume = value;
+            }
+        }
 
         public double Position { get; set; }
 
@@ -274,9 +317,7 @@ public sealed class VideoPlaybackBackendTests : IDisposable
             ReachedEnd?.Invoke(this, item);
         }
 
-        public void Dispose()
-        {
-        }
+        public void Dispose() => _disposed = true;
     }
 }
 

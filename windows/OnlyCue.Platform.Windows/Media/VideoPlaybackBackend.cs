@@ -29,6 +29,7 @@ public sealed class VideoPlaybackBackend : IPlaybackBackend
     private bool _soundIsOpen;
     private bool _usesSound;
     private bool _updatePending;
+    private bool _disposed;
 
     /// <param name="delay">Waits between two offset checks; tests replace it.</param>
     public VideoPlaybackBackend(
@@ -136,6 +137,7 @@ public sealed class VideoPlaybackBackend : IPlaybackBackend
 
     public void Dispose()
     {
+        _disposed = true;
         Detach();
         _picture.ReachedEnd -= OnReachedEnd;
         _picture.Dispose();
@@ -283,13 +285,21 @@ public sealed class VideoPlaybackBackend : IPlaybackBackend
 
     private void OnUiThread(Action action)
     {
+        void Run()
+        {
+            if (!_disposed)
+            {
+                action();
+            }
+        }
+
         if (_context is { } context)
         {
-            context.Post(_ => action(), null);
+            context.Post(_ => Run(), null);
         }
         else
         {
-            action();
+            Run();
         }
     }
 }
