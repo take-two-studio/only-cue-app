@@ -215,11 +215,14 @@ public sealed class Ma2TelnetClientTests
         var client = PatientClient(fixture.Port);
         await client.ConnectAsync().WaitAsync(Bound);
 
+        var clock = System.Diagnostics.Stopwatch.StartNew();
         for (var cue = 1; cue <= 100; cue++)
         {
             Assert.Contains($"Cue {cue} ", await client.SendAsync($"Store Sequence 1 Cue {cue} /nc").WaitAsync(Bound), StringComparison.Ordinal);
         }
 
+        // Loose, for a busy machine. A fixed delay of 0.3 s would take 30 s.
+        Assert.True(clock.Elapsed < Bound, clock.Elapsed.ToString());
         Assert.Equal(100, fixture.ReceivedLines.Count);
         await client.DisconnectAsync();
     }
@@ -296,6 +299,54 @@ public sealed class Ma2TelnetClientTests
         var error = await Assert.ThrowsAsync<Ma2TelnetException>(() => client.SendAsync("hang").WaitAsync(Bound));
 
         Assert.True(error.Failure.IsFatal);
+        await client.DisconnectAsync();
+    }
+
+    [Fact]
+    public async Task AConnectionLostInTheMiddleOfAnAnswer_FailsAtOnce()
+    {
+        TelnetFixture? fixture = null;
+        await using var console = fixture = new TelnetFixture(line =>
+        {
+            if (line != "die")
+            {
+                return $"Executing : {line}{Prompt}";
+            }
+
+            _ = Task.Delay(200).ContinueWith(_ => fixture!.DropSessions(), TaskScheduler.Default);
+            return "Executing : die";
+        });
+        var client = PatientClient(console.Port);
+        await client.ConnectAsync().WaitAsync(Bound);
+        await client.SendAsync("one").WaitAsync(Bound);
+
+        var error = await Assert.ThrowsAsync<Ma2TelnetException>(() => client.SendAsync("die").WaitAsync(Bound));
+
+        Assert.True(error.Failure.IsFatal);
+        await client.DisconnectAsync();
+    }
+
+    [Fact]
+    public async Task TextAfterThePrompt_DoesNotHoldThePush()
+    {
+        await using var fixture = new TelnetFixture(line => $"Executing : {line}{Prompt}{(line == "one" ? "A message for everyone" : "")}");
+        var client = new Ma2TelnetClient(new Ma2TelnetConfiguration("127.0.0.1", fixture.Port));
+        await client.ConnectAsync().WaitAsync(Bound);
+
+        await client.SendAsync("zero").WaitAsync(Bound);
+        Assert.StartsWith("Executing : one", await client.SendAsync("one").WaitAsync(Bound), StringComparison.Ordinal);
+        Assert.StartsWith("Executing : two", await client.SendAsync("two").WaitAsync(Bound), StringComparison.Ordinal);
+        await client.DisconnectAsync();
+    }
+
+    [Fact]
+    public async Task Login_WithoutAnEcho_IsAccepted()
+    {
+        await using var fixture = new TelnetFixture(_ => $"Logged in as User 'administrator'{Prompt}");
+        var client = new Ma2TelnetClient(new Ma2TelnetConfiguration("127.0.0.1", fixture.Port));
+        await client.ConnectAsync().WaitAsync(Bound);
+
+        await client.LoginAsync("administrator", "admin").WaitAsync(Bound);
         await client.DisconnectAsync();
     }
 
