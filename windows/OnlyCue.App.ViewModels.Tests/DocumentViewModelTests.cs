@@ -263,13 +263,13 @@ public sealed class DocumentViewModelTests : IDisposable
     [Fact]
     public async Task CueMode_WhileTheNextSongLoads_SwitchesSongs()
     {
-        var (vm, gate, _) = await StartSongChange(SongChange.NextSong);
-        using var disposed = vm;
+        var (vm, gate, running) = await StartSongChange(SongChange.NextSong);
+        using var _ = vm;
         vm.EditorMode = EditorModeKind.Cue;
 
         var click = vm.MediaLibrary.ActivateAsync(vm.MediaLibrary.Rows[3]);
         gate.SetResult();
-        await click.WaitAsync(TimeSpan.FromSeconds(5));
+        await Task.WhenAll(running, click).WaitAsync(TimeSpan.FromSeconds(5));
 
         Assert.Equal(vm.Model.Items[3].Id, vm.Model.ActiveItemId);
         Assert.Equal(Path.Combine(_dir, "d.wav"), _engine.LoadedPath);
