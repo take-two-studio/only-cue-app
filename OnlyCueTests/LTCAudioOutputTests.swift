@@ -139,13 +139,14 @@ final class LTCAudioOutputTests: XCTestCase {
         let roles: [ChannelRole] = [.ltc, .trackLeft, .trackRight, .trackLeft, .trackRight]
         assertProgramChannels(roles, on: 3, left: [1], right: [2])
         assertProgramChannels([.ltc, .trackRight, .trackLeft], on: 2, left: [], right: [1])
-        // Nothing moves to a channel that was meant to be silent.
+        // A side that still has a channel gets no second one in place of a missing one.
         assertProgramChannels([.ltc, .trackLeft, .trackRight, .silent, .trackLeft], on: 4, left: [1], right: [2])
     }
 
     /// Or the song would not be heard at all: the player itself is muted.
     func test_programChannels_moveASideThatHasNoneLeft_toTheLastChannel() {
         assertProgramChannels([.ltc, .silent, .trackLeft, .trackRight], on: 2, left: [1], right: [])
+        assertProgramChannels([.ltc, .trackLeft, .silent, .trackRight], on: 3, left: [1], right: [2])
     }
 
     private func assertProgramChannels(
