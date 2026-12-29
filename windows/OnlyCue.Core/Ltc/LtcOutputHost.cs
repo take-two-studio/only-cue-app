@@ -48,6 +48,7 @@ public sealed class LtcOutputHost : IDisposable
     private readonly ILtcAudioOutput _output;
     private readonly LtcRoutingStore _routing;
     private readonly IOutputHostDocument _document;
+    private readonly IDefaultAudioOutput? _defaultOutput;
     private readonly Func<MediaItem, CancellationToken, Task<StripedTimecodeTrack?>>? _resolveStripedTimecode;
     private readonly SynchronizationContext? _context;
     private PlayerItem? _musicOnlyItem;
@@ -60,9 +61,14 @@ public sealed class LtcOutputHost : IDisposable
     private readonly Func<PlayerItem, Guid?, Task> _prepare;
     private bool _disposed;
 
+    // The default output when the loaded item opened. Its playback stays there when the
+    // default changes.
+    private string? _playbackDeviceUid;
+
     /// <param name="resolveStripedTimecode">Decodes the active clip's LTC (shared cache +
     /// remembered fallback — the Swift <c>MediaImporter.resolvedStripedTimecode</c>);
     /// optional, the view-model may push results through <see cref="SetStripedTrack"/>.</param>
+    /// <param name="defaultOutput">Where normal playback goes, to keep it off the LTC device.</param>
     public LtcOutputHost(
         PlayerEngine engine,
         ILtcAudioOutput output,
@@ -76,12 +82,19 @@ public sealed class LtcOutputHost : IDisposable
         _routing = routing;
         _document = document;
         _resolveStripedTimecode = resolveStripedTimecode;
+        _defaultOutput = defaultOutput;
+        _playbackDeviceUid = defaultOutput?.Uid;
         _context = SynchronizationContext.Current;
 
         _engine.PlayingChanged += OnPlayingChanged;
         _engine.CurrentTimeChanged += OnCurrentTimeChanged;
         _engine.LoadedItemChanged += OnLoadedItemChanged;
         _routing.SettingsChanged += OnRoutingChanged;
+        if (_defaultOutput is not null)
+        {
+            _defaultOutput.Changed += OnDefaultOutputChanged;
+        }
+
         _prepare = PrepareAsync;
         _engine.PrepareItem = _prepare;
         OnActiveItemChanged();
@@ -142,6 +155,11 @@ public sealed class LtcOutputHost : IDisposable
         _engine.CurrentTimeChanged -= OnCurrentTimeChanged;
         _engine.LoadedItemChanged -= OnLoadedItemChanged;
         _routing.SettingsChanged -= OnRoutingChanged;
+        if (_defaultOutput is not null)
+        {
+            _defaultOutput.Changed -= OnDefaultOutputChanged;
+        }
+
         if (_engine.PrepareItem == _prepare)
         {
             _engine.PrepareItem = null;
@@ -163,9 +181,15 @@ public sealed class LtcOutputHost : IDisposable
 
     private void OnPlayingChanged(object? sender, EventArgs e) => Refresh(_engine.IsPlaying);
 
-    private void OnLoadedItemChanged(object? sender, EventArgs e) => Refresh(_engine.IsPlaying);
+    private void OnLoadedItemChanged(object? sender, EventArgs e)
+    {
+        _playbackDeviceUid = _defaultOutput?.Uid;
+        Refresh(_engine.IsPlaying);
+    }
 
     private void OnRoutingChanged(object? sender, LtcRoutingSettings e) => Refresh(_engine.IsPlaying);
+
+    private void OnDefaultOutputChanged(object? sender, EventArgs e) => OnUiThread(UpdateMute);
 
     private void OnCurrentTimeChanged(object? sender, CurrentTimeChange change)
     {
@@ -195,21 +219,32 @@ public sealed class LtcOutputHost : IDisposable
             return;
         }
 
-        void Apply()
+        OnUiThread(() =>
         {
-            if (!token.IsCancellationRequested && !_disposed)
+            if (!token.IsCancellationRequested)
             {
                 SetStripedTrack(decoded);
+            }
+        });
+    }
+
+    private void OnUiThread(Action action)
+    {
+        void Run()
+        {
+            if (!_disposed)
+            {
+                action();
             }
         }
 
         if (_context is { } context)
         {
-            context.Post(_ => Apply(), null);
+            context.Post(_ => Run(), null);
         }
         else
         {
-            Apply();
+            Run();
         }
     }
 
@@ -269,15 +304,28 @@ public sealed class LtcOutputHost : IDisposable
             }
 
             InstallTap(item);
-            _engine.SetAudioMuted(true);
         }
         else
         {
             RemoveTap();
-            _engine.SetAudioMuted(false);
             UpdateFilter();
         }
+
+        UpdateMute();
     }
+
+    /// <summary>Mutes normal playback while the tap carries it, and for as long as it
+    /// would mix onto the LTC channel (#915). The second does not wait for play: the
+    /// player hands its first block to the device before this host hears of it.</summary>
+    private void UpdateMute()
+    {
+        var ltcFailed = _engine.IsPlaying && !_output.IsRunning;
+        _engine.SetAudioMuted(_programTapItem is not null || (PlaysOnTheLtcDevice && !ltcFailed));
+    }
+
+    private bool PlaysOnTheLtcDevice =>
+        _routing.Settings is { IsComplete: true } routing
+        && (routing.DeviceUid is null || routing.DeviceUid == _defaultOutput?.Uid || routing.DeviceUid == _playbackDeviceUid);
 
     private void AdoptPreparedTap()
     {
