@@ -52,7 +52,8 @@ final class PlayerEngine {
     ///
     /// A new song is loaded twice, by `startSong` and by `DocumentView` because the
     /// active item changed. When the other load takes over, `play()` waits for it;
-    /// when it is late, it resets `rate` although `player` goes on.
+    /// when it is late, it resets `rate` although `player` goes on. Nor does `rate`
+    /// change when a song plays to its end, so this asks `player` instead.
     var isPlayingOrStartingSong: Bool {
         songStarts > 0 || playsWhenPrepared || player.rate > 0
     }
