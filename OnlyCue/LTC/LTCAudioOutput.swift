@@ -194,6 +194,9 @@ final class LTCAudioOutput: ObservableObject {
                 amplitude: pending.routing.amplitude
             )
 
+            // What the tap delivered while the device was away would stay ahead of
+            // everything after it.
+            programRing?.flush()
             try engine.start()
             playerNode.play()
             topUpBuffers()
@@ -208,10 +211,10 @@ final class LTCAudioOutput: ObservableObject {
 
     /// Made anew for each start: it is tied to one ring, one routing and one format.
     private func connectProgramSource(routing: LTCRoutingSettings, format: AVAudioFormat) {
-        guard let programRing, routing.hasTrackChannels else { return }
-        let source = Self.programSource(
-            programRing, format: format, left: routing.trackLeftChannels, right: routing.trackRightChannels
-        )
+        guard let programRing else { return }
+        let (left, right) = Self.programChannels(routing, channelCount: Int(format.channelCount))
+        guard !left.isEmpty || !right.isEmpty else { return }
+        let source = Self.programSource(programRing, format: format, left: left, right: right)
         engine.attach(source)
         engine.connect(source, to: mixerNode, format: format)
         programSource = source

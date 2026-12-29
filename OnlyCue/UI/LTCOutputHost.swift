@@ -29,10 +29,10 @@ private struct LTCOutputHost: ViewModifier {
     @ObservedObject private var routingStore = LTCRoutingStore.shared
     @StateObject private var output = LTCAudioOutput()
 
-    /// Reused for the host's lifetime — the tap pushes into it, `LTCAudioOutput`
-    /// drains it. ~1 s of stereo @ 48 kHz, comfortably above the engine's
-    /// `primeCount` lead. `@State` so it survives view-struct recreations.
-    @State private var programRing = ProgramAudioRingBuffer(capacityFrames: 48_000)
+    /// Reused for the host's lifetime — the tap pushes into it, the LTC device
+    /// drains it. ~1 s of stereo @ 48 kHz, far more than the tap delivers at once,
+    /// and a reserve of ~21 ms. `@State` so it survives view-struct recreations.
+    @State private var programRing = ProgramAudioRingBuffer(capacityFrames: 48_000, reserveFrames: 1_024)
     @State private var programTap: ProgramAudioTap?
 
     /// The plain-path music-only tap and the active clip's striped-LTC track. The

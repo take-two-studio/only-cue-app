@@ -3,24 +3,31 @@ import os
 
 /// Lock-protected single-producer / single-consumer FIFO of interleaved stereo
 /// float samples (`L, R, L, R, …`). Hands the media's program audio from the
-/// realtime `MTAudioProcessingTap` callback (`ProgramAudioTap`) to
-/// `LTCAudioOutput`'s buffer pump. Fixed capacity in frames; an overflowing
+/// realtime `MTAudioProcessingTap` callback (`ProgramAudioTap`) to the render
+/// callback of `LTCAudioOutput`'s device, which drains it. Fixed capacity in frames; an overflowing
 /// `push` drops the oldest frames (glitch the past, never block the tap), an
 /// underrunning `drain` zero-fills the tail. A "frame" is one `(L, R)` pair —
 /// two samples.
 ///
-/// Not `@MainActor` — both ends run off the main actor. Pure logic, unit-tested.
+/// Not `@MainActor` — both ends run on audio threads. Pure logic, unit-tested.
 final class ProgramAudioRingBuffer: @unchecked Sendable {
 
     private let capacityFrames: Int
+    /// Silence played before the first frame, and again after running dry. The tap
+    /// delivers thousands of frames at a time, just as the last ones are used up, on
+    /// the player's clock; the reserve covers the difference to the device's (#967).
+    private let reserveFrames: Int
+    private var reserveLeft: Int
     private var storage: [Float]          // capacityFrames * 2 samples
     private var head = 0                  // index (in frames) of the next frame to read
     private var count = 0                 // frames currently buffered
     private let lock = OSAllocatedUnfairLock()
 
-    init(capacityFrames: Int) {
+    init(capacityFrames: Int, reserveFrames: Int = 0) {
         let cap = max(1, capacityFrames)
         self.capacityFrames = cap
+        self.reserveFrames = reserveFrames
+        reserveLeft = reserveFrames
         storage = [Float](repeating: 0, count: cap * 2)
     }
 
@@ -60,7 +67,13 @@ final class ProgramAudioRingBuffer: @unchecked Sendable {
     func drain(frameCount: Int, _ deliver: (Int, Float, Float) -> Void) {
         guard frameCount > 0 else { return }
         lock.withLock {
-            let take = min(frameCount, count)
+            var take = min(frameCount, count)
+            if take > 0, reserveLeft > 0 {
+                reserveLeft -= frameCount
+                take = 0
+            } else if take < frameCount {
+                reserveLeft = reserveFrames
+            }
             for offset in 0..<take {
                 let srcFrame = (head + offset) % capacityFrames
                 deliver(offset, storage[srcFrame * 2], storage[srcFrame * 2 + 1])
