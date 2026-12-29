@@ -150,9 +150,11 @@ public sealed class Ma2NameTests
     [Fact]
     public void AnyCharacter_IsHandled()
     {
-        for (var character = 0; character <= char.MaxValue; character++)
+        var characters = Enumerable.Range(0, 0x10000).Select(character => ((char)character).ToString())
+            .Concat(Enumerable.Range(1, 16).SelectMany(plane => new[] { 0xFFFE, 0xFFFF }.Select(last => char.ConvertFromUtf32((plane << 16) + last))));
+        foreach (var character in characters)
         {
-            var text = $"a-{(char)character}b"; // the dash keeps an accent from joining the a
+            var text = $"a-{character}b"; // the dash keeps an accent from joining the a
             Assert.StartsWith("a-", Ma2Name.CueText(text), StringComparison.Ordinal);
             Assert.StartsWith("a-", Ma2Name.Sanitize(text, 1), StringComparison.Ordinal);
         }
