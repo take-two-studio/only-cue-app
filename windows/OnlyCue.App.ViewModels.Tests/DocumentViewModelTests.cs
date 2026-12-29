@@ -272,6 +272,8 @@ public sealed class DocumentViewModelTests : IDisposable
         await click.WaitAsync(TimeSpan.FromSeconds(5));
 
         Assert.Equal(vm.Model.Items[3].Id, vm.Model.ActiveItemId);
+        Assert.Equal(Path.Combine(_dir, "d.wav"), _engine.LoadedPath);
+        Assert.False(_engine.IsPlaying);
     }
 
     [Theory]
