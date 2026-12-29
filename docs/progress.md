@@ -4,6 +4,18 @@ Append-only session log. Newer entries on top.
 
 ---
 
+## 2026-12-29 — `make verify-ui` in half the time (#909)
+
+- **1070 s → about 505 s of tests.** The two numbers come from different Macs. On the Mac mini (M4) alone it was 1001 s with 106 tests, then 754 s with 71 after the first part and #912, and 502 to 506 s with 77 now: three full runs in a row, nothing retried or skipped.
+- **First part** (PR #938): screenshot suites moved to `make ui-baseline`, overlapping tests removed, read-only checks merged. **Second part:** the tests look at once and then every 0.05 s, instead of XCTest's first look after a full second. `OnlyCueUITests/Support/Waiting.swift`, and SwiftLint refuses the old waits.
+- **The wasted second was hiding races.** Tests typed before a field had the keyboard, measured before the layout had settled, and checked that nothing had happened before anything could. Each now waits for the state it needs; `verification.md` says which wait to use.
+
+**Known limit:** the app shows no sign that the player has opened a file, so tests that seek wait for the waveform instead.
+
+**Follow-up:** #905 and #937 use the old waits in the UI tests and need the new ones before they merge, or `make verify` fails.
+
+---
+
 ## 2026-12-29 (evening) — grandMA2 names on Windows (#908)
 
 **On branch `issues/908`:**
