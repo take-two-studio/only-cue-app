@@ -71,15 +71,22 @@ internal sealed class FakePlaybackEngine : IPlaybackEngine
 
     public List<string> Log { get; } = [];
 
-    public Task LoadAsync(string path, MediaKind kind, MediaPlaybackOptions options, CancellationToken cancellationToken)
+    /// <summary>When set, a load waits for it, like a file on a slow disk.</summary>
+    public TaskCompletionSource? LoadGate { get; set; }
+
+    public async Task LoadAsync(string path, MediaKind kind, MediaPlaybackOptions options, CancellationToken cancellationToken)
     {
+        if (LoadGate is { } gate)
+        {
+            await gate.Task.WaitAsync(cancellationToken);
+        }
+
         LoadedPath = path;
         LoadedKind = kind;
         LoadedOptions = options;
         CurrentTime = 0;
         Log.Add($"load {Path.GetFileName(path)}");
         StateChanged?.Invoke(this, EventArgs.Empty);
-        return Task.CompletedTask;
     }
 
     public void Unload()
@@ -202,12 +209,19 @@ internal sealed class FakeWaveformProvider : IWaveformProvider
 
     public int? LastExcludedChannel { get; private set; }
 
-    public Task<WaveformData?> LoadAsync(string path, int? excludingChannel, IProgress<WaveformData>? progress, CancellationToken cancellationToken)
+    /// <summary>When set, decoding waits for it, like a long file.</summary>
+    public TaskCompletionSource? Gate { get; set; }
+
+    public async Task<WaveformData?> LoadAsync(string path, int? excludingChannel, IProgress<WaveformData>? progress, CancellationToken cancellationToken)
     {
         Calls++;
         LastExcludedChannel = excludingChannel;
-        var data = new WaveformData(120, 10, [new float[1200]], [new float[1200]]);
-        return Task.FromResult<WaveformData?>(data);
+        if (Gate is { } gate)
+        {
+            await gate.Task.WaitAsync(cancellationToken);
+        }
+
+        return new WaveformData(120, 10, [new float[1200]], [new float[1200]]);
     }
 }
 
