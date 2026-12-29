@@ -1,4 +1,5 @@
 import AVFoundation
+import Combine
 import Observation
 import XCTest
 @testable import OnlyCue
@@ -35,6 +36,21 @@ final class PlayerEngineStartSongTests: XCTestCase {
         secondLoaded.finish()
         await secondChange.value
         XCTAssertFalse(engine.isPlayingOrStartingSong)
+    }
+
+    /// The show is over, or waits for the operator: a click may choose a song.
+    func test_onceASongHasEnded_nothingIsPlaying() async throws {
+        let engine = PlayerEngine()
+        await engine.load(asset: try makeAsset(duration: 0.3))
+        let ended = expectation(description: "the song ends")
+        let observation = engine.mediaDidReachEnd.sink { ended.fulfill() }
+        engine.play()
+        XCTAssertTrue(engine.isPlayingOrStartingSong)
+
+        await fulfillment(of: [ended], timeout: 5)
+
+        XCTAssertFalse(engine.isPlayingOrStartingSong)
+        observation.cancel()
     }
 
     // MARK: - The window loads the new song too
@@ -88,8 +104,8 @@ final class PlayerEngineStartSongTests: XCTestCase {
         XCTAssertEqual(seen?.counts, true)
     }
 
-    private func makeAsset() throws -> AVURLAsset {
-        let url = try SilentAudioFixture.makeWAV(duration: 5)
+    private func makeAsset(duration: TimeInterval = 5) throws -> AVURLAsset {
+        let url = try SilentAudioFixture.makeWAV(duration: duration)
         addTeardownBlock { try? FileManager.default.removeItem(at: url) }
         return AVURLAsset(url: url)
     }
