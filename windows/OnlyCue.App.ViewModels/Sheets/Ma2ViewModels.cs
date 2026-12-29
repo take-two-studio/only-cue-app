@@ -25,7 +25,6 @@ public abstract partial class Ma2TargetSheetViewModel : ObservableObject
         var form = Ma2TargetForm.From(item);
         _sequenceName = form.SequenceName;
         _sequenceSlot = form.SequenceSlot.ToString(CultureInfo.InvariantCulture);
-        _defaultName = Ma2Name.Sanitize(item.ResolvedName, form.SequenceSlot);
         _executorPage = form.ExecutorPage > 0 ? form.ExecutorPage.ToString(CultureInfo.InvariantCulture) : string.Empty;
         _executorNumber = form.ExecutorNumber > 0 ? form.ExecutorNumber.ToString(CultureInfo.InvariantCulture) : string.Empty;
         TimecodeSlot = form.TimecodeSlot;
@@ -35,9 +34,6 @@ public abstract partial class Ma2TargetSheetViewModel : ObservableObject
             Types.Add(new TypeToggleViewModel(type.Id, type.Name, type.ColorHex) { IsSelected = form.IncludedTypeIds.Contains(type.Id) });
         }
     }
-
-    /// <summary>The name derived from the song. It follows the slot and is not saved.</summary>
-    private string _defaultName;
 
     protected DocumentViewModel Document { get; }
 
@@ -67,17 +63,16 @@ public abstract partial class Ma2TargetSheetViewModel : ObservableObject
     private static int? Number(string text) =>
         int.TryParse(text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var value) ? value : null;
 
-    private string? TypedName => SequenceName.Trim() == _defaultName ? null : Ma2Name.Typed(SequenceName);
+    /// <summary>What the user typed; <c>null</c> for the default, which follows the slot.</summary>
+    private string? TypedName(string slot) => Ma2Name.Typed(SequenceName, Item.ResolvedName, Number(slot) ?? 0);
 
-    partial void OnSequenceSlotChanged(string value)
-    {
-        var typed = TypedName;
-        _defaultName = Ma2Name.Sanitize(Item.ResolvedName, Number(value) ?? 0);
-        SequenceName = typed ?? _defaultName;
-    }
+    private void ShowSequenceName(string? typed) =>
+        SequenceName = typed ?? Ma2Name.Sanitize(Item.ResolvedName, Number(SequenceSlot) ?? 0);
+
+    partial void OnSequenceSlotChanged(string? oldValue, string newValue) => ShowSequenceName(TypedName(oldValue ?? newValue));
 
     /// <summary>Shows the name that will be sent in place of what was typed (#908).</summary>
-    public void CleanSequenceName() => SequenceName = TypedName ?? _defaultName;
+    public void CleanSequenceName() => ShowSequenceName(TypedName(SequenceSlot));
 
     public Ma2PushTarget CurrentTarget()
     {
@@ -89,7 +84,7 @@ public abstract partial class Ma2TargetSheetViewModel : ObservableObject
             ExecutorNumber = Number(ExecutorNumber),
             TimecodeCommand = TimecodeCommand,
             IncludedTypeIds = Types.Where(type => type.IsSelected).Select(type => type.Id).ToList(),
-            SequenceName = TypedName
+            SequenceName = TypedName(SequenceSlot)
         };
     }
 
