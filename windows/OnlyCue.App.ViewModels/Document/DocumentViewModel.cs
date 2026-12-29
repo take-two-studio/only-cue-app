@@ -383,7 +383,7 @@ public sealed partial class DocumentViewModel : ObservableObject, IDisposable
 
         try
         {
-            var options = new MediaPlaybackOptions(MutedChannelFor(item));
+            var options = new MediaPlaybackOptions(item.Id, MutedChannelFor(item));
             await Engine.LoadAsync(path, item.Media.Kind, options, cancellation.Token);
             if (cancellation.IsCancellationRequested)
             {

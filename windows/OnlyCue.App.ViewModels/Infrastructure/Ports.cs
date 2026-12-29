@@ -110,13 +110,12 @@ public interface IPlaybackEngine : IDisposable
 }
 
 /// <summary>Per-item playback options that affect the audio graph.</summary>
+/// <param name="ClipId">The <see cref="MediaItem"/> being loaded. The LTC filter works only on
+/// the clip it knows is loaded.</param>
 /// <param name="MutedChannel">Zero-based channel muted for music-only playback
 /// of a file striped with LTC (schema v19 <c>playsOriginalSourceAudio</c>
 /// false); <c>null</c> plays every channel.</param>
-public sealed record MediaPlaybackOptions(int? MutedChannel)
-{
-    public static MediaPlaybackOptions Default { get; } = new((int?)null);
-}
+public sealed record MediaPlaybackOptions(Guid ClipId, int? MutedChannel);
 
 /// <summary>Turns a <see cref="MediaItem"/> into a playable path on this
 /// machine (spec W3), or <c>null</c> when the media is missing.</summary>
