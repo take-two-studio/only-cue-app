@@ -134,10 +134,13 @@ public sealed class VideoPlaybackBackend : IPlaybackBackend
             return;
         }
 
-        _sound.SeekAudible(_picture.Position);
-        if (_sound.IsPlaying)
+        if (_picture.IsPlaying)
         {
-            StartChecks();
+            StartSound(); // it stops by itself where the audio track ends
+        }
+        else
+        {
+            _sound.SeekAudible(_picture.Position);
         }
     }
 
