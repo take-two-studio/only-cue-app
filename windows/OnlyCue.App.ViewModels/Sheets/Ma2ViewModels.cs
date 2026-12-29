@@ -257,6 +257,8 @@ public sealed partial class Ma2BatchPushViewModel : ObservableObject
             L.F("“%@” has no characters that grandMA2 can show. It will be sent as “%@”.", unusable.Song, unusable.MaName),
         Ma2BatchPushModel.NameIssue.UnnamedCues unnamed =>
             L.F("“%@” has cue names that grandMA2 cannot show (%lld). The console will show only their numbers.", unnamed.Song, unnamed.CueCount),
+        Ma2BatchPushModel.NameIssue.UnsentNotes unsent =>
+            L.F("“%@” has notes that grandMA2 cannot show (%lld). They will not be sent.", unsent.Song, unsent.CueCount),
         _ => throw new InvalidOperationException()
     }).ToList();
 

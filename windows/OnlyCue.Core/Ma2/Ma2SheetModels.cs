@@ -184,6 +184,9 @@ public sealed class Ma2BatchPushModel
 
         /// <summary>Cues with a name of which nothing can be sent.</summary>
         public sealed record UnnamedCues(string Song, int CueCount) : NameIssue;
+
+        /// <summary>Cues with notes of which nothing can be sent.</summary>
+        public sealed record UnsentNotes(string Song, int CueCount) : NameIssue;
     }
 
     public IReadOnlyList<NameIssue> NameIssues()
@@ -195,11 +198,22 @@ public sealed class Ma2BatchPushModel
         issues.AddRange(selected
             .Where(row => row.TypedMaName is null && Ma2Name.FromSong(row.Name) is null)
             .Select(row => new NameIssue.NoUsableName(row.Name, row.MaName)));
-        var types = IncludedTypeIds.ToList();
-        issues.AddRange(selected
-            .Select(row => new NameIssue.UnnamedCues(row.Name, Ma2CueTypeFilter.Cues(row.Cues, types)
-                .Count(cue => !string.IsNullOrWhiteSpace(cue.Name) && Ma2Name.CueText(cue.Name).Length == 0)))
-            .Where(issue => issue.CueCount > 0));
+        foreach (var row in selected)
+        {
+            var cues = Ma2CueTypeFilter.Cues(row.Cues, IncludedTypeIds.ToList());
+            var unnamed = cues.Count(cue => !string.IsNullOrWhiteSpace(cue.Name) && Ma2Name.CueText(cue.Name).Length == 0);
+            var unsent = cues.Count(cue => !string.IsNullOrWhiteSpace(cue.Notes) && Ma2Name.Note(cue.Notes).Length == 0);
+            if (unnamed > 0)
+            {
+                issues.Add(new NameIssue.UnnamedCues(row.Name, unnamed));
+            }
+
+            if (unsent > 0)
+            {
+                issues.Add(new NameIssue.UnsentNotes(row.Name, unsent));
+            }
+        }
+
         return issues;
     }
 

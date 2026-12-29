@@ -40,9 +40,14 @@ public static class Ma2Name
     public static string SequenceName(string? typed, string songName, int slot) => Typed(typed) ?? Sanitize(songName, slot);
 
     /// <summary>The plugin is also a pair of files, which the console imports by name. It
-    /// refuses accents there.</summary>
-    public static string PluginName(string sequenceName, int slot) =>
-        Clean(sequenceName, NotInFileNames, keepAccents: false) ?? Fallback(slot);
+    /// refuses accents there. The slot keeps songs apart that lost what differed.</summary>
+    public static string PluginName(string sequenceName, string songName, int slot)
+    {
+        var name = Clean(sequenceName, NotInFileNames, keepAccents: false);
+        return name is null || name == Fallback(slot) ? Fallback(slot)
+            : name == songName ? name
+            : $"{name} {slot.ToString(CultureInfo.InvariantCulture)}";
+    }
 
     /// <summary>A cue name. Empty when nothing usable is left: the console then shows
     /// <c>Cue &lt;n&gt;</c>, where Chinese would be a blank.</summary>
@@ -62,28 +67,51 @@ public static class Ma2Name
     {
         var kept = new StringBuilder(raw.Length);
         var changed = false;
-        foreach (var rune in raw.EnumerateRunes())
+        foreach (var rune in keepAccents ? Composed(raw).EnumerateRunes() : raw.EnumerateRunes())
         {
-            if (Rune.IsWhiteSpace(rune))
+            char? character = rune.Value switch
             {
-                kept.Append(' ');
-            }
-            else if (rune.IsAscii && rejected.Contains((char)rune.Value, StringComparison.Ordinal))
+                '‘' or '’' => '\'',
+                '–' or '—' => '-',
+                '"' or '“' or '”' => null,
+                > 0x20 and < 0x7F when !rejected.Contains((char)rune.Value, StringComparison.Ordinal) => (char)rune.Value,
+                _ when Rune.IsControl(rune) && !Rune.IsWhiteSpace(rune) => null,
+                _ when rune.IsAscii || Rune.IsWhiteSpace(rune) || Rune.IsPunctuation(rune) => ' ',
+                _ => keepAccents ? Letter(rune) : null
+            };
+            changed |= character is null || (character == ' ' && !Rune.IsWhiteSpace(rune));
+            if (character is { } shown)
             {
-                kept.Append(' ');
-                changed = true;
-            }
-            else if (rune.Value is > 0x20 and < 0x7F and not '"' || (keepAccents && rune.Value is >= 0xC0 and <= 0xFF))
-            {
-                kept.Append((char)rune.Value);
-            }
-            else
-            {
-                changed = true;
+                kept.Append(shown);
             }
         }
 
         var name = string.Join(' ', kept.ToString().Split(' ', StringSplitOptions.RemoveEmptyEntries));
         return name.Length == 0 || (changed && !name.Any(char.IsLetterOrDigit)) ? null : name;
+    }
+
+    /// <summary>Accents joined to their letters. Broken surrogates, which cannot be
+    /// normalised, become U+FFFD first.</summary>
+    private static string Composed(string raw) =>
+        string.Concat(raw.EnumerateRunes().Select(rune => rune.ToString())).Normalize(NormalizationForm.FormC);
+
+    /// <summary>The letter if onPC shows it, else without its accent, else <c>null</c>.</summary>
+    private static char? Letter(Rune rune)
+    {
+        var shown = rune.Value switch
+        {
+            0xCC or 0xD0 or 0xD2 or 0xD7 or 0xDD or 0xDE or 0xF0 or 0xF7 or 0xFD or 0xFE or 0x450 => false,
+            >= 0xC0 and <= 0xFF => true,
+            >= 0x386 and <= 0x3CE => true, // Greek
+            >= 0x401 and <= 0x45F or 0x490 or 0x491 => true, // Cyrillic
+            _ => rune.IsBmp && "ĄąĆćĐđĘęŁłŃńŒœŚśŸŹźŻż".Contains((char)rune.Value, StringComparison.Ordinal)
+        };
+        if (shown)
+        {
+            return (char)rune.Value;
+        }
+
+        var plain = rune.ToString().Normalize(NormalizationForm.FormD)[0];
+        return char.IsAsciiLetter(plain) ? plain : null;
     }
 }

@@ -76,6 +76,7 @@ internal static class PlatformChromeStrings
         ["Executor"] = "Executor",
         ["%lld songs will be sent with the same name, “%@”."] = "有 %lld 首歌會以相同的名稱「%@」送出。",
         ["“%@” has no characters that grandMA2 can show. It will be sent as “%@”."] = "「%@」沒有 grandMA2 能顯示的文字，會以「%@」送出。",
-        ["“%@” has cue names that grandMA2 cannot show (%lld). The console will show only their numbers."] = "「%@」有 grandMA2 無法顯示的 Cue 名稱（%lld 個），控台上只會顯示編號。"
+        ["“%@” has cue names that grandMA2 cannot show (%lld). The console will show only their numbers."] = "「%@」有 grandMA2 無法顯示的 Cue 名稱（%lld 個），控台上只會顯示編號。",
+        ["“%@” has notes that grandMA2 cannot show (%lld). They will not be sent."] = "「%@」有 grandMA2 無法顯示的備註（%lld 則），不會送出。"
     };
 }
