@@ -99,6 +99,61 @@ final class LTCAudioOutputTests: XCTestCase {
         XCTAssertNil(LTCAudioOutput.makeBuffer(channels: [(samples: [], channel: 0)], format: try format(channels: 2)))
     }
 
+    // MARK: - Program audio (#967)
+
+    /// The device asks for thousands of samples at a time. They used to be handed
+    /// over three at a time, so the music was almost silent.
+    func test_programSource_playsAllTheMusic_onTheTrackChannels() throws {
+        let frames = 4_096
+        let ring = ProgramAudioRingBuffer(capacityFrames: 2 * frames)
+        ring.push(interleavedStereo: (0..<frames).flatMap { [Float($0 + 1), -Float($0 + 1)] })
+
+        let channels = try render(ring, frames: frames, left: [1, 3], right: [2])
+
+        let rising = (0..<frames).map { Float($0 + 1) }
+        XCTAssertEqual(channels[0], [Float](repeating: 0, count: frames), "the LTC channel")
+        XCTAssertEqual(channels[1], rising)
+        XCTAssertEqual(channels[2], rising.map { -$0 })
+        XCTAssertEqual(channels[3], rising, "a second left channel")
+    }
+
+    func test_programSource_isSilentOnceTheMusicRunsOut() throws {
+        let ring = ProgramAudioRingBuffer(capacityFrames: 512)
+        ring.push(interleavedStereo: [Float](repeating: 1, count: 2 * 100))
+
+        let channels = try render(ring, frames: 256, left: [0], right: [1])
+
+        XCTAssertEqual(channels[0], [Float](repeating: 1, count: 100) + [Float](repeating: 0, count: 156))
+    }
+
+    /// The routing may name a channel that a smaller device does not have.
+    func test_programSource_clampsAChannelTheDeviceLacks() throws {
+        let ring = ProgramAudioRingBuffer(capacityFrames: 64)
+        ring.push(interleavedStereo: [Float](repeating: 1, count: 2 * 64))
+
+        let channels = try render(ring, frames: 64, left: [7], right: [])
+
+        XCTAssertEqual(channels[1], [Float](repeating: 1, count: 64))
+    }
+
+    /// Runs the source in an engine without a device, and returns what each of the
+    /// device's channels gets.
+    private func render(_ ring: ProgramAudioRingBuffer, frames: Int, left: [Int], right: [Int]) throws -> [[Float]] {
+        let count = max(2, (left + right).filter { $0 < 7 }.max().map { $0 + 1 } ?? 2)
+        let format = try XCTUnwrap(LTCAudioOutput.renderFormat(channelCount: count, sampleRate: 48_000))
+        let engine = AVAudioEngine()
+        try engine.enableManualRenderingMode(.offline, format: format, maximumFrameCount: AVAudioFrameCount(frames))
+        let source = LTCAudioOutput.programSource(ring, format: format, left: left, right: right)
+        engine.attach(source)
+        engine.connect(source, to: engine.outputNode, format: format)
+        try engine.start()
+        defer { engine.stop() }
+        let buffer = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(frames)))
+        XCTAssertEqual(try engine.renderOffline(AVAudioFrameCount(frames), to: buffer), .success)
+        let data = try XCTUnwrap(buffer.floatChannelData)
+        return (0..<count).map { Array(UnsafeBufferPointer(start: data[$0], count: Int(buffer.frameLength))) }
+    }
+
     func test_buffersToSchedule_fillsTheGapToTarget() {
         XCTAssertEqual(LTCAudioOutput.buffersToSchedule(outstanding: 0, target: 5), 5)
         XCTAssertEqual(LTCAudioOutput.buffersToSchedule(outstanding: 3, target: 5), 2)
