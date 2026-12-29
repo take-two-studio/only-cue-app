@@ -63,18 +63,27 @@ extension LTCAudioOutput {
         max(0, target - max(0, outstanding))
     }
 
+    /// The channels that carry music on a device with `channelCount` channels. The
+    /// routing may have been made for a larger one: LTC then moves to the last
+    /// channel there is, but music is left out rather than put on top of timecode.
+    static func programChannels(_ routing: LTCRoutingSettings, channelCount: Int) -> (left: [Int], right: [Int]) {
+        let ltc = Set(routing.ltcChannels.map { min(max(0, $0), channelCount - 1) })
+        let isFree = { (channel: Int) in channel < channelCount && !ltc.contains(channel) }
+        return (routing.trackLeftChannels.filter(isFree), routing.trackRightChannels.filter(isFree))
+    }
+
     /// Plays the music in `ring` on the given channels of `format` and silence on the
     /// others. The device pulls it as it needs it, so the music is not queued behind
-    /// LTC, and none is left over when the song ends (#967). Channels out of range
-    /// clamp into bounds, as in `makeBuffer`.
+    /// LTC, and none is left over when the song ends (#967).
+    ///
+    /// - Parameters:
+    ///   - left: from `programChannels`, so all of them exist.
+    ///   - right: as `left`.
     nonisolated static func programSource(
         _ ring: ProgramAudioRingBuffer, format: AVAudioFormat, left: [Int], right: [Int]
     ) -> AVAudioSourceNode {
-        let lastChannel = Int(format.channelCount) - 1
-        let left = left.map { min(max(0, $0), lastChannel) }
-        let right = right.map { min(max(0, $0), lastChannel) }
         // Runs on the audio thread.
-        return AVAudioSourceNode(format: format) { _, _, frameCount, bufferList in
+        AVAudioSourceNode(format: format) { _, _, frameCount, bufferList in
             let channels = UnsafeMutableAudioBufferListPointer(bufferList)
             for channel in channels {
                 if let data = channel.mData { memset(data, 0, Int(channel.mDataByteSize)) }
