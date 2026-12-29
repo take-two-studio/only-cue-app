@@ -161,7 +161,7 @@ public static class Ma2BatchPreflight
         var perSong = new List<SongIssues>();
         foreach (var song in songs)
         {
-            var filtered = Ma2CueTypeFilter.Cues(AutoFilled(song.Cues), song.IncludedTypeIds);
+            var filtered = Ma2CueTypeFilter.Cues(CueNumberAutoFill.Filled(song.Cues), song.IncludedTypeIds);
             var issues = Ma2PushPreflight.Validate(filtered);
             if (issues.Count > 0)
             {
@@ -184,29 +184,6 @@ public static class Ma2BatchPreflight
         }
 
         return new Result(perSong, cross);
-    }
-
-    /// <summary>Applies the auto-fill numbers to copies, previewing what the push
-    /// will send without mutating the document.</summary>
-    private static List<Cue> AutoFilled(IReadOnlyList<Cue> cues)
-    {
-        var assignments = CueNumberAutoFill.Assignments(cues);
-        if (assignments.Count == 0)
-        {
-            return cues.ToList();
-        }
-
-        return cues.Select(cue =>
-        {
-            if (!assignments.TryGetValue(cue.Id, out var number))
-            {
-                return cue;
-            }
-
-            var copy = cue.DeepClone();
-            copy.CueNumber = number;
-            return copy;
-        }).ToList();
     }
 
     /// <summary>Keys used by more than one id, in first-appearance order.</summary>

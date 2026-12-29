@@ -204,7 +204,16 @@ public sealed partial class SheetPresenter(Window window, DocumentViewModel docu
         Field("Sequence slot", vm.SequenceSlot, "ma2SequenceSlotField", value => vm.SequenceSlot = value),
         Field("Executor page", vm.ExecutorPage, "ma2ExecutorPageField", value => vm.ExecutorPage = value),
         Field("Executor number", vm.ExecutorNumber, "ma2ExecutorNumberField", value => vm.ExecutorNumber = value),
-        TypeFilter(vm.Types, "Leave all unchecked to push every cue.", "ma2TypeRow."));
+        TypeFilter(vm.Types, "Leave all unchecked to push every cue.", "ma2TypeRow."),
+        AutoNumberNote(vm));
+
+    private static TextBlock AutoNumberNote(Ma2TargetSheetViewModel vm)
+    {
+        var note = Note(vm.AutoNumberNote ?? string.Empty);
+        note.Visibility = Bind.VisibleIfText(note.Text);
+        AutomationProperties.SetAutomationId(note, "ma2AutoNumberNote");
+        return note;
+    }
 
     /// <summary>On leaving it, the field shows the name that will be sent (#908).</summary>
     private static TextBox SequenceNameField(Ma2TargetSheetViewModel vm)

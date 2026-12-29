@@ -32,6 +32,24 @@ public static class CueNumberAutoFill
     /// <summary>Smallest legal MA2 cue number.</summary>
     private const double MinNumber = 0.001;
 
+    /// <summary>The cues with missing numbers filled in on copies, to preview or send them
+    /// without changing the document.</summary>
+    public static List<Cue> Filled(IReadOnlyList<Cue> cues)
+    {
+        var assignments = Assignments(cues);
+        return cues.Select(cue =>
+        {
+            if (!assignments.TryGetValue(cue.Id, out var number))
+            {
+                return cue;
+            }
+
+            var copy = cue.DeepClone();
+            copy.CueNumber = number;
+            return copy;
+        }).ToList();
+    }
+
     /// <summary>
     /// <c>cue.Id</c> → assigned number, for the null-numbered cues only. Numbered
     /// cues and an empty list produce no entries. A null-numbered cue can also be
