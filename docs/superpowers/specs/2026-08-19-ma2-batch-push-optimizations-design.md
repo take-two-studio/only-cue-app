@@ -77,12 +77,13 @@ one-by-one. Key files under `OnlyCue/MA2/`:
 - **Update 2026-12-29 (#766 Windows, #966 macOS): no knobs, wait for the prompt.** Measured on
   onPC 3.9.60.50: a command takes 1 to 2 ms, and every answer ends with exactly one prompt,
   `<CR> [Channel]><ESC>[K`, after any error text. `<ESC>[K` can arrive on its own. The greeting
-  holds two prompts, so connecting waits for `Please login` and the prompt after it.
+  holds two prompts, so connecting waits for `Please login` and the prompt after it: at most 5 s, and not after a
+  pause of 2 s, because another console may greet differently.
   - The next command is sent when the prompt arrives, without a delay.
   - A console that sends no prompt gets its commands at the old pace: 0.6 s after the last byte.
   - Once a prompt was seen, a missing one fails the push after 30 s. Going on would match every
     later answer with the wrong command.
-  - Result: five songs with three cues went from 47 s to 0.9 s. 450 cues (2256 commands) took
+  - Result: five songs with three cues went from 47 s to 0.6 s. 450 cues (2256 commands) took
     10.5 s, and all names, notes, times and fades were right in both runs.
   - Not tried on a physical console or over a network (#956).
 

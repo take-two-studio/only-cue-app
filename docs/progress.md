@@ -8,7 +8,7 @@ Append-only session log. Newer entries on top.
 
 **On branch `issues/766`:**
 
-- **A push no longer waits 0.6 s after every command.** Windows sends the next command when the console's prompt arrives. The same five songs took 47 s before and 0.9 s now, on onPC 3.9.60.
+- **A push no longer waits 0.6 s after every command.** Windows sends the next command when the console's prompt arrives. The same five songs took 47 s before and 0.6 s now, on onPC 3.9.60.
 - **The timing settings from the plan are dropped.** The prompt says when the console is ready, so there is nothing to tune. A console without a prompt gets the old pace.
 - macOS follows in #966. A physical console and a network are still to be checked (#956).
 
