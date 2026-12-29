@@ -39,10 +39,21 @@ public sealed record Ma2PushOutcome<T>
 /// </summary>
 public static class Ma2PushRequestBuilder
 {
-    /// <summary>The target's persisted name when set, else the clip's resolved
-    /// name sanitised to ASCII (#686).</summary>
+    /// <summary>The target's persisted name when usable, else one derived from the clip's
+    /// resolved name (#686).</summary>
     public static string ResolvedSequenceName(MediaItem item, Ma2PushTarget target) =>
-        target.SequenceName ?? Ma2Name.Sanitize(item.ResolvedName, target.SequenceSlot);
+        Ma2Name.SequenceName(target.SequenceName, item.ResolvedName, target.SequenceSlot);
+
+    /// <summary>The cues a push sends: type-filtered copies with names and notes that
+    /// grandMA2 accepts and shows (#908).</summary>
+    internal static List<Cue> SentCues(MediaItem item, Ma2PushTarget target) =>
+        Ma2CueTypeFilter.Cues(item.Cues, target.IncludedTypeIds).Select(cue =>
+        {
+            var sent = cue.DeepClone();
+            sent.Name = Ma2Name.CueText(cue.Name);
+            sent.Notes = Ma2Name.Note(cue.Notes);
+            return sent;
+        }).ToList();
 
     /// <summary>The FTP-era XML plan (retained for the plugin export).</summary>
     public static Ma2PushOutcome<Ma2PushPlan> Outcome(
@@ -52,7 +63,7 @@ public static class Ma2PushRequestBuilder
         string showfile,
         string datetime)
     {
-        var cues = Ma2CueTypeFilter.Cues(item.Cues, target.IncludedTypeIds);
+        var cues = SentCues(item, target);
         var issues = Ma2PushPreflight.Validate(cues);
         if (issues.Count > 0)
         {
@@ -76,7 +87,7 @@ public static class Ma2PushRequestBuilder
     /// <summary>Approach A (#683): the telnet command list (no XML, no FTP).</summary>
     public static Ma2PushOutcome<IReadOnlyList<string>> CommandOutcome(MediaItem item, Ma2PushTarget target, SmpteFramerate framerate)
     {
-        var cues = Ma2CueTypeFilter.Cues(item.Cues, target.IncludedTypeIds);
+        var cues = SentCues(item, target);
         var issues = Ma2PushPreflight.Validate(cues);
         if (issues.Count > 0)
         {
@@ -96,7 +107,8 @@ public static class Ma2PushRequestBuilder
     {
         var outcome = Outcome(item, target, framerate, "OnlyCue", datetime);
         return outcome.Ready is { } plan
-            ? Ma2PushOutcome<Ma2PluginBundle>.ReadyWith(Ma2PluginGenerator.Bundle(plan, item.ResolvedName, datetime))
+            ? Ma2PushOutcome<Ma2PluginBundle>.ReadyWith(Ma2PluginGenerator.Bundle(
+                plan, Ma2Name.PluginName(ResolvedSequenceName(item, target), target.SequenceSlot), datetime))
             : Ma2PushOutcome<Ma2PluginBundle>.Blocked(outcome.Issues);
     }
 }
@@ -139,7 +151,7 @@ public static class Ma2BatchPushPlan
                 continue;
             }
 
-            var cues = Ma2CueTypeFilter.Cues(item.Cues, selection.Target.IncludedTypeIds);
+            var cues = Ma2PushRequestBuilder.SentCues(item, selection.Target);
             if (cues.Count == 0)
             {
                 continue;

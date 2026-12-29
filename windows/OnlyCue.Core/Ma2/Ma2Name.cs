@@ -4,49 +4,79 @@ using System.Text;
 namespace OnlyCue.Core.Ma2;
 
 /// <summary>
-/// Sanitises a clip name into a grandMA2-safe sequence name (#686). Mirrors
-/// Swift <c>MA2Name</c> (<c>OnlyCue/MA2/MA2Name.swift</c>).
+/// The names a push may send: only characters that grandMA2 accepts and can show, as
+/// tested on onPC (#908; the table is in
+/// <c>docs/superpowers/specs/2026-07-20-ma2-push-ux-refinements-design.md</c>, Item 2).
+/// Swift's <c>MA2Name</c> (<c>OnlyCue/MA2/MA2Name.swift</c>) follows in #954.
 /// </summary>
 public static class Ma2Name
 {
-    private static readonly char[] Separators = [' ', '\t'];
+    /// <summary>End the command early (Error #3).</summary>
+    private const string NotInCommands = "\\^|";
 
-    /// <summary>
-    /// ASCII printable only, embedded double quotes stripped, whitespace runs
-    /// collapsed; falls back to <c>OnlyCue &lt;slot&gt;</c> when nothing usable
-    /// survives (e.g. an all-CJK name).
-    /// </summary>
-    /// <remarks>
-    /// Swift filters <b>unicode scalars</b>, so a non-BMP character such as 🎵 is
-    /// dropped whole. Iterating <c>char</c> here would instead walk UTF-16 code
-    /// units and split that surrogate pair into two halves — which, because this
-    /// filter admits nothing but ASCII, are rejected exactly as the whole scalar
-    /// was. Fuzzing the two forms over 400k strings (lone surrogates included)
-    /// found <b>zero</b> divergences, so the choice is not observable today and
-    /// the golden vectors cannot pin it.
-    ///
-    /// It stays scalar-level regardless, because that equivalence is a property of
-    /// the current filter and not of the code: widen the kept range past ASCII and
-    /// <c>char</c> iteration would begin emitting broken halves of astral
-    /// characters while Swift went on dropping them whole.
-    /// </remarks>
-    public static string Sanitize(string raw, int fallbackSlot)
+    /// <summary>Also rejected by <c>Label</c> (Error #13).</summary>
+    private const string NotInLabels = NotInCommands + "!$&,;?[]{}~";
+
+    /// <summary>Accepted in labels, but not in Windows file names.</summary>
+    private const string NotInFileNames = NotInLabels + "*<>";
+
+    public static string Fallback(int slot) => $"OnlyCue {slot.ToString(CultureInfo.InvariantCulture)}";
+
+    /// <summary>The sequence name derived from a song's name (#686): ASCII only, or
+    /// <see cref="Fallback"/> when nothing usable is left, as with an all-Chinese name.</summary>
+    public static string Sanitize(string raw, int fallbackSlot) =>
+        Clean(raw, NotInLabels, keepAccents: false) is { Length: > 0 } name ? name : Fallback(fallbackSlot);
+
+    /// <summary>What is left of a name the user typed, or <c>null</c>.</summary>
+    public static string? Typed(string? raw) =>
+        Clean(raw ?? string.Empty, NotInLabels, keepAccents: true) is { Length: > 0 } name ? name : null;
+
+    /// <summary>The name a push sends for a song: the typed one when usable, else the
+    /// song's own.</summary>
+    public static string SequenceName(string? typed, string songName, int slot) => Typed(typed) ?? Sanitize(songName, slot);
+
+    /// <summary>The plugin is also a pair of files.</summary>
+    public static string PluginName(string sequenceName, int slot) =>
+        Clean(sequenceName, NotInFileNames, keepAccents: true) is { Length: > 0 } name ? name : Fallback(slot);
+
+    /// <summary>A cue name. Empty when nothing usable is left: the console then shows
+    /// <c>Cue &lt;n&gt;</c>, where Chinese would be a blank.</summary>
+    public static string CueText(string raw) => Clean(raw, NotInCommands, keepAccents: true);
+
+    /// <summary>A cue's notes, line by line.</summary>
+    public static string Note(string raw) => string.Join(
+        '\n', raw.Split(['\r', '\n']).Select(CueText).Where(line => line.Length > 0));
+
+    /// <summary>Removes what the console shows as blank, turns <paramref name="rejected"/>
+    /// characters into spaces and collapses those. If that leaves only punctuation, such as
+    /// the brackets around a Chinese word, nothing is left.</summary>
+    /// <remarks>Works on scalars, as Swift does, so an emoji is dropped whole.</remarks>
+    private static string Clean(string raw, string rejected, bool keepAccents)
     {
-        var asciiPrintable = new StringBuilder(raw.Length);
+        var kept = new StringBuilder(raw.Length);
+        var changed = false;
         foreach (var rune in raw.EnumerateRunes())
         {
-            if (rune.IsAscii && rune.Value >= 0x20 && rune.Value != 0x22)  // 0x22 = "
+            if (Rune.IsWhiteSpace(rune))
             {
-                asciiPrintable.Append((char)rune.Value);
+                kept.Append(' ');
+            }
+            else if (rune.IsAscii && rejected.Contains((char)rune.Value, StringComparison.Ordinal))
+            {
+                kept.Append(' ');
+                changed = true;
+            }
+            else if (rune.Value is > 0x20 and < 0x7F and not '"' || (keepAccents && rune.Value is >= 0xC0 and <= 0xFF))
+            {
+                kept.Append((char)rune.Value);
+            }
+            else
+            {
+                changed = true;
             }
         }
 
-        var collapsed = string.Join(
-            ' ',
-            asciiPrintable.ToString().Split(Separators, StringSplitOptions.RemoveEmptyEntries));
-
-        return collapsed.Length == 0
-            ? $"OnlyCue {fallbackSlot.ToString(CultureInfo.InvariantCulture)}"
-            : collapsed;
+        var name = string.Join(' ', kept.ToString().Split(' ', StringSplitOptions.RemoveEmptyEntries));
+        return changed && !name.Any(char.IsLetterOrDigit) ? string.Empty : name;
     }
 }
