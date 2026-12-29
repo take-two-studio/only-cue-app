@@ -62,4 +62,28 @@ extension LTCAudioOutput {
     static func buffersToSchedule(outstanding: Int, target: Int) -> Int {
         max(0, target - max(0, outstanding))
     }
+
+    /// Plays the music in `ring` on the given channels of `format` and silence on the
+    /// others. The device pulls it as it needs it, so the music is not queued behind
+    /// LTC, and none is left over when the song ends (#967). Channels out of range
+    /// clamp into bounds, as in `makeBuffer`.
+    nonisolated static func programSource(
+        _ ring: ProgramAudioRingBuffer, format: AVAudioFormat, left: [Int], right: [Int]
+    ) -> AVAudioSourceNode {
+        let lastChannel = Int(format.channelCount) - 1
+        let left = left.map { min(max(0, $0), lastChannel) }
+        let right = right.map { min(max(0, $0), lastChannel) }
+        // Runs on the audio thread.
+        return AVAudioSourceNode(format: format) { _, _, frameCount, bufferList in
+            let channels = UnsafeMutableAudioBufferListPointer(bufferList)
+            for channel in channels {
+                if let data = channel.mData { memset(data, 0, Int(channel.mDataByteSize)) }
+            }
+            ring.drain(frameCount: Int(frameCount)) { frame, leftSample, rightSample in
+                for index in left { channels[index].mData?.assumingMemoryBound(to: Float.self)[frame] = leftSample }
+                for index in right { channels[index].mData?.assumingMemoryBound(to: Float.self)[frame] = rightSample }
+            }
+            return noErr
+        }
+    }
 }
