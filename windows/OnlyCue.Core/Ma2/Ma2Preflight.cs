@@ -6,8 +6,8 @@ namespace OnlyCue.Core.Ma2;
 
 /// <summary>
 /// Pre-flight validation for a grandMA2 push (#683): after the cue-type filter,
-/// every cue must carry a unique, non-null cue number — no renumbering; offending
-/// cues are named and the push is blocked. Mirrors Swift <c>MA2PushPreflight</c>
+/// every cue must carry a unique, non-null cue number; offending cues are named and
+/// the push is blocked. The callers fill in missing numbers first (#763, #917). Mirrors Swift <c>MA2PushPreflight</c>
 /// (<c>OnlyCue/MA2/MA2PushPreflight.swift</c>).
 /// </summary>
 /// <remarks>Swift's <c>Cue</c> is a value type compared by value; here issues

@@ -89,22 +89,29 @@ public abstract partial class Ma2TargetSheetViewModel : ObservableObject
         };
     }
 
+    private IReadOnlyDictionary<Guid, double> _sentNumbers = new Dictionary<Guid, double>();
+
+    /// <summary>None in Show mode, where cues are read-only: the pre-flight then reports them.</summary>
+    private IReadOnlyDictionary<Guid, double> MissingNumbers() =>
+        Document.IsShowMode ? new Dictionary<Guid, double>() : CueNumberAutoFill.Assignments(Item.Cues);
+
     /// <summary>Says how many cues get a number (#917); <c>null</c> when none do.</summary>
-    public string? AutoNumberNote => CueNumberAutoFill.Assignments(Item.Cues).Count is > 0 and var count
-        ? L.F("%lld cues without a number will be numbered.", count)
+    public string? AutoNumberNote => MissingNumbers().Count is > 0 and var count
+        ? L.F("%lld cue(s) without a number will be numbered.", count)
         : null;
 
     /// <summary>The song as it is sent: missing numbers filled in, on a copy.</summary>
     protected MediaItem NumberedItem()
     {
+        _sentNumbers = MissingNumbers();
         var item = Item.DeepClone();
-        item.Cues = CueNumberAutoFill.Filled(Item.Cues);
+        item.Cues = CueNumberAutoFill.Filled(Item.Cues, _sentNumbers);
         return item;
     }
 
-    /// <summary>Writes the filled-in numbers to the document, as one undo step. Call it only
-    /// once the user has confirmed.</summary>
-    protected void SaveNumbers() => CueCommands.AutoFillCueNumbers(Item.Id, Document.Document, Document.Undo);
+    /// <summary>Writes the numbers of the last <see cref="NumberedItem"/> to the document, as
+    /// one undo step. Call it only once the user has confirmed.</summary>
+    protected void SaveNumbers() => CueCommands.FillCueNumbers(_sentNumbers, Item.Id, Document.Document, Document.Undo);
 
     public bool IsTargetValid => CurrentTarget().IsValid;
 
