@@ -33,10 +33,11 @@ final class LTCStripAlignmentUITests: OnlyCueUITestCase {
         // At this mid-track cue the waveform's time-label is centered on its
         // playhead line, so `playheadOverlay.midX` is the waveform playhead's x;
         // `ltcStripPlayhead` is the 1pt LTC line. Aligned tracks ⇒ equal x.
-        print("WAVEFORM midX: \(waveform.frame.midX)  LTC midX: \(ltc.frame.midX)")
+        let (waveformX, ltcX) = (waveform.settledFrame().midX, ltc.settledFrame().midX)
+        print("WAVEFORM midX: \(waveformX)  LTC midX: \(ltcX)")
         XCTAssertEqual(
-            ltc.settledFrame().midX,
-            waveform.settledFrame().midX,
+            ltcX,
+            waveformX,
             accuracy: 2.0,
             "the LTC playhead must be collinear with the waveform playhead"
         )
@@ -80,10 +81,11 @@ final class LTCStripAlignmentUITests: OnlyCueUITestCase {
         XCTAssertTrue(waveform.appears(within: 5), "the waveform playhead renders")
         XCTAssertTrue(ltc.appears(within: 5), "the LTC strip playhead renders")
 
-        print("ZOOMED WAVEFORM midX: \(waveform.frame.midX)  LTC midX: \(ltc.frame.midX)")
+        let (waveformX, ltcX) = (waveform.settledFrame().midX, ltc.settledFrame().midX)
+        print("ZOOMED WAVEFORM midX: \(waveformX)  LTC midX: \(ltcX)")
         XCTAssertEqual(
-            ltc.settledFrame().midX,
-            waveform.settledFrame().midX,
+            ltcX,
+            waveformX,
             accuracy: 2.0,
             "the LTC playhead must stay collinear with the waveform playhead when zoomed"
         )

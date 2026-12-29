@@ -40,8 +40,12 @@ final class CueGroupDragUITests: OnlyCueUITestCase {
         let app = launchWithSeed(.threeCuesAt1And3And6)
 
         XCTAssertTrue(waitUntil(within: 15) { Self.sortedMarkers(in: app).count >= 3 }, "the cue markers should appear")
-        XCTAssertTrue(waitUntil(within: 5) { Self.sortedCueRows(in: app).count == 3 }, "the cue rows should appear")
-        let rows = Self.sortedCueRows(in: app)
+        var rows: [XCUIElement] = []
+        _ = waitUntil(within: 5) {
+            rows = Self.sortedCueRows(in: app)
+            return rows.count == 3
+        }
+        XCTAssertEqual(rows.count, 3)
 
         // The mere fact that `clickRow` returns without throwing a hit-test
         // error is the #264 contract. SwiftUI List's `isSelected` doesn't

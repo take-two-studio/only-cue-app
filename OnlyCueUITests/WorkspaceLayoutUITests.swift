@@ -48,7 +48,7 @@ final class WorkspaceLayoutUITests: OnlyCueUITestCase {
         let markers = app.descendants(matching: .any)
             .matching(NSPredicate(format: "identifier BEGINSWITH 'cueMarker-'"))
         XCTAssertTrue(markers.firstMatch.appears(within: 15))
-        XCTAssertTrue(waitUntil(within: 5) { markers.count == 3 })
+        XCTAssertTrue(waitUntil(within: 5) { markers.count == 3 }, "3 markers expected, got \(markers.count)")
 
         app.typeKey("i", modifierFlags: [.command, .option])
         XCTAssertTrue(element(app, "cueListPane").disappears(within: 5))
@@ -56,7 +56,7 @@ final class WorkspaceLayoutUITests: OnlyCueUITestCase {
         app.menuBars.menuBarItems["Cue"].click()
         app.menuItems["Duplicate at Playhead"].click()
 
-        XCTAssertTrue(waitUntil(within: 5) { markers.count == 4 })
+        XCTAssertTrue(waitUntil(within: 5) { markers.count == 4 }, "4 markers expected, got \(markers.count)")
     }
 
     /// Scenario: Resizing the waveform
@@ -147,7 +147,8 @@ extension WorkspaceLayoutUITests {
 
         XCTAssertTrue(cues.disappears(within: 5), "Media should now cover the cue list")
         XCTAssertTrue(media.exists)
-        XCTAssertTrue(waitUntil(within: 5) { waveform.frame.width > widthBefore }, "the waveform takes the space Media left")
+        _ = waitUntil(within: 5) { waveform.frame.width > widthBefore }
+        XCTAssertGreaterThan(waveform.settledFrame().width, widthBefore, "the waveform takes the space Media left")
 
         element(app, "moduleHeader-cues").click()
         XCTAssertTrue(cues.appears(within: 5))
@@ -200,7 +201,7 @@ extension WorkspaceLayoutUITests {
         let window = app.windows.firstMatch
         XCTAssertTrue(
             waitUntil(within: 5) { abs(waveform.frame.width - window.frame.width) <= 2 },
-            "the waveform should span the window"
+            "the waveform should span the window: \(waveform.frame.width) of \(window.frame.width)"
         )
 
         chooseWorkspaceItem("Default", in: app)
