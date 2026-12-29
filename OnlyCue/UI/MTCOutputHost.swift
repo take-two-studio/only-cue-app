@@ -58,7 +58,10 @@ private struct MTCOutputHost: ViewModifier {
             .onChange(of: document.model.activeItem?.id) { _, _ in
                 refresh(playing: engine.isPlaying)
             }
-            .onChange(of: engine.loadedItem) { _, _ in
+            .onChange(of: engine.loadedItem) { previous, _ in
+                // Not for the first song: opening a document must not move a console
+                // that follows another window (#965).
+                guard previous != nil else { return }
                 refresh(playing: engine.isPlaying)
             }
             .onDisappear { output.stop() }
