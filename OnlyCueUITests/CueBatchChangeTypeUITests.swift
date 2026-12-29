@@ -21,11 +21,11 @@ final class CueBatchChangeTypeUITests: OnlyCueUITestCase {
         // `setListActI` titles its window "Set List — Act I" (not the `seed-`
         // prefix `waitForSeedWindow` matches), so wait on the pane instead.
         let pane = app.descendants(matching: .any).matching(identifier: "cueListPane").firstMatch
-        XCTAssertTrue(pane.waitForExistence(timeout: 15), "Set List seed should mount the cue list pane.")
+        XCTAssertTrue(pane.appears(within: 15), "Set List seed should mount the cue list pane.")
 
         let rows = app.descendants(matching: .any)
             .matching(NSPredicate(format: "identifier BEGINSWITH 'cueRow-'"))
-        XCTAssertTrue(rows.element(boundBy: 1).waitForExistence(timeout: 15),
+        XCTAssertTrue(rows.element(boundBy: 1).appears(within: 15),
                       "Set List seed should display multiple cue rows.")
 
         // Select the first two rows: click the first, extend by one with Shift.
@@ -40,14 +40,14 @@ final class CueBatchChangeTypeUITests: OnlyCueUITestCase {
         // The Change Type menu is present with two rows selected (the inline
         // Picker path renders for a multi-selection).
         let changeType = app.menuItems["cueRowContextChangeType"]
-        XCTAssertTrue(changeType.waitForExistence(timeout: 3),
+        XCTAssertTrue(changeType.appears(within: 3),
                       "Right-click on a multi-cue selection must reveal 'Change Type ▸'.")
 
         // Opening it lists the full type palette — "Coral" (type 5) is one of
         // the six seeded types. This is the reliable surface check; the retype
         // behavior itself is covered by CueCommandsSetTypeForSelectedTests.
         changeType.click()
-        XCTAssertTrue(app.menuItems["Coral"].waitForExistence(timeout: 3),
+        XCTAssertTrue(app.menuItems["Coral"].appears(within: 3),
                       "The Change Type picker should list the project's cue types.")
         app.typeKey(.escape, modifierFlags: [])
     }

@@ -11,7 +11,7 @@ final class TransportControlsUITests: OnlyCueUITestCase {
     func test_transport_showsItsControls_atTheBottom_andPlays() throws {
         let app = launchApp(seed: .threeCuesAt1And3And6)
         let play = app.buttons["transportPlayPause"]
-        XCTAssertTrue(play.waitForExistence(timeout: 15), "play/pause control should render when media is loaded")
+        XCTAssertTrue(play.appears(within: 15), "play/pause control should render when media is loaded")
 
         XCTContext.runActivity(named: "Every control is there") { _ in
             XCTAssertTrue(app.buttons["transportPrevCue"].exists, "previous-cue control missing")
@@ -28,7 +28,7 @@ final class TransportControlsUITests: OnlyCueUITestCase {
         XCTContext.runActivity(named: "The transport is at the bottom") { _ in
             let transport = app.descendants(matching: .any)
                 .matching(identifier: "transportControls").firstMatch
-            XCTAssertTrue(transport.waitForExistence(timeout: 15), "transport bar should render")
+            XCTAssertTrue(transport.appears(within: 15), "transport bar should render")
             let gapBelow = app.windows.firstMatch.frame.maxY - transport.frame.maxY
             XCTAssertLessThan(
                 gapBelow,

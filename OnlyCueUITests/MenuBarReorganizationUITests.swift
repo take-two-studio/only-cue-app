@@ -99,10 +99,10 @@ final class MenuBarReorganizationUITests: OnlyCueUITestCase {
     private func inMenu(_ title: String, of app: XCUIApplication, check: (XCUIElement) -> Void) {
         XCTContext.runActivity(named: "\(title) menu") { _ in
             let barItem = app.menuBars.menuBarItems[title]
-            XCTAssertTrue(barItem.waitForExistence(timeout: 5))
+            XCTAssertTrue(barItem.appears(within: 5))
             barItem.click()
             let menu = barItem.menus.firstMatch
-            XCTAssertTrue(menu.waitForExistence(timeout: 3))
+            XCTAssertTrue(menu.appears(within: 3))
             check(menu)
             app.typeKey(.escape, modifierFlags: [])
         }
@@ -113,11 +113,11 @@ final class MenuBarReorganizationUITests: OnlyCueUITestCase {
         _ = try waitForSeedWindow(in: app)
 
         let viewBarItem = app.menuBars.menuBarItems["View"]
-        XCTAssertTrue(viewBarItem.waitForExistence(timeout: 5))
+        XCTAssertTrue(viewBarItem.appears(within: 5))
         viewBarItem.click()
 
         let viewMenu = viewBarItem.menus.firstMatch
-        XCTAssertTrue(viewMenu.waitForExistence(timeout: 3))
+        XCTAssertTrue(viewMenu.appears(within: 3))
 
         // Don't assume the initial state: these flags are @AppStorage-backed,
         // so they persist across runs (and are shared with the developer's
@@ -138,7 +138,7 @@ final class MenuBarReorganizationUITests: OnlyCueUITestCase {
 
         viewBarItem.click()
         let viewMenu2 = viewBarItem.menus.firstMatch
-        XCTAssertTrue(viewMenu2.waitForExistence(timeout: 3))
+        XCTAssertTrue(viewMenu2.appears(within: 3))
         XCTAssertTrue(viewMenu2.menuItems[flippedVerb].exists, "Tempo Grid verb must flip to '\(flippedVerb)'.")
         XCTAssertFalse(viewMenu2.menuItems[clickedVerb].exists)
 
@@ -159,11 +159,11 @@ final class MenuBarReorganizationUITests: OnlyCueUITestCase {
         _ = try waitForSeedWindow(in: app)
 
         let viewBarItem = app.menuBars.menuBarItems["View"]
-        XCTAssertTrue(viewBarItem.waitForExistence(timeout: 5))
+        XCTAssertTrue(viewBarItem.appears(within: 5))
         viewBarItem.click()
 
         let item = viewBarItem.menus.firstMatch.menuItems["Auto-Scroll Waveform"]
-        XCTAssertTrue(item.waitForExistence(timeout: 3), "View menu exposes the Auto-Scroll Waveform toggle")
+        XCTAssertTrue(item.appears(within: 3), "View menu exposes the Auto-Scroll Waveform toggle")
         XCTAssertTrue(item.isHittable, "the toggle is clickable")
         item.click() // toggles the persisted preference
 
@@ -171,7 +171,7 @@ final class MenuBarReorganizationUITests: OnlyCueUITestCase {
         // doesn't leak across runs) and confirm the item survives a round-trip.
         viewBarItem.click()
         let item2 = viewBarItem.menus.firstMatch.menuItems["Auto-Scroll Waveform"]
-        XCTAssertTrue(item2.waitForExistence(timeout: 3), "the toggle remains in the menu after clicking")
+        XCTAssertTrue(item2.appears(within: 3), "the toggle remains in the menu after clicking")
         item2.click()
         app.typeKey(.escape, modifierFlags: [])
     }

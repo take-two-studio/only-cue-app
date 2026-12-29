@@ -17,11 +17,11 @@ final class ShowModeUITests: OnlyCueUITestCase {
     func test_showMode_cueListReadOnly_smoke() throws {
         let app = launchApp(seed: .threeCuesAt1And3And6)
 
-        XCTAssertTrue(element(app, "cueListPane").waitForExistence(timeout: 15))
+        XCTAssertTrue(element(app, "cueListPane").appears(within: 15))
         app.menuBars.menuBarItems["View"].click()
         app.menuItems["Show Mode"].click()
         XCTAssertTrue(
-            element(app, "cueListPane").waitForExistence(timeout: 5),
+            element(app, "cueListPane").appears(within: 5),
             "the cue list stays visible in Show mode"
         )
 

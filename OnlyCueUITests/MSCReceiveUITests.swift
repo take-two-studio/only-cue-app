@@ -30,7 +30,7 @@ final class MSCReceiveUITests: OnlyCueUITestCase {
         app.typeKey("a", modifierFlags: .command)
         field.typeText("70000")
         toggle.click()
-        XCTAssertTrue(app.staticTexts["The port must be between 1 and 65535"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["The port must be between 1 and 65535"].appears(within: 5))
     }
 
     /// Scenario: The monitor opens in its own window
@@ -43,7 +43,7 @@ final class MSCReceiveUITests: OnlyCueUITestCase {
         app.menuItems["MSC Monitor…"].click()
 
         let window = app.windows["MSC Monitor"]
-        XCTAssertTrue(window.waitForExistence(timeout: 5))
+        XCTAssertTrue(window.appears(within: 5))
         XCTAssertTrue(window.staticTexts["Receiving is off — enable it in Settings → grandMA2."].exists)
         XCTAssertFalse(window.buttons["mscMonitorClear"].isEnabled)
     }
@@ -57,10 +57,10 @@ final class MSCReceiveUITests: OnlyCueUITestCase {
         _ = try waitForSeedWindow(in: app)
         app.menuBars.menuBarItems["Tools"].click()
         app.menuItems["MSC Monitor…"].click()
-        XCTAssertTrue(app.windows["MSC Monitor"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.windows["MSC Monitor"].appears(within: 5))
 
         app.typeKey("m", modifierFlags: [.command, .option])
-        XCTAssertTrue(app.descendants(matching: .any)["miniPlayerBar"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["miniPlayerBar"].appears(within: 5))
     }
 
     /// Opens Settings → grandMA2 and returns the receive switch.
@@ -70,7 +70,7 @@ final class MSCReceiveUITests: OnlyCueUITestCase {
         let tab = app.radioButtons["grandMA2"].exists ? app.radioButtons["grandMA2"] : app.buttons["grandMA2"]
         tab.click()
         let toggle = app.descendants(matching: .any)["mscEnableToggle"].firstMatch
-        XCTAssertTrue(toggle.waitForExistence(timeout: 5))
+        XCTAssertTrue(toggle.appears(within: 5))
         return toggle
     }
 }

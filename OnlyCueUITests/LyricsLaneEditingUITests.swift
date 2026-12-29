@@ -13,13 +13,13 @@ final class LyricsLaneEditingUITests: OnlyCueUITestCase {
         let app = launchApp(seed: .lyricsWithPlacedLines)
 
         let switcher = app.descendants(matching: .any).matching(identifier: "editorModeSwitcher").firstMatch
-        XCTAssertTrue(switcher.waitForExistence(timeout: 15))
+        XCTAssertTrue(switcher.appears(within: 15))
         let lyricSegment = app.descendants(matching: .any).matching(identifier: "editorModeSegment-lyric").firstMatch
-        XCTAssertTrue(lyricSegment.waitForExistence(timeout: 5))
+        XCTAssertTrue(lyricSegment.appears(within: 5))
         lyricSegment.click()
 
         let lane = app.descendants(matching: .any).matching(identifier: "lyricsLane").firstMatch
-        XCTAssertTrue(lane.waitForExistence(timeout: 5), "the lyric lane should be present in Lyric mode")
+        XCTAssertTrue(lane.appears(within: 5), "the lyric lane should be present in Lyric mode")
 
         let shot = app.windows.firstMatch.screenshot()
         let attachment = XCTAttachment(screenshot: shot)

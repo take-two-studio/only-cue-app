@@ -14,11 +14,11 @@ final class PlayheadClockHeaderUITests: OnlyCueUITestCase {
         // query returns the container (whose .label is empty), not the Text.
         let clock = window.descendants(matching: .staticText)
             .matching(identifier: "playheadClock").firstMatch
-        XCTAssertTrue(clock.waitForExistence(timeout: 15))
+        XCTAssertTrue(clock.appears(within: 15))
         let firstRow = window.descendants(matching: .any)
             .matching(NSPredicate(format: "identifier BEGINSWITH 'cueRow-'"))
             .firstMatch
-        XCTAssertTrue(firstRow.waitForExistence(timeout: 15), "First cue row should appear")
+        XCTAssertTrue(firstRow.appears(within: 15), "First cue row should appear")
 
         XCTContext.runActivity(named: "The clock sits above the list") { _ in
             // Small tolerance for sub-pixel rendering and divider spacing.
@@ -41,7 +41,7 @@ final class PlayheadClockHeaderUITests: OnlyCueUITestCase {
         XCTContext.runActivity(named: "The clock stays when a cue is selected") { _ in
             firstRow.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.5)).click()
             XCTAssertTrue(
-                clock.waitForExistence(timeout: 5),
+                clock.appears(within: 5),
                 "playheadClock should remain visible when a cue is selected."
             )
         }

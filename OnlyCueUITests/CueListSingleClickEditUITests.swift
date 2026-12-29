@@ -16,19 +16,19 @@ final class CueListSingleClickEditUITests: OnlyCueUITestCase {
         try waitForCueList(in: app)
 
         let readout = app.staticTexts["currentTimeReadout"]
-        XCTAssertTrue(readout.waitForExistence(timeout: 15), "the transport readout must be present")
+        XCTAssertTrue(readout.appears(within: 15), "the transport readout must be present")
         let timeBeforeEdit = Self.timecode(of: readout)
         XCTAssertFalse(timeBeforeEdit.isEmpty, "the readout must report a timecode to compare against")
 
         let name = app.staticTexts["Lights Up"]
-        XCTAssertTrue(name.waitForExistence(timeout: 10), "the seeded cue name must be present")
+        XCTAssertTrue(name.appears(within: 10), "the seeded cue name must be present")
 
         // One click — not two. This is the whole point of #786.
         name.click()
 
         let field = app.textFields.firstMatch
         XCTAssertTrue(
-            field.waitForExistence(timeout: 3),
+            field.appears(within: 3),
             "a single click on the Name cell must open its text field"
         )
 
@@ -36,7 +36,7 @@ final class CueListSingleClickEditUITests: OnlyCueUITestCase {
         app.typeText("Rehearsal\r")
 
         XCTAssertTrue(
-            app.staticTexts["Rehearsal"].waitForExistence(timeout: 5),
+            app.staticTexts["Rehearsal"].appears(within: 5),
             "committing the edit must rename the cue"
         )
         XCTAssertTrue(
@@ -60,24 +60,24 @@ final class CueListSingleClickEditUITests: OnlyCueUITestCase {
         try waitForCueList(in: app)
 
         let name = app.staticTexts["Lights Up"]
-        XCTAssertTrue(name.waitForExistence(timeout: 10), "the seeded cue name must be present")
+        XCTAssertTrue(name.appears(within: 10), "the seeded cue name must be present")
 
         name.click()
         XCTAssertTrue(
-            app.textFields.firstMatch.waitForExistence(timeout: 3),
+            app.textFields.firstMatch.appears(within: 3),
             "a single click on the Name cell must open its text field"
         )
         app.typeKey("a", modifierFlags: .command)
         app.typeText("Rehearsal\r")
         XCTAssertTrue(
-            app.staticTexts["Rehearsal"].waitForExistence(timeout: 5),
+            app.staticTexts["Rehearsal"].appears(within: 5),
             "committing the edit must rename the cue"
         )
 
         app.typeKey("z", modifierFlags: .command)
 
         XCTAssertTrue(
-            app.staticTexts["Lights Up"].waitForExistence(timeout: 5),
+            app.staticTexts["Lights Up"].appears(within: 5),
             "one Cmd-Z must restore the original name — a second undo entry means the rename committed twice"
         )
     }
@@ -89,8 +89,8 @@ final class CueListSingleClickEditUITests: OnlyCueUITestCase {
         try waitForCueList(in: app)
 
         let readout = app.staticTexts["currentTimeReadout"]
-        XCTAssertTrue(readout.waitForExistence(timeout: 15), "the transport readout must be present")
-        let timeBeforeClick = Self.timecode(of: readout)
+        XCTAssertTrue(readout.appears(within: 15), "the transport readout must be present")
+        XCTAssertFalse(Self.timecode(of: readout).contains("18"), "the playhead must start elsewhere")
 
         // Cues are time-sorted, so the first stripe belongs to "Lights Up" at
         // 18s. The stripe carries no identifier of its own — the row's
@@ -100,19 +100,13 @@ final class CueListSingleClickEditUITests: OnlyCueUITestCase {
         let stripe = app.buttons
             .matching(NSPredicate(format: "identifier BEGINSWITH 'cueRow-'"))
             .firstMatch
-        XCTAssertTrue(stripe.waitForExistence(timeout: 10), "the cue-type stripe must be present")
+        XCTAssertTrue(stripe.appears(within: 10), "the cue-type stripe must be present")
 
         stripe.click()
 
-        let seeked = NSPredicate(format: "value != %@", timeBeforeClick)
-        expectation(for: seeked, evaluatedWith: readout)
-        waitForExpectations(timeout: 5) { error in
-            XCTAssertNil(error, "clicking the colour stripe must seek the playhead")
-        }
-        let timeAfterClick = Self.timecode(of: readout)
         XCTAssertTrue(
-            timeAfterClick.contains("18"),
-            "the playhead must land on the cue's 18s mark, got \(timeAfterClick)"
+            waitUntil(within: 5) { Self.timecode(of: readout).contains("18") },
+            "clicking the colour stripe must seek the playhead to the cue's 18s mark, got \(Self.timecode(of: readout))"
         )
 
         XCTAssertTrue(
@@ -144,24 +138,23 @@ final class CueListSingleClickEditUITests: OnlyCueUITestCase {
         try waitForCueList(in: app)
 
         let readout = app.staticTexts["currentTimeReadout"]
-        XCTAssertTrue(readout.waitForExistence(timeout: 15), "the transport readout must be present")
+        XCTAssertTrue(readout.appears(within: 15), "the transport readout must be present")
 
         // The stripes inherit `cueRow-<id>`; cues are time-sorted, so index 0 is
         // "Lights Up" (18s) and index 2 is "Chorus Hit" (165s).
         let stripes = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'cueRow-'"))
         XCTAssertTrue(
-            stripes.element(boundBy: 2).waitForExistence(timeout: 15),
+            stripes.element(boundBy: 2).appears(within: 15),
             "the Set List seed must display at least three cue rows"
         )
 
         // The plain click sets the anchor — and seeks, which is how we know the
         // click landed on the stripe at all.
         stripes.element(boundBy: 0).click()
-        let seeked = NSPredicate(format: "value CONTAINS '18'")
-        expectation(for: seeked, evaluatedWith: readout)
-        waitForExpectations(timeout: 5) { error in
-            XCTAssertNil(error, "the anchoring click must seek to the first cue's 18s mark")
-        }
+        XCTAssertTrue(
+            waitUntil(within: 5) { Self.timecode(of: readout).contains("18") },
+            "the anchoring click must seek to the first cue's 18s mark"
+        )
         let timeAtAnchor = Self.timecode(of: readout)
 
         // `performWithKeyModifiers` pushes ⇧ as global state, which is what the
@@ -170,9 +163,8 @@ final class CueListSingleClickEditUITests: OnlyCueUITestCase {
             stripes.element(boundBy: 2).click()
         }
 
-        XCTAssertEqual(
-            Self.timecode(of: readout),
-            timeAtAnchor,
+        XCTAssertTrue(
+            holds(for: 1) { Self.timecode(of: readout) == timeAtAnchor },
             "a ⇧-click extends the selection and must not seek — a jump to 165s means ⇧ was dropped"
         )
 
@@ -185,7 +177,7 @@ final class CueListSingleClickEditUITests: OnlyCueUITestCase {
         )
         let renumber = app.menuItems["cueRowContextRenumberSelected"]
         XCTAssertTrue(
-            renumber.waitForExistence(timeout: 3),
+            renumber.appears(within: 3),
             "'Renumber Selected…' is gated on two or more selected cues — one row means the range never happened"
         )
         renumber.click()
@@ -193,7 +185,7 @@ final class CueListSingleClickEditUITests: OnlyCueUITestCase {
         // The sheet titles itself "Renumber N Cues", which is localized — read
         // the digits out rather than matching the English string.
         let sheet = app.descendants(matching: .any).matching(identifier: "renumberCuesSheet").firstMatch
-        XCTAssertTrue(sheet.waitForExistence(timeout: 5), "'Renumber Selected…' must open the renumber sheet")
+        XCTAssertTrue(sheet.appears(within: 5), "'Renumber Selected…' must open the renumber sheet")
         let selectedCount = (sheet.value as? String ?? "").filter(\.isNumber)
         XCTAssertEqual(
             selectedCount,
@@ -208,7 +200,7 @@ final class CueListSingleClickEditUITests: OnlyCueUITestCase {
     /// `seed-` prefix `waitForSeedWindow` matches, so wait on the pane instead.
     private func waitForCueList(in app: XCUIApplication) throws {
         let pane = app.descendants(matching: .any).matching(identifier: "cueListPane").firstMatch
-        XCTAssertTrue(pane.waitForExistence(timeout: 15), "the Set List seed must mount the cue list pane")
+        XCTAssertTrue(pane.appears(within: 15), "the Set List seed must mount the cue list pane")
     }
 
     /// A SwiftUI `Text` publishes its string as the AX *value*, not the label —

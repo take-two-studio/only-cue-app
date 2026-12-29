@@ -21,7 +21,7 @@ final class MIDISettingsScreenshotTests: XCTestCase {
         app.launch()
         app.typeKey("n", modifierFlags: .command)
         XCTAssertTrue(
-            app.buttons["importMediaButton"].waitForExistence(timeout: 15),
+            app.buttons["importMediaButton"].appears(within: 15),
             "a document window should open within 15 seconds"
         )
 
@@ -31,9 +31,9 @@ final class MIDISettingsScreenshotTests: XCTestCase {
         )
 
         let midiTab = app.radioButtons["MIDI"].exists ? app.radioButtons["MIDI"] : app.buttons["MIDI"]
-        if midiTab.waitForExistence(timeout: 3) {
+        if midiTab.appears(within: 3) {
             midiTab.click()
-            _ = app.popUpButtons["midiDevicePicker"].waitForExistence(timeout: 3)
+            _ = app.popUpButtons["midiDevicePicker"].appears(within: 3)
         }
 
         Thread.sleep(forTimeInterval: 0.9)

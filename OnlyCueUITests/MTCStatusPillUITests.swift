@@ -21,9 +21,9 @@ final class MTCStatusPillUITests: OnlyCueUITestCase {
 
         let clock = window.descendants(matching: .staticText)
             .matching(identifier: "playheadClock").firstMatch
-        XCTAssertTrue(clock.waitForExistence(timeout: 15), "playheadClock must exist")
+        XCTAssertTrue(clock.appears(within: 15), "playheadClock must exist")
 
         let pill = window.descendants(matching: .any).matching(identifier: "mtcPill").firstMatch
-        XCTAssertTrue(pill.waitForExistence(timeout: 10), "the MTC pill must appear when MTC output is on")
+        XCTAssertTrue(pill.appears(within: 10), "the MTC pill must appear when MTC output is on")
     }
 }

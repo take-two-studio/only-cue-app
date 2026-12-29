@@ -30,7 +30,7 @@ final class ShowGoTypePickerUITests: OnlyCueUITestCase {
     func test_picker_onlyVisibleInShowMode() throws {
         let app = launchApp(seed: .setListActI)
 
-        XCTAssertTrue(element(app, "cueListPane").waitForExistence(timeout: 15))
+        XCTAssertTrue(element(app, "cueListPane").appears(within: 15))
         XCTAssertTrue(
             picker(app).staysAbsent(for: 1),
             "the GO-by-type picker must not appear in Cue mode"
@@ -38,7 +38,7 @@ final class ShowGoTypePickerUITests: OnlyCueUITestCase {
 
         enterShowMode(app)
         XCTAssertTrue(
-            picker(app).waitForExistence(timeout: 5),
+            picker(app).appears(within: 5),
             "the GO-by-type picker appears in Show mode"
         )
     }
@@ -49,11 +49,11 @@ final class ShowGoTypePickerUITests: OnlyCueUITestCase {
     /// Then the picker reflects "Teal" and the cue list dims other-type rows.
     func test_selectType_updatesPickerAndDimsRows() throws {
         let app = launchApp(seed: .setListActI)
-        XCTAssertTrue(element(app, "cueListPane").waitForExistence(timeout: 15))
+        XCTAssertTrue(element(app, "cueListPane").appears(within: 15))
         enterShowMode(app)
 
         let control = picker(app)
-        XCTAssertTrue(control.waitForExistence(timeout: 5))
+        XCTAssertTrue(control.appears(within: 5))
         control.click()
         app.menuItems["Teal"].click()
 

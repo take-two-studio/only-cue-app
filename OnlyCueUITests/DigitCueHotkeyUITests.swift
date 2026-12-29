@@ -17,7 +17,7 @@ final class DigitCueHotkeyUITests: OnlyCueUITestCase {
         let firstMediaRow = window.descendants(matching: .any)
             .matching(identifier: "itemRow").firstMatch
         XCTAssertTrue(
-            firstMediaRow.waitForExistence(timeout: 15),
+            firstMediaRow.appears(within: 15),
             "seeded media rows should appear in the sidebar"
         )
 
@@ -47,11 +47,11 @@ final class DigitCueHotkeyUITests: OnlyCueUITestCase {
         let app = launchApp(seed: .digitLeadingMediaTypeSelect)
         let window = try waitForSeedWindow(in: app)
         let firstMediaRow = window.descendants(matching: .any).matching(identifier: "itemRow").firstMatch
-        XCTAssertTrue(firstMediaRow.waitForExistence(timeout: 15))
+        XCTAssertTrue(firstMediaRow.appears(within: 15))
         app.typeKey("1", modifierFlags: [])
         let cueRow = window.descendants(matching: .any)
             .matching(NSPredicate(format: "identifier BEGINSWITH 'cueRow-'")).firstMatch
-        XCTAssertTrue(cueRow.waitForExistence(timeout: 5))
+        XCTAssertTrue(cueRow.appears(within: 5))
     }
 
     /// SwiftUI wraps each identified row in two AX nodes, so count distinct

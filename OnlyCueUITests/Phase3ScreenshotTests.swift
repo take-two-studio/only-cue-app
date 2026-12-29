@@ -46,7 +46,7 @@ final class Phase3ScreenshotTests: XCTestCase {
         app.typeKey("n", modifierFlags: .command)
 
         XCTAssertTrue(
-            app.buttons["importMediaButton"].waitForExistence(timeout: 15),
+            app.buttons["importMediaButton"].appears(within: 15),
             "document window should open before the first-launch sheet animates in"
         )
         Foregrounding.activateRobustly(app)
@@ -95,13 +95,13 @@ final class Phase3ScreenshotTests: XCTestCase {
         // seed, so `.rightClick()` on the text cannot pick a single match (#785).
         let row = app.descendants(matching: .any)
             .matching(NSPredicate(format: "identifier == 'itemRow'")).firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 15), "seed media row should be visible")
+        XCTAssertTrue(row.appears(within: 15), "seed media row should be visible")
         Foregrounding.activateRobustly(app)
 
         // Right-click the media row → Edit Media… menu item (stable identifier).
         row.rightClick()
         let editItem = app.menuItems["contextMenuEditMedia"]
-        if editItem.waitForExistence(timeout: 3) {
+        if editItem.appears(within: 3) {
             editItem.click()
         }
         Thread.sleep(forTimeInterval: 1.2)
@@ -129,17 +129,17 @@ final class Phase3ScreenshotTests: XCTestCase {
         app.typeKey("n", modifierFlags: .command)
 
         XCTAssertTrue(
-            app.buttons["importMediaButton"].waitForExistence(timeout: 15),
+            app.buttons["importMediaButton"].appears(within: 15),
             "document window should open within 15 seconds"
         )
 
         Foregrounding.activateRobustly(app)
 
         let menuBarItem = app.menuBars.menuBarItems[menu]
-        XCTAssertTrue(menuBarItem.waitForExistence(timeout: 5))
+        XCTAssertTrue(menuBarItem.appears(within: 5))
         menuBarItem.click()
         let menuItem = app.menuItems[item]
-        XCTAssertTrue(menuItem.waitForExistence(timeout: 5))
+        XCTAssertTrue(menuItem.appears(within: 5))
         menuItem.click()
 
         Thread.sleep(forTimeInterval: 1.5)
@@ -149,7 +149,7 @@ final class Phase3ScreenshotTests: XCTestCase {
 
     private func captureScreenshot(named name: String, window: XCUIElement? = nil) throws {
         let screenshot: XCUIScreenshot
-        if let window, window.waitForExistence(timeout: 2) {
+        if let window, window.appears(within: 2) {
             screenshot = window.screenshot()
         } else {
             screenshot = XCUIScreen.main.screenshot()

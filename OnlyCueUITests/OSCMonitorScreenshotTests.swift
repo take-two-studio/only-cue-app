@@ -40,17 +40,17 @@ final class OSCMonitorScreenshotTests: XCTestCase {
         app.typeKey("n", modifierFlags: .command)
 
         XCTAssertTrue(
-            app.buttons["importMediaButton"].waitForExistence(timeout: 15),
+            app.buttons["importMediaButton"].appears(within: 15),
             "a document window should open within 5 seconds"
         )
 
         Foregrounding.activateRobustly(app)
 
         let toolsMenu = app.menuBars.menuBarItems["Tools"]
-        XCTAssertTrue(toolsMenu.waitForExistence(timeout: 2))
+        XCTAssertTrue(toolsMenu.appears(within: 2))
         toolsMenu.click()
         let monitorItem = app.menuItems["OSC Monitor…"]
-        XCTAssertTrue(monitorItem.waitForExistence(timeout: 2))
+        XCTAssertTrue(monitorItem.appears(within: 2))
         monitorItem.click()
 
         // Fixed delay so the sheet animates in before the screenshot fires.
@@ -62,7 +62,7 @@ final class OSCMonitorScreenshotTests: XCTestCase {
 
     private func captureScreenshot(named name: String, window: XCUIElement? = nil) throws {
         let screenshot: XCUIScreenshot
-        if let window, window.waitForExistence(timeout: 2) {
+        if let window, window.appears(within: 2) {
             screenshot = window.screenshot()
         } else {
             screenshot = XCUIScreen.main.screenshot()

@@ -10,17 +10,17 @@ final class LTCStripPlayheadUITests: OnlyCueUITestCase {
         let app = launchApp(seed: .threeCuesAt1And3And6, extraArguments: ["--ui-test-ltc-enabled"])
 
         XCTAssertTrue(
-            app.buttons["transportPlayPause"].waitForExistence(timeout: 15),
+            app.buttons["transportPlayPause"].appears(within: 15),
             "transport should render for the seeded document"
         )
         let strip = app.descendants(matching: .any).matching(identifier: "ltcStrip").firstMatch
-        XCTAssertTrue(strip.waitForExistence(timeout: 5), "the LTC strip should be visible when LTC is enabled")
+        XCTAssertTrue(strip.appears(within: 5), "the LTC strip should be visible when LTC is enabled")
 
         // Play → the strip's playhead appears.
         app.buttons["transportPlayPause"].click()
         let playhead = app.descendants(matching: .any).matching(identifier: "ltcStripPlayhead").firstMatch
         XCTAssertTrue(
-            playhead.waitForExistence(timeout: 5),
+            playhead.appears(within: 5),
             "the LTC strip should show a playhead while playing"
         )
 

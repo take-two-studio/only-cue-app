@@ -16,7 +16,7 @@ final class TransportBarSMPTEGatingUITests: OnlyCueUITestCase {
 
         // Sanity: the seeded document opened and the transport rendered.
         XCTAssertTrue(
-            app.staticTexts["currentTimeReadout"].waitForExistence(timeout: 10),
+            app.staticTexts["currentTimeReadout"].appears(within: 10),
             "transport should render for the seeded document within 10s"
         )
 

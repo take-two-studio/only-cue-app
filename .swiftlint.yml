@@ -53,4 +53,19 @@ type_name:
   excluded:
     - DS
 
+custom_rules:
+  xctest_wait:
+    name: "XCTest wait"
+    included: "OnlyCueUITests/.*\\.swift"
+    regex: '\b(waitForExistence|waitForNonExistence|waitForExpectations|XCTWaiter|expectation\s*\(\s*for)\b'
+    excluded_match_kinds:
+      - comment
+      - comment.mark
+      - comment.url
+      - doccomment
+      - doccomment.field
+      - string
+    message: "XCTest checks only once a second. Use appears(within:), disappears(within:) or waitUntil(within:) from Support/Waiting.swift."
+    severity: error
+
 reporter: "xcode"

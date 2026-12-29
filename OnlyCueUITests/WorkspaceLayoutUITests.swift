@@ -16,26 +16,26 @@ final class WorkspaceLayoutUITests: OnlyCueUITestCase {
         let app = launchApp(seed: .threeCuesAt1And3And6)
 
         let cues = element(app, "module-cues")
-        XCTAssertTrue(cues.waitForExistence(timeout: 15), "the cue list should be visible on a seeded document")
+        XCTAssertTrue(cues.appears(within: 15), "the cue list should be visible on a seeded document")
         let frame = cues.frame
 
         app.typeKey("i", modifierFlags: [.command, .option])
         XCTAssertTrue(
-            waitForDisappearance(of: cues, timeout: 5),
+            cues.disappears(within: 5),
             "⌥⌘I should hide the cue list"
         )
         XCTAssertTrue(viewMenuHasItem("Show Cue List", in: app), "the menu title follows the window (#719)")
         XCTAssertTrue(viewMenuHasItem("Hide Media", in: app))
 
         app.typeKey("i", modifierFlags: [.command, .option])
-        XCTAssertTrue(cues.waitForExistence(timeout: 5), "⌥⌘I should bring the cue list back")
+        XCTAssertTrue(cues.appears(within: 5), "⌥⌘I should bring the cue list back")
         XCTAssertEqual(cues.frame, frame)
     }
 
     private func viewMenuHasItem(_ title: String, in app: XCUIApplication) -> Bool {
         app.menuBars.menuBarItems["View"].click()
         defer { app.typeKey(.escape, modifierFlags: []) }
-        return app.menuBars.menuItems[title].waitForExistence(timeout: 5)
+        return app.menuBars.menuItems[title].appears(within: 5)
     }
 
     /// Scenario: Cue shortcuts do not depend on the cue list being visible (#874)
@@ -47,17 +47,16 @@ final class WorkspaceLayoutUITests: OnlyCueUITestCase {
         let app = launchApp(seed: .threeCuesAt2And12And24)
         let markers = app.descendants(matching: .any)
             .matching(NSPredicate(format: "identifier BEGINSWITH 'cueMarker-'"))
-        XCTAssertTrue(markers.firstMatch.waitForExistence(timeout: 15))
+        XCTAssertTrue(markers.firstMatch.appears(within: 15))
         XCTAssertEqual(markers.count, 3)
 
         app.typeKey("i", modifierFlags: [.command, .option])
-        XCTAssertTrue(waitForDisappearance(of: element(app, "cueListPane"), timeout: 5))
+        XCTAssertTrue(element(app, "cueListPane").disappears(within: 5))
         markers.element(boundBy: 1).click()
         app.menuBars.menuBarItems["Cue"].click()
         app.menuItems["Duplicate at Playhead"].click()
 
-        let grew = expectation(for: NSPredicate(format: "count == 4"), evaluatedWith: markers)
-        XCTAssertEqual(XCTWaiter().wait(for: [grew], timeout: 5), .completed)
+        XCTAssertTrue(waitUntil(within: 5) { markers.count == 4 })
     }
 
     /// Scenario: Resizing the waveform
@@ -68,7 +67,7 @@ final class WorkspaceLayoutUITests: OnlyCueUITestCase {
         let app = launchApp(seed: .videoProject)
         let waveform = element(app, "module-waveform")
         let video = element(app, "module-video")
-        XCTAssertTrue(waveform.waitForExistence(timeout: 15))
+        XCTAssertTrue(waveform.appears(within: 15))
         XCTAssertTrue(video.exists)
         let before = (waveform: waveform.frame.height, video: video.frame.height)
 
@@ -88,9 +87,9 @@ final class WorkspaceLayoutUITests: OnlyCueUITestCase {
     func test_showingAModule_growsAWindowThatIsTooSmall() throws {
         let app = launchApp(seed: .threeCuesAt1And3And6)
         let media = element(app, "module-media")
-        XCTAssertTrue(media.waitForExistence(timeout: 15))
+        XCTAssertTrue(media.appears(within: 15))
         app.typeKey("s", modifierFlags: [.command, .control])
-        XCTAssertTrue(waitForDisappearance(of: media, timeout: 5))
+        XCTAssertTrue(media.disappears(within: 5))
 
         let window = app.windows.firstMatch
         let edge = window.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5))
@@ -100,7 +99,7 @@ final class WorkspaceLayoutUITests: OnlyCueUITestCase {
         XCTAssertGreaterThan(narrow, 800, "the window can't get smaller than its modules need")
 
         app.typeKey("s", modifierFlags: [.command, .control])
-        XCTAssertTrue(media.waitForExistence(timeout: 5))
+        XCTAssertTrue(media.appears(within: 5))
         XCTAssertGreaterThan(window.frame.width, narrow + 150)
         let cues = element(app, "module-cues")
         XCTAssertLessThanOrEqual(cues.frame.maxX, window.frame.maxX + 1)
@@ -112,21 +111,16 @@ final class WorkspaceLayoutUITests: OnlyCueUITestCase {
     func test_modeSwitcher_worksWithModulesHidden() throws {
         let app = launchApp(seed: .threeCuesAt1And3And6)
         let media = element(app, "module-media")
-        XCTAssertTrue(media.waitForExistence(timeout: 15))
+        XCTAssertTrue(media.appears(within: 15))
 
         app.typeKey("s", modifierFlags: [.command, .control])
-        XCTAssertTrue(waitForDisappearance(of: media, timeout: 5), "⌃⌘S should hide the media module")
+        XCTAssertTrue(media.disappears(within: 5), "⌃⌘S should hide the media module")
         app.typeKey("i", modifierFlags: [.command, .option])
-        XCTAssertTrue(waitForDisappearance(of: element(app, "module-cues"), timeout: 5))
+        XCTAssertTrue(element(app, "module-cues").disappears(within: 5))
 
         app.buttons["editorModeSegment-lyric"].click()
-        XCTAssertTrue(element(app, "module-lyrics").waitForExistence(timeout: 5))
+        XCTAssertTrue(element(app, "module-lyrics").appears(within: 5))
         XCTAssertTrue(media.exists, "hiding media in Cue mode leaves Lyric mode alone")
-    }
-
-    fileprivate func waitForDisappearance(of element: XCUIElement, timeout: TimeInterval) -> Bool {
-        let gone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: element)
-        return XCTWaiter().wait(for: [gone], timeout: timeout) == .completed
     }
 }
 
@@ -140,18 +134,18 @@ extension WorkspaceLayoutUITests {
         let app = launchApp(seed: .threeCuesAt1And3And6)
         let media = element(app, "module-media")
         let cues = element(app, "module-cues")
-        XCTAssertTrue(media.waitForExistence(timeout: 15))
+        XCTAssertTrue(media.appears(within: 15))
         let waveform = element(app, "module-waveform")
         let widthBefore = waveform.frame.width
 
         middle(of: element(app, "moduleHeader-media")).press(forDuration: 0.1, thenDragTo: middle(of: cues))
 
-        XCTAssertTrue(waitForDisappearance(of: cues, timeout: 5), "Media should now cover the cue list")
+        XCTAssertTrue(cues.disappears(within: 5), "Media should now cover the cue list")
         XCTAssertTrue(media.exists)
         XCTAssertGreaterThan(waveform.frame.width, widthBefore, "the waveform takes the space Media left")
 
         element(app, "moduleHeader-cues").click()
-        XCTAssertTrue(cues.waitForExistence(timeout: 5))
+        XCTAssertTrue(cues.appears(within: 5))
         XCTAssertTrue(media.disappears(within: 5))
     }
 
@@ -159,12 +153,12 @@ extension WorkspaceLayoutUITests {
     func test_modulesMenu_hidesAndShowsAModule() throws {
         let app = launchApp(seed: .threeCuesAt1And3And6)
         let clock = element(app, "module-clock")
-        XCTAssertTrue(clock.waitForExistence(timeout: 15))
+        XCTAssertTrue(clock.appears(within: 15))
 
         chooseModule("Clock", in: app)
-        XCTAssertTrue(waitForDisappearance(of: clock, timeout: 5))
+        XCTAssertTrue(clock.disappears(within: 5))
         chooseModule("Clock", in: app)
-        XCTAssertTrue(clock.waitForExistence(timeout: 5))
+        XCTAssertTrue(clock.appears(within: 5))
     }
 
     private func middle(of element: XCUIElement) -> XCUICoordinate {
@@ -175,10 +169,10 @@ extension WorkspaceLayoutUITests {
         app.menuBars.menuBarItems["View"].click()
         app.menuBars.menuItems["Workspace"].hover()
         let modules = app.menuBars.menuItems["Modules"]
-        XCTAssertTrue(modules.waitForExistence(timeout: 5))
+        XCTAssertTrue(modules.appears(within: 5))
         modules.hover()
         let item = app.menuBars.menuItems[title]
-        XCTAssertTrue(item.waitForExistence(timeout: 5))
+        XCTAssertTrue(item.appears(within: 5))
         item.click()
     }
 
@@ -191,20 +185,20 @@ extension WorkspaceLayoutUITests {
     func test_workspaceMenu_switchesAndResets() throws {
         let app = launchApp(seed: .threeCuesAt1And3And6)
         let media = element(app, "module-media")
-        XCTAssertTrue(media.waitForExistence(timeout: 15))
+        XCTAssertTrue(media.appears(within: 15))
         app.typeKey("s", modifierFlags: [.command, .control])
-        XCTAssertTrue(waitForDisappearance(of: media, timeout: 5))
+        XCTAssertTrue(media.disappears(within: 5))
 
         chooseWorkspaceItem("Full-Width Waveform", in: app)
-        XCTAssertTrue(media.waitForExistence(timeout: 5))
+        XCTAssertTrue(media.appears(within: 5))
         let waveform = element(app, "module-waveform")
         XCTAssertEqual(waveform.frame.width, app.windows.firstMatch.frame.width, accuracy: 2)
 
         chooseWorkspaceItem("Default", in: app)
-        XCTAssertTrue(waitForDisappearance(of: media, timeout: 5), "the change made to Default is remembered")
+        XCTAssertTrue(media.disappears(within: 5), "the change made to Default is remembered")
 
         chooseWorkspaceItem("Reset to Saved Layout", in: app)
-        XCTAssertTrue(media.waitForExistence(timeout: 5))
+        XCTAssertTrue(media.appears(within: 5))
     }
 
     /// Scenario: Saving changes
@@ -214,23 +208,23 @@ extension WorkspaceLayoutUITests {
     func test_saveChanges_makesThemTheSavedVersion() throws {
         let app = launchApp(seed: .threeCuesAt1And3And6)
         let media = element(app, "module-media")
-        XCTAssertTrue(media.waitForExistence(timeout: 15))
+        XCTAssertTrue(media.appears(within: 15))
         chooseWorkspaceItem("Save Current Layout As…", in: app)
         let field = element(app, "workspaceNameField")
-        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        XCTAssertTrue(field.appears(within: 5))
         field.click()
         field.typeText("Focus")
         element(app, "workspaceNameCommitButton").click()
-        XCTAssertTrue(waitForDisappearance(of: field, timeout: 5))
+        XCTAssertTrue(field.disappears(within: 5))
 
         app.typeKey("s", modifierFlags: [.command, .control])
-        XCTAssertTrue(waitForDisappearance(of: media, timeout: 5))
+        XCTAssertTrue(media.disappears(within: 5))
         chooseWorkspaceItem("Save Changes to Workspace", in: app)
 
         app.menuBars.menuBarItems["View"].click()
         app.menuBars.menuItems["Workspace"].hover()
         let reset = app.menuBars.menuItems["Reset to Saved Layout"]
-        XCTAssertTrue(reset.waitForExistence(timeout: 5))
+        XCTAssertTrue(reset.appears(within: 5))
         XCTAssertFalse(reset.isEnabled)
         XCTAssertFalse(app.menuBars.menuItems["Save Changes to Workspace"].isEnabled)
         app.typeKey(.escape, modifierFlags: [])
@@ -240,7 +234,7 @@ extension WorkspaceLayoutUITests {
         app.menuBars.menuBarItems["View"].click()
         app.menuBars.menuItems["Workspace"].hover()
         let item = app.menuBars.menuItems[title]
-        XCTAssertTrue(item.waitForExistence(timeout: 5))
+        XCTAssertTrue(item.appears(within: 5))
         item.click()
     }
 }

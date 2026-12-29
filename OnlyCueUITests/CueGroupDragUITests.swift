@@ -20,7 +20,7 @@ final class CueGroupDragUITests: OnlyCueUITestCase {
 
         let overlay = Self.markersOverlay(in: app)
         XCTAssertTrue(
-            overlay.waitForExistence(timeout: 15),
+            overlay.appears(within: 15),
             "cueMarkersOverlay should appear after the seed handler opens a document. " +
             "Check seed key, bookmark resolution, and DocumentGroup open path."
         )
@@ -107,13 +107,13 @@ final class CueGroupDragUITests: OnlyCueUITestCase {
     /// Waits for `count` markers to appear and returns them sorted by x.
     /// Throws if they never appear within the timeout.
     static func waitForMarkers(in app: XCUIApplication, count: Int, timeout: TimeInterval = 15) throws -> [XCUIElement] {
-        let deadline = Date().addingTimeInterval(timeout)
-        while Date() < deadline {
-            let markers = sortedMarkers(in: app)
-            if markers.count >= count { return Array(markers.prefix(count)) }
-            Thread.sleep(forTimeInterval: 0.3)
+        var markers: [XCUIElement] = []
+        let found = waitUntil(within: timeout) {
+            markers = sortedMarkers(in: app)
+            return markers.count >= count
         }
-        throw XCTestError(.failureWhileWaiting)
+        guard found else { throw XCTestError(.failureWhileWaiting) }
+        return Array(markers.prefix(count))
     }
 
     /// Clicks a cue row via its coordinate center, bypassing the standard

@@ -21,7 +21,7 @@ final class CueListColumnsUITests: OnlyCueUITestCase {
     func test_columns_areNumberNameFadeInfo_noTime() throws {
         let app = launchApp(seed: .threeCuesAt1And3And6)
         let pane = app.descendants(matching: .any).matching(identifier: "cueListPane").firstMatch
-        XCTAssertTrue(pane.waitForExistence(timeout: 15))
+        XCTAssertTrue(pane.appears(within: 15))
 
         XCTAssertTrue(headerExists(app, "Name"), "the Name header is present")
         XCTAssertTrue(headerExists(app, "Fade"), "the Fade header is present (#804)")

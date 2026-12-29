@@ -21,7 +21,7 @@ final class MA2SettingsScreenshotTests: XCTestCase {
         app.launch()
         app.typeKey("n", modifierFlags: .command)
         XCTAssertTrue(
-            app.buttons["importMediaButton"].waitForExistence(timeout: 15),
+            app.buttons["importMediaButton"].appears(within: 15),
             "a document window should open within 15 seconds"
         )
 
@@ -31,9 +31,9 @@ final class MA2SettingsScreenshotTests: XCTestCase {
         )
 
         let ma2Tab = app.radioButtons["grandMA2"].exists ? app.radioButtons["grandMA2"] : app.buttons["grandMA2"]
-        if ma2Tab.waitForExistence(timeout: 3) {
+        if ma2Tab.appears(within: 3) {
             ma2Tab.click()
-            _ = app.textFields["ma2HostField"].waitForExistence(timeout: 3)
+            _ = app.textFields["ma2HostField"].appears(within: 3)
         }
 
         Thread.sleep(forTimeInterval: 0.9)

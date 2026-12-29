@@ -60,10 +60,10 @@ enum SettingsWindowFinder {
         line: UInt = #line
     ) {
         let tab = app.radioButtons[title].exists ? app.radioButtons[title] : app.buttons[title]
-        XCTAssertTrue(tab.waitForExistence(timeout: 3), "Settings should have a \(title) tab", file: file, line: line)
+        XCTAssertTrue(tab.appears(within: 3), "Settings should have a \(title) tab", file: file, line: line)
         tab.click()
         XCTAssertTrue(
-            app.descendants(matching: .any)[control].firstMatch.waitForExistence(timeout: 5),
+            app.descendants(matching: .any)[control].firstMatch.appears(within: 5),
             "\(title) should show \(control)",
             file: file,
             line: line
@@ -73,12 +73,7 @@ enum SettingsWindowFinder {
     /// Polls until the app has more than `baseline` windows (the Settings window
     /// opened on top of the document window), or the timeout elapses.
     static func waitForNewWindow(in app: XCUIApplication, above baseline: Int, timeout: TimeInterval) -> Bool {
-        let deadline = Date().addingTimeInterval(timeout)
-        while Date() < deadline {
-            if app.windows.count > baseline { return true }
-            Thread.sleep(forTimeInterval: 0.2)
-        }
-        return app.windows.count > baseline
+        waitUntil(within: timeout) { app.windows.count > baseline }
     }
 
     /// The Settings window by one of the titles its panes produce, or `nil`

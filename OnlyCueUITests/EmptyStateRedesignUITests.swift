@@ -14,7 +14,7 @@ final class EmptyStateRedesignUITests: OnlyCueUITestCase {
     func test_emptyState_showsImportWell_andHidesTransport() throws {
         let app = launchEmptyDocument()
         XCTAssertTrue(
-            app.buttons["importMediaButton"].waitForExistence(timeout: 15),
+            app.buttons["importMediaButton"].appears(within: 15),
             "the empty state should offer the Import Media button"
         )
         XCTAssertTrue(

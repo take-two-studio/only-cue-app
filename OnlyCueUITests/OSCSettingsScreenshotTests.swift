@@ -39,7 +39,7 @@ final class OSCSettingsScreenshotTests: XCTestCase {
         // window state matching the other screenshot tests' setup.
         app.typeKey("n", modifierFlags: .command)
         XCTAssertTrue(
-            app.buttons["importMediaButton"].waitForExistence(timeout: 15),
+            app.buttons["importMediaButton"].appears(within: 15),
             "a document window should open within 5 seconds"
         )
 

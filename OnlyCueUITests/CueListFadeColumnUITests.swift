@@ -18,18 +18,18 @@ final class CueListFadeColumnUITests: OnlyCueUITestCase {
     func test_editingFadeCell_commitsAndUpdatesTheDisplay() throws {
         let app = launchApp(seed: .setListActI)
         let pane = app.descendants(matching: .any).matching(identifier: "cueListPane").firstMatch
-        XCTAssertTrue(pane.waitForExistence(timeout: 15), "the Set List seed must mount the cue list pane")
+        XCTAssertTrue(pane.appears(within: 15), "the Set List seed must mount the cue list pane")
 
         let fadeCell = app.staticTexts["1.5"]
         XCTAssertTrue(
-            fadeCell.waitForExistence(timeout: 10),
+            fadeCell.appears(within: 10),
             "the seeded 1.5 s fade must render as \"1.5\" in the Fade column"
         )
 
         fadeCell.click()
         let field = app.textFields.firstMatch
         XCTAssertTrue(
-            field.waitForExistence(timeout: 3),
+            field.appears(within: 3),
             "a single click on the Fade cell must open its text field"
         )
 
@@ -37,7 +37,7 @@ final class CueListFadeColumnUITests: OnlyCueUITestCase {
         app.typeText("2.5\r")
 
         XCTAssertTrue(
-            app.staticTexts["2.5"].waitForExistence(timeout: 5),
+            app.staticTexts["2.5"].appears(within: 5),
             "committing the edit must update the Fade cell to the new value"
         )
         XCTAssertTrue(

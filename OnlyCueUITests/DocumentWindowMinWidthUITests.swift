@@ -34,14 +34,12 @@ final class DocumentWindowMinWidthUITests: OnlyCueUITestCase {
         in app: XCUIApplication,
         timeout: TimeInterval = 15
     ) throws -> XCUIElement {
-        let deadline = Date().addingTimeInterval(timeout)
-        while Date() < deadline {
-            let windows = app.windows.allElementsBoundByIndex
-            if let match = windows.first(where: { $0.title.contains(".cuelist") }) {
-                return match
-            }
-            Thread.sleep(forTimeInterval: 0.3)
+        var document: XCUIElement?
+        _ = waitUntil(within: timeout) {
+            document = app.windows.allElementsBoundByIndex.first { $0.title.contains(".cuelist") }
+            return document != nil
         }
-        throw XCTestError(.failureWhileWaiting)
+        guard let document else { throw XCTestError(.failureWhileWaiting) }
+        return document
     }
 }

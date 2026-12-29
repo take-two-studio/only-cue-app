@@ -136,8 +136,8 @@ final class DocumentViewModeScreenshotTests: XCTestCase {
         // exists only in empty state, so for seeded launches we look for the
         // sidebar/media row instead.
         let docReady = seed == nil
-            ? app.buttons["importMediaButton"].waitForExistence(timeout: 15)
-            : app.staticTexts["currentTimeReadout"].waitForExistence(timeout: 15)
+            ? app.buttons["importMediaButton"].appears(within: 15)
+            : app.staticTexts["currentTimeReadout"].appears(within: 15)
         XCTAssertTrue(docReady, "the document window should open within 15 seconds")
 
         if let modeSwitch {
@@ -146,7 +146,7 @@ final class DocumentViewModeScreenshotTests: XCTestCase {
             let segment = app.radioButtons[modeSwitch].exists
                 ? app.radioButtons[modeSwitch]
                 : app.buttons[modeSwitch]
-            if segment.waitForExistence(timeout: 3) {
+            if segment.appears(within: 3) {
                 segment.click()
                 Thread.sleep(forTimeInterval: 0.5)
             }
@@ -160,7 +160,7 @@ final class DocumentViewModeScreenshotTests: XCTestCase {
         // another clipped baseline that looks fine to the test. Assert the
         // achieved size before capturing so a clamp fails loudly (#614).
         let window = app.windows.firstMatch
-        XCTAssertTrue(window.waitForExistence(timeout: 5), "the document window should exist")
+        XCTAssertTrue(window.appears(within: 5), "the document window should exist")
         XCTAssertEqual(
             window.frame.size,
             Self.captureWindowSize,
@@ -174,7 +174,7 @@ final class DocumentViewModeScreenshotTests: XCTestCase {
         if ltcEnabled {
             let ltcStrip = window.descendants(matching: .any)["ltcStrip"]
             XCTAssertTrue(
-                ltcStrip.waitForExistence(timeout: 3),
+                ltcStrip.appears(within: 3),
                 "LTC strip did not render — the populated baseline would not exercise the LTC region (#616)"
             )
         }
@@ -185,7 +185,7 @@ final class DocumentViewModeScreenshotTests: XCTestCase {
 
     private func captureScreenshot(named name: String, window: XCUIElement? = nil) throws {
         let screenshot: XCUIScreenshot
-        if let window, window.waitForExistence(timeout: 2) {
+        if let window, window.appears(within: 2) {
             screenshot = window.screenshot()
         } else {
             screenshot = XCUIScreen.main.screenshot()

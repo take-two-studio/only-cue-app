@@ -21,7 +21,7 @@ final class TraditionalChineseLocalizationUITests: OnlyCueUITestCase {
         // Translated: the Playback menu renders as 播放, and the English title
         // is gone — proving the zh-Hant column actually shipped and is in use.
         XCTAssertTrue(
-            app.menuBars.menuBarItems["播放"].waitForExistence(timeout: 5),
+            app.menuBars.menuBarItems["播放"].appears(within: 5),
             "the Playback menu should render as 播放 in zh-Hant"
         )
         XCTAssertFalse(
@@ -33,14 +33,14 @@ final class TraditionalChineseLocalizationUITests: OnlyCueUITestCase {
         // surrounding UI translates.
         let cueMenu = app.menuBars.menuBarItems["Cue"]
         XCTAssertTrue(
-            cueMenu.waitForExistence(timeout: 5),
+            cueMenu.appears(within: 5),
             "'Cue' is a keep-English glossary term and must stay English"
         )
         cueMenu.click()
 
         // A menu item inside the Cue menu is fully translated.
         XCTAssertTrue(
-            app.menuItems["在播放頭處複製"].waitForExistence(timeout: 3),
+            app.menuItems["在播放頭處複製"].appears(within: 3),
             "Duplicate at Playhead should be translated to 在播放頭處複製"
         )
         app.typeKey(.escape, modifierFlags: [])

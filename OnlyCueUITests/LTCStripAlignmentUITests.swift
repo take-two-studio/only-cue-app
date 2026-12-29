@@ -10,9 +10,9 @@ final class LTCStripAlignmentUITests: OnlyCueUITestCase {
 
     func test_ltcAndWaveformPlayheads_renderAligned() throws {
         let app = launchApp(seed: .threeCuesAt1And3And6, extraArguments: ["--ui-test-ltc-enabled"])
-        XCTAssertTrue(app.buttons["transportPlayPause"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["transportPlayPause"].appears(within: 15))
         XCTAssertTrue(
-            app.descendants(matching: .any).matching(identifier: "ltcStrip").firstMatch.waitForExistence(timeout: 5),
+            app.descendants(matching: .any).matching(identifier: "ltcStrip").firstMatch.appears(within: 5),
             "the LTC strip is visible when LTC is enabled"
         )
 
@@ -25,8 +25,8 @@ final class LTCStripAlignmentUITests: OnlyCueUITestCase {
 
         let waveform = app.descendants(matching: .any).matching(identifier: "playheadOverlay").firstMatch
         let ltc = app.descendants(matching: .any).matching(identifier: "ltcStripPlayhead").firstMatch
-        XCTAssertTrue(waveform.waitForExistence(timeout: 5), "the waveform playhead renders")
-        XCTAssertTrue(ltc.waitForExistence(timeout: 5), "the LTC strip playhead renders")
+        XCTAssertTrue(waveform.appears(within: 5), "the waveform playhead renders")
+        XCTAssertTrue(ltc.appears(within: 5), "the LTC strip playhead renders")
 
         // At this mid-track cue the waveform's time-label is centered on its
         // playhead line, so `playheadOverlay.midX` is the waveform playhead's x;
@@ -51,14 +51,14 @@ final class LTCStripAlignmentUITests: OnlyCueUITestCase {
     /// offset 0.
     func test_ltcAndWaveformPlayheads_stayAligned_whenZoomed() throws {
         let app = launchApp(seed: .threeCuesAt1And3And6, extraArguments: ["--ui-test-ltc-enabled"])
-        XCTAssertTrue(app.buttons["transportPlayPause"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["transportPlayPause"].appears(within: 15))
         XCTAssertTrue(
-            app.descendants(matching: .any).matching(identifier: "ltcStrip").firstMatch.waitForExistence(timeout: 5)
+            app.descendants(matching: .any).matching(identifier: "ltcStrip").firstMatch.appears(within: 5)
         )
 
         // Loading a waveform resets the zoom, so let it finish first.
         let loaded = app.descendants(matching: .any).matching(identifier: "playheadOverlay").firstMatch
-        XCTAssertTrue(loaded.waitForExistence(timeout: 15), "the waveform loads")
+        XCTAssertTrue(loaded.appears(within: 15), "the waveform loads")
 
         // Zoom in a few steps (×1.5 each → ~3.4×). Menu zoom anchors on the
         // viewport centre, so the visible window is around the clip's midpoint.
@@ -70,14 +70,14 @@ final class LTCStripAlignmentUITests: OnlyCueUITestCase {
         // time, so the playhead lands mid-viewport — visible and (being centred)
         // with its time-label unclamped, so `playheadOverlay.midX` is the line x.
         let preview = app.descendants(matching: .any).matching(identifier: "module-waveform").firstMatch
-        XCTAssertTrue(preview.waitForExistence(timeout: 5))
+        XCTAssertTrue(preview.appears(within: 5))
         preview.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6)).click()
         Thread.sleep(forTimeInterval: 0.5)
 
         let waveform = app.descendants(matching: .any).matching(identifier: "playheadOverlay").firstMatch
         let ltc = app.descendants(matching: .any).matching(identifier: "ltcStripPlayhead").firstMatch
-        XCTAssertTrue(waveform.waitForExistence(timeout: 5), "the waveform playhead renders")
-        XCTAssertTrue(ltc.waitForExistence(timeout: 5), "the LTC strip playhead renders")
+        XCTAssertTrue(waveform.appears(within: 5), "the waveform playhead renders")
+        XCTAssertTrue(ltc.appears(within: 5), "the LTC strip playhead renders")
 
         print("ZOOMED WAVEFORM midX: \(waveform.frame.midX)  LTC midX: \(ltc.frame.midX)")
         XCTAssertEqual(

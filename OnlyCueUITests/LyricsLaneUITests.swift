@@ -20,11 +20,11 @@ final class LyricsLaneUITests: OnlyCueUITestCase {
         let app = launchApp(seed: .songWithLyrics)
 
         XCTAssertTrue(
-            element("cueMarkersOverlay", in: app).waitForExistence(timeout: 20),
+            element("cueMarkersOverlay", in: app).appears(within: 20),
             "seed document waveform should load"
         )
         XCTAssertTrue(
-            element("lyricsLane", in: app).waitForExistence(timeout: 5),
+            element("lyricsLane", in: app).appears(within: 5),
             "the lyric lane should appear for a document with placed lyrics"
         )
     }

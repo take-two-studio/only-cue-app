@@ -8,7 +8,7 @@ final class MiniPlayerUITests: OnlyCueUITestCase {
     func test_toggleMiniPlayer_showsAndHidesFloatingPanel() throws {
         let app = launchApp(seed: .setListActI, extraArguments: ["--ui-test-appearance=dark"])
         XCTAssertTrue(
-            app.staticTexts["currentTimeReadout"].waitForExistence(timeout: 15),
+            app.staticTexts["currentTimeReadout"].appears(within: 15),
             "the seeded document window should open"
         )
         Foregrounding.activateRobustly(app)
@@ -18,16 +18,14 @@ final class MiniPlayerUITests: OnlyCueUITestCase {
 
         // ⌘⌥M opens it.
         app.typeKey("m", modifierFlags: [.command, .option])
-        XCTAssertTrue(bar.waitForExistence(timeout: 5), "⌘⌥M should open the Mini Player panel")
+        XCTAssertTrue(bar.appears(within: 5), "⌘⌥M should open the Mini Player panel")
 
         Thread.sleep(forTimeInterval: 0.6)
         try captureScreenshot(named: "miniplayer-panel-dark")
 
         // ⌘⌥M again hides it.
         app.typeKey("m", modifierFlags: [.command, .option])
-        let gone = NSPredicate(format: "exists == false")
-        expectation(for: gone, evaluatedWith: bar)
-        waitForExpectations(timeout: 5)
+        XCTAssertTrue(bar.disappears(within: 5), "⌘⌥M again should hide it")
     }
 
     /// #770 — the end-to-end proof that a focused Mini Player owns the keyboard.
@@ -43,19 +41,19 @@ final class MiniPlayerUITests: OnlyCueUITestCase {
     func test_spaceInFocusedMiniPlayer_startsPlayback() throws {
         let app = launchApp(seed: .threeCuesAt1And3And6)
         XCTAssertTrue(
-            app.staticTexts["currentTimeReadout"].waitForExistence(timeout: 15),
+            app.staticTexts["currentTimeReadout"].appears(within: 15),
             "the seeded document window should open"
         )
         Foregrounding.activateRobustly(app)
 
         app.typeKey("m", modifierFlags: [.command, .option])
         let bar = app.descendants(matching: .any)["miniPlayerBar"]
-        XCTAssertTrue(bar.waitForExistence(timeout: 5), "⌘⌥M should open the Mini Player panel")
+        XCTAssertTrue(bar.appears(within: 5), "⌘⌥M should open the Mini Player panel")
 
         // Focus the panel by its title bar — clicking the body would hit the
         // scrub gesture or a transport button and move the playhead itself.
         let panelWindow = app.windows.containing(.any, identifier: "miniPlayerBar").firstMatch
-        XCTAssertTrue(panelWindow.waitForExistence(timeout: 5), "the Mini Player panel window should exist")
+        XCTAssertTrue(panelWindow.appears(within: 5), "the Mini Player panel window should exist")
         panelWindow.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0))
             .withOffset(CGVector(dx: 0, dy: 8))
             .click()
@@ -80,12 +78,7 @@ final class MiniPlayerUITests: OnlyCueUITestCase {
     }
 
     private func waitForReadoutToLeaveZero(_ app: XCUIApplication, timeout: TimeInterval) -> Bool {
-        let deadline = Date().addingTimeInterval(timeout)
-        while Date() < deadline {
-            if !readout(app).hasPrefix("00:00:00") { return true }
-            Thread.sleep(forTimeInterval: 0.05)
-        }
-        return false
+        waitUntil(within: timeout) { !readout(app).hasPrefix("00:00:00") }
     }
 
     private func captureScreenshot(named name: String) throws {
