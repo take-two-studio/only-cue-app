@@ -336,11 +336,11 @@ A per-`MediaItem` **tempo map** (epic #199, Phase 3 option A scoped to v1): an o
 
 The document window is in one of three **editor modes** — Cue, Lyric, Show — held per-window in `@SceneStorage` (`EditorMode`, default `.cue`; not document data). The mode gates the waveform editing surface (epic #326, ADR-023). A plain waveform click always seeks, in every mode.
 
-| Mode | Waveform | Inspector |
-|---|---|---|
-| Cue | cue markers editable (select / drag-retime / group-nudge / hotkey-add); lyric lane dimmed | cue list |
-| Lyric | lyric lane is the tall editing surface (place / drag lyric lines); cue markers dimmed + locked | lyrics pane (paste box, unplaced queue, placed-line rows, offset control) |
-| Show | read-only — every edit gesture disabled; the current cue is emphasized | cue list, read-only |
+| Mode | Waveform | Inspector | Media list |
+|---|---|---|---|
+| Cue | cue markers editable (select / drag-retime / group-nudge / hotkey-add); lyric lane dimmed | cue list | editable |
+| Lyric | lyric lane is the tall editing surface (place / drag lyric lines); cue markers dimmed + locked | lyrics pane (paste box, unplaced queue, placed-line rows, offset control) | editable |
+| Show | read-only — every edit gesture disabled; the current cue is emphasized | cue list, read-only | read-only: no edit, colour, removal, reorder or import |
 
 | Piece | API | Where it lives |
 |---|---|---|
@@ -348,6 +348,7 @@ The document window is in one of three **editor modes** — Cue, Lyric, Show —
 | Switcher | `EditorModeSwitcher` — a `Cue \| Lyric \| Show` segmented control in the title bar. | `OnlyCue/UI/EditorModeSwitcher.swift` |
 | Cue-marker gating | `CueMarkersOverlay.isEditable` — dimmed + non-hit-testing outside Cue mode, so clicks fall through to the seek surface. | `OnlyCue/UI/CueMarkersOverlay.swift` |
 | Modules per mode | Each mode has its own `ModuleArrangement`. The cue list is read-only outside Cue mode, the lyrics outside Lyric mode. | `OnlyCue/UI/Workspace/ModuleArrangement.swift` |
+| Media list gating | `ItemListPane.editorMode` disables the list's edit controls, and `DocumentView.importURLs` refuses files, whether dropped or picked. `MediaListGate` ignores a click on another song while one is playing; once paused, a click switches. It gates only the list, because Next Song, Follow MA2 and Auto-Next must switch songs during playback (#912). | `OnlyCue/UI/EditorMode.swift`, `ItemListPane.swift`, `DocumentView+MediaPicker.swift` |
 
 ## Lyrics
 
