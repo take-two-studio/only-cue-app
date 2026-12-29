@@ -106,10 +106,11 @@ public sealed class Ma2NameTests
     [Theory]
     [InlineData("Set * <One>", "Set One")]
     [InlineData("告白氣球", "OnlyCue 18")]
-    public void Plugin_IsNamedAfterTheSequence_AsAFileWindowsCanWrite(string song, string expected)
+    [InlineData("It`s Café", "It s Caf")] // Error #42 on import
+    public void Plugin_IsNamedAfterTheSequence_AsAFileThatCanBeWrittenAndImported(string song, string expected)
     {
         var bundle = Ma2PushRequestBuilder.PluginOutcome(
-            Item("x.wav", [Cue(1)], alternateName: song), Target(18, 3), SmpteFramerate.Fps30, "d").Ready!;
+            Item("x.wav", [Cue(1)], alternateName: "x"), Target(18, 3, sequenceName: song), SmpteFramerate.Fps30, "d").Ready!;
 
         Assert.Equal($"OnlyCue_{expected}.xml", bundle.ManifestFilename);
         Assert.Contains($"name=\"{expected}\"", bundle.ManifestXml, StringComparison.Ordinal);
