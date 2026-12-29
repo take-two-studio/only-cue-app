@@ -14,7 +14,7 @@ final class MiniPlayerUITests: OnlyCueUITestCase {
         Foregrounding.activateRobustly(app)
 
         let bar = app.descendants(matching: .any)["miniPlayerBar"]
-        XCTAssertFalse(bar.exists, "Mini Player should start hidden")
+        XCTAssertTrue(bar.staysAbsent(for: 1), "Mini Player should start hidden")
 
         // ⌘⌥M opens it.
         app.typeKey("m", modifierFlags: [.command, .option])

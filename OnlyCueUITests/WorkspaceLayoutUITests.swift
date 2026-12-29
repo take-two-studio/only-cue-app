@@ -17,7 +17,7 @@ final class WorkspaceLayoutUITests: OnlyCueUITestCase {
 
         let cues = element(app, "module-cues")
         XCTAssertTrue(cues.appears(within: 15), "the cue list should be visible on a seeded document")
-        let frame = cues.frame
+        let frame = cues.settledFrame()
 
         app.typeKey("i", modifierFlags: [.command, .option])
         XCTAssertTrue(
@@ -29,7 +29,7 @@ final class WorkspaceLayoutUITests: OnlyCueUITestCase {
 
         app.typeKey("i", modifierFlags: [.command, .option])
         XCTAssertTrue(cues.appears(within: 5), "⌥⌘I should bring the cue list back")
-        XCTAssertEqual(cues.frame, frame)
+        XCTAssertTrue(waitUntil(within: 5) { cues.frame == frame }, "\(cues.frame) should be \(frame) again")
     }
 
     private func viewMenuHasItem(_ title: String, in app: XCUIApplication) -> Bool {
@@ -69,15 +69,15 @@ final class WorkspaceLayoutUITests: OnlyCueUITestCase {
         let video = element(app, "module-video")
         XCTAssertTrue(waveform.appears(within: 15))
         XCTAssertTrue(video.exists)
-        let before = (waveform: waveform.frame.height, video: video.frame.height)
+        let before = (waveform: waveform.settledFrame().height, video: video.settledFrame().height)
 
         let gap = element(app, "moduleDivider-1-0")
         XCTAssertFalse(gap.label.isEmpty, "VoiceOver needs a name for the gap")
         let grip = gap.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         grip.press(forDuration: 0.1, thenDragTo: grip.withOffset(CGVector(dx: 0, dy: -80)))
 
-        XCTAssertEqual(waveform.frame.height, before.waveform + 80, accuracy: 4)
-        XCTAssertEqual(video.frame.height, before.video - 80, accuracy: 4)
+        XCTAssertEqual(waveform.settledFrame().height, before.waveform + 80, accuracy: 4)
+        XCTAssertEqual(video.settledFrame().height, before.video - 80, accuracy: 4)
     }
 
     /// Scenario: Showing a module in a window too small for it
@@ -94,15 +94,18 @@ final class WorkspaceLayoutUITests: OnlyCueUITestCase {
         let window = app.windows.firstMatch
         let edge = window.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5))
         edge.press(forDuration: 0.1, thenDragTo: edge.withOffset(CGVector(dx: -600, dy: 0)))
-        let narrow = window.frame.width
+        let narrow = window.settledFrame().width
         XCTAssertLessThan(narrow, 1000)
         XCTAssertGreaterThan(narrow, 800, "the window can't get smaller than its modules need")
 
         app.typeKey("s", modifierFlags: [.command, .control])
         XCTAssertTrue(media.appears(within: 5))
-        XCTAssertGreaterThan(window.frame.width, narrow + 150)
+        XCTAssertTrue(
+            waitUntil(within: 5) { window.frame.width > narrow + 150 },
+            "the window should grow from \(narrow), was \(window.frame.width)"
+        )
         let cues = element(app, "module-cues")
-        XCTAssertLessThanOrEqual(cues.frame.maxX, window.frame.maxX + 1)
+        XCTAssertLessThanOrEqual(cues.settledFrame().maxX, window.settledFrame().maxX + 1)
     }
 
     /// Scenario: The mode switcher does not depend on any module
@@ -136,13 +139,13 @@ extension WorkspaceLayoutUITests {
         let cues = element(app, "module-cues")
         XCTAssertTrue(media.appears(within: 15))
         let waveform = element(app, "module-waveform")
-        let widthBefore = waveform.frame.width
+        let widthBefore = waveform.settledFrame().width
 
         middle(of: element(app, "moduleHeader-media")).press(forDuration: 0.1, thenDragTo: middle(of: cues))
 
         XCTAssertTrue(cues.disappears(within: 5), "Media should now cover the cue list")
         XCTAssertTrue(media.exists)
-        XCTAssertGreaterThan(waveform.frame.width, widthBefore, "the waveform takes the space Media left")
+        XCTAssertGreaterThan(waveform.settledFrame().width, widthBefore, "the waveform takes the space Media left")
 
         element(app, "moduleHeader-cues").click()
         XCTAssertTrue(cues.appears(within: 5))
@@ -192,7 +195,7 @@ extension WorkspaceLayoutUITests {
         chooseWorkspaceItem("Full-Width Waveform", in: app)
         XCTAssertTrue(media.appears(within: 5))
         let waveform = element(app, "module-waveform")
-        XCTAssertEqual(waveform.frame.width, app.windows.firstMatch.frame.width, accuracy: 2)
+        XCTAssertEqual(waveform.settledFrame().width, app.windows.firstMatch.settledFrame().width, accuracy: 2)
 
         chooseWorkspaceItem("Default", in: app)
         XCTAssertTrue(media.disappears(within: 5), "the change made to Default is remembered")

@@ -33,8 +33,8 @@ class OnlyCueUITestCase: XCTestCase {
         // instead of forking a fresh one, leaving a stale seeded document in the
         // AX tree. Force-terminate any survivor before launching.
         let leftovers = NSRunningApplication.runningApplications(withBundleIdentifier: Self.bundleIdentifier)
-        // Read before they quit, when it turns into -1.
-        let pids = leftovers.map(\.processIdentifier)
+        // Read before they quit: it turns into -1, which `kill` takes for every process.
+        let pids = leftovers.map(\.processIdentifier).filter { $0 > 0 }
         leftovers.forEach { $0.forceTerminate() }
         XCTAssertTrue(
             waitUntil(within: 5) { pids.allSatisfy { kill($0, 0) != 0 } },

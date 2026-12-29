@@ -57,7 +57,7 @@ custom_rules:
   xctest_wait:
     name: "XCTest wait"
     included: "OnlyCueUITests/.*\\.swift"
-    regex: '\b(waitForExistence|waitForNonExistence|waitForExpectations|XCTWaiter|XCTNSPredicateExpectation|expectation\s*\(\s*for)\b'
+    regex: '\b(waitForExistence|waitForNonExistence|waitForExpectations|XCTWaiter|XCTNSPredicateExpectation|expectation\s*\(\s*for|wait\s*\(\s*for:[^)]*toEqual)\b'
     excluded_match_kinds:
       - comment
       - comment.mark

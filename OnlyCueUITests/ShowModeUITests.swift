@@ -20,8 +20,9 @@ final class ShowModeUITests: OnlyCueUITestCase {
         XCTAssertTrue(element(app, "cueListPane").appears(within: 15))
         app.menuBars.menuBarItems["View"].click()
         app.menuItems["Show Mode"].click()
+        XCTAssertTrue(element(app, "transportGo").appears(within: 5), "the window should be in Show mode")
         XCTAssertTrue(
-            element(app, "cueListPane").appears(within: 5),
+            element(app, "cueListPane").exists,
             "the cue list stays visible in Show mode"
         )
 

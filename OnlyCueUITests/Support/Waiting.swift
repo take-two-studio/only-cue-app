@@ -21,6 +21,20 @@ func holds(for duration: TimeInterval, _ condition: () -> Bool) -> Bool {
     !waitUntil(within: duration) { !condition() }
 }
 
+extension XCUIApplication {
+
+    /// The text field that has the keyboard. A field is on screen a moment before it
+    /// takes the keyboard, and keys typed in between go to the window.
+    var focusedField: XCUIElement { withKeyboard(textFields) }
+
+    /// The window that has the keyboard, for the same reason.
+    var focusedWindow: XCUIElement { withKeyboard(windows) }
+
+    private func withKeyboard(_ query: XCUIElementQuery) -> XCUIElement {
+        query.matching(NSPredicate(format: "hasKeyboardFocus == true")).firstMatch
+    }
+}
+
 extension XCUIElement {
 
     func appears(within timeout: TimeInterval) -> Bool {
@@ -33,6 +47,16 @@ extension XCUIElement {
 
     func shows(_ text: String, within timeout: TimeInterval) -> Bool {
         waitUntil(within: timeout) { exists && value as? String == text }
+    }
+
+    /// The frame once it has stopped changing.
+    func settledFrame() -> CGRect {
+        var settled = frame
+        _ = waitUntil(within: 5) {
+            settled = frame
+            return holds(for: 0.3) { frame == settled }
+        }
+        return settled
     }
 
     func staysAbsent(for duration: TimeInterval) -> Bool {

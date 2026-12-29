@@ -55,7 +55,7 @@ final class CueDeleteUITests: OnlyCueUITestCase {
         let before = rowIDs(in: app)
 
         app.staticTexts["Lights Up"].click()
-        XCTAssertTrue(app.textFields.firstMatch.appears(within: 3))
+        XCTAssertTrue(app.focusedField.appears(within: 3))
         app.typeKey(.rightArrow, modifierFlags: .command)
         app.typeKey(.delete, modifierFlags: [])
         app.typeText("\r")
@@ -76,6 +76,7 @@ final class CueDeleteUITests: OnlyCueUITestCase {
         app.menuItems["cueRowContextRenumberSelected"].click()
         let sheet = app.descendants(matching: .any).matching(identifier: "renumberCuesSheet").firstMatch
         XCTAssertTrue(sheet.appears(within: 5), "the renumber sheet must open")
+        XCTAssertTrue(app.focusedField.appears(within: 5), "its first field must take the keyboard")
         app.typeKey(.delete, modifierFlags: [])
         app.typeKey(.delete, modifierFlags: [])
         app.typeKey(.escape, modifierFlags: [])

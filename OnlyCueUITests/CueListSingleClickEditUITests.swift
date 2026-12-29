@@ -26,7 +26,7 @@ final class CueListSingleClickEditUITests: OnlyCueUITestCase {
         // One click — not two. This is the whole point of #786.
         name.click()
 
-        let field = app.textFields.firstMatch
+        let field = app.focusedField
         XCTAssertTrue(
             field.appears(within: 3),
             "a single click on the Name cell must open its text field"
@@ -64,7 +64,7 @@ final class CueListSingleClickEditUITests: OnlyCueUITestCase {
 
         name.click()
         XCTAssertTrue(
-            app.textFields.firstMatch.appears(within: 3),
+            app.focusedField.appears(within: 3),
             "a single click on the Name cell must open its text field"
         )
         app.typeKey("a", modifierFlags: .command)

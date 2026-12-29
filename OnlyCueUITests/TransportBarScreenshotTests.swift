@@ -84,6 +84,8 @@ final class TransportBarScreenshotTests: XCTestCase {
             timeReadout.appears(within: 10),
             "the transport should render for the seeded document in Dark appearance within 10 seconds"
         )
+        let playhead = app.descendants(matching: .any)["playheadOverlay"].firstMatch
+        XCTAssertTrue(playhead.appears(within: 15), "the waveform should load before the picture is taken")
 
         Foregrounding.activateRobustly(app)
 
