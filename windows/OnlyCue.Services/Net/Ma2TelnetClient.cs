@@ -27,6 +27,9 @@ public sealed record Ma2TelnetConfiguration(string Host, int Port = Ma2Connectio
     /// <summary>Quiet period after which a banner without a prompt is complete.</summary>
     public TimeSpan BannerSettle { get; init; } = TimeSpan.FromSeconds(0.3);
 
+    /// <summary>The longest pause between the two parts of a banner that has prompts.</summary>
+    public TimeSpan BannerPause { get; init; } = TimeSpan.FromSeconds(2);
+
     /// <summary>Quiet period after which a response without a prompt is complete. Long,
     /// because MA2's telnet remote can drop lines that come too fast, and nothing says that
     /// it is ready (#766).</summary>
@@ -198,14 +201,15 @@ public sealed class Ma2TelnetClient(Ma2TelnetConfiguration configuration) : IMa2
     private async Task AwaitBannerAsync(InboundBuffer inbound, CancellationToken cancellationToken)
     {
         var clock = Stopwatch.StartNew();
-        while (!(inbound.EndsWithPrompt && inbound.Contains("Please login"u8)))
+        // In this order: a prompt that ends the buffer after "Please login" was seen is the second.
+        while (!(inbound.Contains("Please login"u8) && inbound.EndsWithPrompt) && inbound.Failure is null)
         {
-            ThrowIfLost(inbound);
             _hasPrompt |= inbound.HasPrompt;
             var wait = configuration.BannerTimeout - clock.Elapsed;
-            if (inbound.Count > 0 && !_hasPrompt && configuration.BannerSettle < wait)
+            var quiet = _hasPrompt ? configuration.BannerPause : configuration.BannerSettle;
+            if (inbound.Count > 0 && quiet < wait)
             {
-                wait = configuration.BannerSettle;
+                wait = quiet;
             }
 
             if (wait <= TimeSpan.Zero || !await inbound.WaitForChangeAsync(wait, cancellationToken))
@@ -214,7 +218,7 @@ public sealed class Ma2TelnetClient(Ma2TelnetConfiguration configuration) : IMa2
             }
         }
 
-        _hasPrompt = true;
+        _hasPrompt |= inbound.HasPrompt;
     }
 
     /// <summary>Waits for the prompt that ends the answer, or for quiet until the session has
@@ -224,6 +228,7 @@ public sealed class Ma2TelnetClient(Ma2TelnetConfiguration configuration) : IMa2
         var clock = Stopwatch.StartNew();
         while (!inbound.EndsWithPrompt)
         {
+            _hasPrompt |= inbound.HasPrompt;
             ThrowIfLost(inbound);
             var isEmpty = inbound.Count == 0;
             var wait = configuration.PromptTimeout - clock.Elapsed;
