@@ -1,6 +1,8 @@
+using OnlyCue.App.ViewModels.Localization;
 using OnlyCue.App.ViewModels.Settings;
 using OnlyCue.Core.AppModel;
 using OnlyCue.Core.AppModel.Keyboard;
+using OnlyCue.Core.Ltc;
 using OnlyCue.Core.Ma2;
 using OnlyCue.Core.Osc;
 using OnlyCue.Core.Settings;
@@ -12,6 +14,17 @@ namespace OnlyCue.App.ViewModels.Tests;
 public sealed class SettingsViewModelTests
 {
     private readonly InMemorySettingsStore _settings = new();
+
+    [Fact]
+    public void AudioHint_SaysTheMediaIsSilent_WithoutTrackChannels()
+    {
+        var routing = new LtcRoutingSettings(true, "interface", [ChannelRole.Ltc, ChannelRole.Silent]);
+
+        Assert.StartsWith("No channel is assigned to Track L", AudioRoutingHint.For(routing));
+        Assert.StartsWith("沒有聲道指派給 Track L", StringCatalog.Embedded.Get(AudioRoutingHint.For(routing)!, "zh-Hant"));
+        Assert.Null(AudioRoutingHint.For(routing.Assigning(ChannelRole.TrackLeft, 1)));
+        Assert.Null(AudioRoutingHint.For(LtcRoutingSettings.Default));
+    }
 
     [Fact]
     public void Keyboard_RecordsAChordAndFlagsConflicts()

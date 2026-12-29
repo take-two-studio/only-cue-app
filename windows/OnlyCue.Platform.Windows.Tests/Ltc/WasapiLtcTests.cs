@@ -1,3 +1,5 @@
+using NAudio.CoreAudioApi;
+using NAudio.CoreAudioApi.Interfaces;
 using OnlyCue.Core;
 using OnlyCue.Core.Ltc;
 using OnlyCue.Platform.Windows.Ltc;
@@ -90,5 +92,47 @@ public sealed class WasapiRenderStreamFactoryTests
         }
 
         Assert.False(output.IsRunning);
+    }
+}
+
+/// <summary>The default output that normal playback uses (#915). Windows reports a change
+/// through the callbacks called here; no device changes.</summary>
+public sealed class WasapiDefaultAudioOutputTests
+{
+    [Fact]
+    public void StartsOnTheCurrentDefault()
+    {
+        using var output = new WasapiDefaultAudioOutput();
+
+        Assert.Equal(new WasapiAudioOutputDeviceCatalog().DefaultOutput()?.Uid, output.Uid);
+    }
+
+    [Fact]
+    public void ANewDefaultOutput_IsReported()
+    {
+        using var output = new WasapiDefaultAudioOutput();
+        var changes = 0;
+        output.Changed += (_, _) => changes++;
+
+        ((IMMNotificationClient)output).OnDefaultDeviceChanged(DataFlow.Render, Role.Multimedia, "interface");
+
+        Assert.Equal("interface", output.Uid);
+        Assert.Equal(1, changes);
+    }
+
+    [Theory]
+    [InlineData(DataFlow.Capture, Role.Multimedia)] // a microphone
+    [InlineData(DataFlow.Render, Role.Communications)] // the device for calls
+    public void OtherDefaults_AreIgnored(DataFlow flow, Role role)
+    {
+        using var output = new WasapiDefaultAudioOutput();
+        var before = output.Uid;
+        var changes = 0;
+        output.Changed += (_, _) => changes++;
+
+        ((IMMNotificationClient)output).OnDefaultDeviceChanged(flow, role, "other");
+
+        Assert.Equal(before, output.Uid);
+        Assert.Equal(0, changes);
     }
 }
