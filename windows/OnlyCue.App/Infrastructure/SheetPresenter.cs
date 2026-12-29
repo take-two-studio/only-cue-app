@@ -199,13 +199,13 @@ public sealed partial class SheetPresenter(Window window, DocumentViewModel docu
     private MediaItem? Ma2Item() => Ma2TargetForm.ResolveItem(document.Model, document.Model.ActiveItemId);
 
     private UIElement Ma2TargetFields(Ma2TargetSheetViewModel vm) => Stack(
+        AutoNumberNote(vm),
         Header("Target"),
         SequenceNameField(vm),
         Field("Sequence slot", vm.SequenceSlot, "ma2SequenceSlotField", value => vm.SequenceSlot = value),
         Field("Executor page", vm.ExecutorPage, "ma2ExecutorPageField", value => vm.ExecutorPage = value),
         Field("Executor number", vm.ExecutorNumber, "ma2ExecutorNumberField", value => vm.ExecutorNumber = value),
-        TypeFilter(vm.Types, "Leave all unchecked to push every cue.", "ma2TypeRow."),
-        AutoNumberNote(vm));
+        TypeFilter(vm.Types, "Leave all unchecked to push every cue.", "ma2TypeRow."));
 
     private static TextBlock AutoNumberNote(Ma2TargetSheetViewModel vm)
     {
