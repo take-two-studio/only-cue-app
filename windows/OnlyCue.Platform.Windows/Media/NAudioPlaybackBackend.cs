@@ -91,8 +91,18 @@ public sealed class NAudioPlaybackBackend : IPlaybackBackend
         }
 
         var chain = new PlaybackChain(reader, item, OnChainEnded) { Rate = _rate, Volume = _volume };
-        var player = _outputFactory();
-        player.Init(new SampleToWaveProvider(chain));
+        IWavePlayer player;
+        try
+        {
+            player = _outputFactory();
+            player.Init(new SampleToWaveProvider(chain));
+        }
+        catch
+        {
+            reader.Dispose();
+            throw;
+        }
+
         _reader = reader;
         _chain = chain;
         _player = player;
@@ -125,6 +135,10 @@ public sealed class NAudioPlaybackBackend : IPlaybackBackend
         _chain?.Seek(seconds);
         return Task.CompletedTask;
     }
+
+    /// <summary>Seeks so that <paramref name="seconds"/> is heard now: skips what will have
+    /// passed once the device has played the audio it already holds.</summary>
+    public void SeekAudible(double seconds) => _chain?.SeekAudible(seconds, _player as IWavePosition, _player?.OutputWaveFormat);
 
     public void Dispose() => Close();
 
@@ -213,15 +227,28 @@ internal sealed class PlaybackChain : ISampleProvider
         lock (_lock)
         {
             var decoded = _base + (_resampler.SourceFramesConsumed / _sampleRate);
-            if (!Playing || device is null || deviceFormat is null || deviceFormat.AverageBytesPerSecond <= 0)
-            {
-                return decoded;
-            }
+            return Playing ? Math.Max(_base, decoded - (Buffered(device, deviceFormat) * _resampler.Rate)) : decoded;
+        }
+    }
 
-            var played = (double)device.GetPosition() / deviceFormat.AverageBytesPerSecond;
-            var written = _framesDelivered / _sampleRate;
-            var buffered = Math.Max(0, written - played);
-            return Math.Max(_base, decoded - (buffered * _resampler.Rate));
+    /// <summary>Seconds of output the device holds but has not played; 0 when it cannot say.</summary>
+    private double Buffered(IWavePosition? device, WaveFormat? deviceFormat)
+    {
+        if (device is null || deviceFormat is null || deviceFormat.AverageBytesPerSecond <= 0)
+        {
+            return 0;
+        }
+
+        var played = (double)device.GetPosition() / deviceFormat.AverageBytesPerSecond;
+        return Math.Max(0, (_framesDelivered / _sampleRate) - played);
+    }
+
+    public void SeekAudible(double seconds, IWavePosition? device, WaveFormat? deviceFormat)
+    {
+        lock (_lock)
+        {
+            var target = seconds + (Buffered(device, deviceFormat) * _resampler.Rate);
+            Seek(Math.Min(target, _reader.TotalTime.TotalSeconds));
         }
     }
 

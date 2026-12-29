@@ -32,16 +32,22 @@ public sealed class PlayerItem
 
     public MediaKind Kind { get; }
 
+    /// <summary>A filter was set or removed. Fires on the caller's thread.</summary>
+    public event EventHandler? AudioFiltersChanged;
+
     /// <summary>The clip this item was loaded for.</summary>
     public Guid? ClipId { get; }
 
     /// <summary>The music-only filter (Swift <c>MusicOnlyTap</c>): the LTC channel to
-    /// drop and centre the rest over, or <c>null</c>. Honoured by the audio backend;
-    /// the video backend has no channel access (spec W2) and ignores it.</summary>
+    /// drop and centre the rest over, or <c>null</c>.</summary>
     public int? MusicOnlyChannel
     {
         get => _musicOnlyChannel < 0 ? null : _musicOnlyChannel;
-        set => _musicOnlyChannel = value is { } channel && channel >= 0 ? channel : -1;
+        set
+        {
+            _musicOnlyChannel = value is { } channel && channel >= 0 ? channel : -1;
+            AudioFiltersChanged?.Invoke(this, EventArgs.Empty);
+        }
     }
 
     /// <summary>When set, the backend pushes a stereo copy of the program audio into
@@ -49,7 +55,11 @@ public sealed class PlayerItem
     public ProgramAudioTap? ProgramTap
     {
         get => _programTap;
-        set => _programTap = value;
+        set
+        {
+            _programTap = value;
+            AudioFiltersChanged?.Invoke(this, EventArgs.Empty);
+        }
     }
 }
 
