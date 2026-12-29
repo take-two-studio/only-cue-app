@@ -4,6 +4,15 @@ Append-only session log. Newer entries on top.
 
 ---
 
+## 2026-12-29 (night) — Missing cue numbers no longer block grandMA2 on Windows (#917)
+
+**On branch `issues/917`:**
+
+- **A single song and the plugin export fill in missing cue numbers**, as the batch sheet already did. The sheet says how many cues get a number. The document changes only when the push starts or a folder is chosen, and one undo takes the numbers back. Two cues with the same number still stop both.
+- Pushed once from the real sheet to onPC 3.9.60. The macOS plugin export has the same gap (#960).
+
+---
+
 ## 2026-12-29 — `make verify-ui` in half the time (#909)
 
 - **1070 s → about 505 s of tests.** The two numbers come from different Macs. On the Mac mini (M4) alone it was 1001 s with 106 tests, then 754 s with 71 after the first part and #912, and 502 to 506 s with 77 now: three full runs in a row, nothing retried or skipped.
@@ -18,7 +27,7 @@ Append-only session log. Newer entries on top.
 
 ## 2026-12-29 (evening) — grandMA2 names on Windows (#908)
 
-**On branch `issues/908`:**
+**Shipped to `dev`** (PR #955):
 
 - **Names were tested on onPC 3.9.63.** A sequence name with `! $ & , ; ? [ ] { } ~` fails with `Error #13`, after the old sequence was already deleted, so a song like `Rock & Roll` could not be sent. Chinese is accepted but shown as blank. The table is in `superpowers/specs/2026-07-20-ma2-push-ux-refinements-design.md`, Item 2.
 - **Windows sends only names that the console accepts and shows**, in every push and in the plugin. The batch sheet shows an editable MA name per song and warns about shared and unusable names.
