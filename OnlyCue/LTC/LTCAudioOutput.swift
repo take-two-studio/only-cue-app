@@ -194,10 +194,10 @@ final class LTCAudioOutput: ObservableObject {
                 amplitude: pending.routing.amplitude
             )
 
-            // What the tap delivered while the device was away would stay ahead of
-            // everything after it.
-            programRing?.flush()
             try engine.start()
+            // What the tap delivered while the device was away or opening would stay
+            // ahead of everything after it.
+            programRing?.flush()
             playerNode.play()
             topUpBuffers()
             startRefillTimer()
