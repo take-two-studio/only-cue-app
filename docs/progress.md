@@ -4,6 +4,17 @@ Append-only session log. Newer entries on top.
 
 ---
 
+## 2026-12-29 — A click between two songs keeps the show (#941)
+
+**On branch `issues/941`:**
+
+- **In Show mode, the media list ignores a click while the next song loads**, as it does while one plays. It covers Auto-Next and Previous / Next Song, from the window and the Mini Player, on macOS and Windows.
+- **Once a song has played to its end, a click chooses a song again** (macOS). `PlayerEngine.isPlaying` stays true after a natural end, so since #912 such a click did nothing.
+
+**Follow-up:** Follow MA2 (#905) has to use `PlayerEngine.isPlayingOrStartingSong` for the list as well. Other code that asks `isPlaying`, such as LTC and MTC output and the play button, may be wrong after a natural end too; not checked.
+
+---
+
 ## 2026-12-29 (night) — Missing cue numbers no longer block grandMA2 on Windows (#917)
 
 **On branch `issues/917`:**
