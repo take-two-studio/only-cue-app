@@ -18,8 +18,8 @@ final class PlayerEngineEndOfMediaTests: XCTestCase {
         super.tearDown()
     }
 
-    private func makeAsset() throws -> AVURLAsset {
-        let url = try SilentAudioFixture.makeWAV(duration: 1)
+    private func makeAsset(duration: TimeInterval = 1) throws -> AVURLAsset {
+        let url = try SilentAudioFixture.makeWAV(duration: duration)
         fixtureURLs.append(url)
         return AVURLAsset(url: url)
     }
@@ -82,5 +82,86 @@ final class PlayerEngineEndOfMediaTests: XCTestCase {
         )
 
         await fulfillment(of: [received], timeout: 1)
+    }
+
+    // MARK: - The transport after the end (#965)
+
+    /// LTC and MTC output follow `isPlaying`: while it stays true they keep sending.
+    func test_whenASongEnds_nothingIsPlaying() async throws {
+        let engine = PlayerEngine()
+        var isPlayingAtTheEnd: Bool?
+        engine.mediaDidReachEnd
+            .sink { isPlayingAtTheEnd = engine.isPlaying }
+            .store(in: &cancellables)
+
+        try await playToTheEnd(engine)
+
+        XCTAssertEqual(isPlayingAtTheEnd, false, "Auto-Next and Loop start from a stopped player")
+        XCTAssertFalse(engine.isPlaying)
+    }
+
+    /// The player would stop again at once without saying so, and leave timecode running.
+    func test_playAtTheEnd_doesNothing() async throws {
+        let engine = PlayerEngine()
+        try await playToTheEnd(engine)
+
+        engine.pause()
+        engine.play()
+
+        XCTAssertFalse(engine.isPlaying)
+        XCTAssertFalse(engine.isPlayingOrStartingSong)
+        engine.setPlaybackRate(1.5)
+        XCTAssertEqual(engine.player.rate, 0, "nor does a new speed start it")
+    }
+
+    /// What Loop, GO and a click on the waveform do.
+    func test_afterTheEnd_seekingBackPlaysAgain() async throws {
+        let engine = PlayerEngine()
+        try await playToTheEnd(engine)
+
+        await engine.seek(to: 0)
+        engine.play()
+
+        XCTAssertTrue(engine.isPlaying)
+        XCTAssertGreaterThan(engine.player.rate, 0)
+    }
+
+    /// What Auto-Next and Next Song do.
+    func test_afterTheEnd_theNextSongPlays() async throws {
+        let engine = PlayerEngine()
+        try await playToTheEnd(engine)
+
+        await engine.load(asset: try makeAsset())
+        engine.play()
+
+        XCTAssertTrue(engine.isPlaying)
+        XCTAssertGreaterThan(engine.player.rate, 0)
+    }
+
+    /// Pressing Play while the next song is being prepared still counts.
+    func test_afterTheEnd_playWaitsForTheNextSong() async throws {
+        let engine = PlayerEngine()
+        try await playToTheEnd(engine)
+        let (preparation, prepared) = AsyncStream<Void>.makeStream()
+        engine.prepareItem = { _, _ in for await _ in preparation {} }
+        let next = try makeAsset()
+        let load = Task { await engine.load(asset: next) }
+        await Task.yield()
+
+        engine.play()
+        prepared.finish()
+        await load.value
+
+        XCTAssertTrue(engine.isPlaying)
+    }
+
+    private func playToTheEnd(_ engine: PlayerEngine) async throws {
+        await engine.load(asset: try makeAsset(duration: 0.3))
+        let ended = expectation(description: "the song ends")
+        let observation = engine.mediaDidReachEnd.sink { ended.fulfill() }
+        engine.play()
+        XCTAssertTrue(engine.isPlaying)
+        await fulfillment(of: [ended], timeout: 5)
+        observation.cancel()
     }
 }
