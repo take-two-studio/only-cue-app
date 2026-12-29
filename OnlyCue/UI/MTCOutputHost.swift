@@ -58,6 +58,9 @@ private struct MTCOutputHost: ViewModifier {
             .onChange(of: document.model.activeItem?.id) { _, _ in
                 refresh(playing: engine.isPlaying)
             }
+            .onChange(of: engine.loadedItem) { _, _ in
+                refresh(playing: engine.isPlaying)
+            }
             .onDisappear { output.stop() }
     }
 
@@ -66,11 +69,10 @@ private struct MTCOutputHost: ViewModifier {
     /// The single decision point for whether the generator runs.
     private func refresh(playing: Bool) {
         let settings = store.settings
-        guard settings.isComplete, let item = document.model.activeItem else {
+        guard settings.isComplete, let timecode = timecode(at: engine.currentTime) else {
             output.stop()
             return
         }
-        let timecode = timecodeSettings.timecode(atPlaybackSeconds: engine.currentTime, forItem: item)
         if playing {
             output.start(at: timecode, destinationUID: settings.destinationUID)
         } else {
@@ -81,8 +83,7 @@ private struct MTCOutputHost: ViewModifier {
 
     private func handlePlayheadMove(from oldValue: TimeInterval, to newValue: TimeInterval) {
         let settings = store.settings
-        guard settings.isComplete, let item = document.model.activeItem else { return }
-        let timecode = timecodeSettings.timecode(atPlaybackSeconds: newValue, forItem: item)
+        guard settings.isComplete, let timecode = timecode(at: newValue) else { return }
 
         if engine.isPlaying {
             guard output.isRunning, MTCLocateGate.isSeekWhilePlaying(from: oldValue, to: newValue) else { return }
@@ -91,6 +92,10 @@ private struct MTCOutputHost: ViewModifier {
             guard MTCLocateGate.isLocateWhilePaused(from: oldValue, to: newValue) else { return }
             sendLocate(timecode, destinationUID: settings.destinationUID)
         }
+    }
+
+    private func timecode(at seconds: TimeInterval) -> Timecode? {
+        MTCLocateGate.timecode(at: seconds, loadedClipID: engine.loadedClipID, in: document.model)
     }
 
     /// Locate the receiver while stopped, throttled so scrubbing the waveform
