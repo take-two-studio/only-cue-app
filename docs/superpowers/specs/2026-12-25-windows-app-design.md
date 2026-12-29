@@ -57,8 +57,17 @@ The open M2 question is closed as follows:
   reads individual channels. `MediaPlayer` exposes neither.
 - **Video files** play through WinUI `MediaPlayerElement` (`Windows.Media.Playback`)
   with its own audio. Their waveform is decoded from the audio stream through the
-  same Media Foundation reader.
-- **Rate** (playback-rate badge) is varispeed: resampled, pitch follows. AVPlayer's
+  same Media Foundation reader. While LTC feeds Track channels, or a channel of the
+  file is filtered out, the NAudio engine plays the sound next to a silent picture
+  (#913). It is moved back when the two are more than 40 ms apart.
+- **Normal playback and the LTC device** (#915): while LTC is routed to the default
+  output, normal playback is muted, also between clips, so nothing mixes onto the LTC
+  channel. Without Track channels the media is then silent, and Settings → Audio says
+  so. The audio engine stays on the device a clip opened on: after the default output
+  changes, playback is muted until the next clip if either device is the LTC device. If LTC stops by itself, playback is audible
+  again.
+- **Rate** (playback-rate badge) is varispeed in the audio engine: resampled, pitch
+  follows. `MediaPlayer` keeps the pitch. AVPlayer's
   pitch-preserving rate has no in-box Windows equivalent; noted in-app as a known
   difference rather than pulled in as a native dependency.
 - **Waveform drawing** uses Win2D (`CanvasControl`).
