@@ -47,8 +47,9 @@ Cue 與 Lyric 模式不變。
 - `DocumentViewModel.RequestSheet`：Show 模式拒絕開啟 Edit Media，雙擊與選單都經過這裡。
 - `EditMediaViewModel`：Show 模式拒絕儲存。
 
-WinUI 介面（選單變灰、匯入按鈕停用、自動關閉 Edit Media）需要在 Windows 上驗證，另開後續 issue。
-在那之前，這些控制項看起來可以按，但按了不會有作用。
+WinUI 介面（選單變灰、匯入按鈕停用、自動關閉 Edit Media）需要在 Windows 上驗證，由 #940 處理。
+在那之前，這些控制項看起來可以按，但按了不會有作用。例外是已經開著的 Edit Media：LTC 聲道、Re-detect、
+Clear 會直接寫入文件，仍然有效。
 
 ## 測試
 
