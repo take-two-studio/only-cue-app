@@ -94,4 +94,4 @@ Medium — touches CI infra and 13 files, but each step is mechanical and the au
 bounded the one behavioural risk (TempoGrid) to a single line. The only check
 that cannot run pre-merge is the dev-push skip-count comparison.
 
-Refs #789, #785, #791. Spec anchor: `docs/verification.md#ui-smoke-xcuitest`.
+Refs #789, #785, #791. Spec anchor: `docs/verification.md#ui-tests-xcuitest`.

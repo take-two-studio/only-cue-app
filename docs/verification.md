@@ -77,6 +77,7 @@ them here; use `Support/Waiting.swift`, which looks at once and then every 0.05 
 | something shows up | `element.appears(within: 5)` |
 | something goes away | `element.disappears(within: 5)` |
 | a value or count is reached | `waitUntil(within: 5) { … }` |
+| a size or a picture is final | `element.settledFrame()`, `window.settledScreenshot()` |
 | it is safe to type | `app.focusedField.appears(within: 3)`, or `focusedWindow` for a shortcut |
 | something does **not** happen | `element.staysAbsent(for: 1)` or `holds(for: 1) { … }` |
 
