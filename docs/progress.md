@@ -8,11 +8,11 @@ Append-only session log. Newer entries on top.
 
 **On branch `issues/912`:**
 
-- **The media list is read-only in Show mode**, like the cue list. Editing, colouring, removing, reordering and importing are refused, and an open Edit Media closes without saving its draft. LTC channel changes made there apply at once, so they stay. Spec: `superpowers/specs/2026-12-28-show-mode-media-list-design.md`.
+- **The media list is read-only in Show mode**, like the cue list. Editing, colouring, removing, reordering and importing are refused, and an open Edit Media closes without saving its draft. The LTC channel, Re-detect and Clear apply at once, so those changes stay. Spec: `superpowers/specs/2026-12-28-show-mode-media-list-design.md`.
 - **A stray click no longer cuts off a song.** While one is playing, clicking another does nothing; while paused, it switches as before. Next Song, GO, Follow MA2 and Auto-Next are unchanged.
-- **Windows** follows the same rules in its view models, tested on the Mac but not in the running Windows app. Left to a follow-up issue: Edit Media, Color, source audio and Import still look available, and an Edit Media that was already open stays open, where its LTC channel controls still work.
+- **Windows** follows the same rules in its view models, tested on the Mac but not in the running Windows app. Left to #940: Edit Media, Color, source audio and Import still look available, and an Edit Media that was already open stays open, where its LTC channel controls still work.
 
-**Known gap, both platforms:** between the end of one song and the start of the next, nothing is playing yet, so a click still switches songs.
+**Known gap, both platforms:** between the end of one song and the start of the next, nothing is playing yet, so a click still switches songs (#941).
 
 ---
 
