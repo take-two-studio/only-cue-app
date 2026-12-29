@@ -101,9 +101,10 @@ public sealed partial class DocumentViewModel
     }
 
     [RelayCommand]
-    private void Stop()
+    private async Task Stop()
     {
         Engine.Pause();
+        await SeekAsync(0);
         Transport.Refresh();
     }
 

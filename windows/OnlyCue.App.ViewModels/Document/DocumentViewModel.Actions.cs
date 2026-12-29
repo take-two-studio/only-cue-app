@@ -95,7 +95,7 @@ public sealed partial class DocumentViewModel
                 await GoAsync();
                 return true;
             case KeymapAction.Stop:
-                StopCommand.Execute(null);
+                await StopCommand.ExecuteAsync(null);
                 return true;
             default:
                 for (var digit = 0; digit <= 9; digit++)
