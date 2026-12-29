@@ -64,15 +64,18 @@ extension LTCAudioOutput {
     }
 
     /// The channels that carry music on a device with `channelCount` channels. The
-    /// routing may have been made for a larger one: a channel it lacks becomes its
-    /// last one, as for LTC. Music is left out rather than put on top of timecode, or
-    /// of the other side.
+    /// routing may have been made for a larger one. A side that has no channel left
+    /// then moves to the last one, as LTC does, unless LTC or the other side is there:
+    /// left out is better than on top of timecode.
     static func programChannels(_ routing: LTCRoutingSettings, channelCount: Int) -> (left: [Int], right: [Int]) {
-        var taken = Set(routing.ltcChannels.map { min($0, channelCount - 1) })
-        let left = Set(routing.trackLeftChannels.map { min($0, channelCount - 1) }).subtracting(taken)
-        taken.formUnion(left)
-        let right = Set(routing.trackRightChannels.map { min($0, channelCount - 1) }).subtracting(taken)
-        return (left.sorted(), right.sorted())
+        let last = channelCount - 1
+        let ltc = Set(routing.ltcChannels.map { min($0, last) })
+        let isFree = { (channel: Int) in channel <= last && !ltc.contains(channel) }
+        var left = routing.trackLeftChannels.filter(isFree)
+        var right = routing.trackRightChannels.filter(isFree)
+        if left.isEmpty, !routing.trackLeftChannels.isEmpty, isFree(last), !right.contains(last) { left = [last] }
+        if right.isEmpty, !routing.trackRightChannels.isEmpty, isFree(last), !left.contains(last) { right = [last] }
+        return (left, right)
     }
 
     /// Plays the music in `ring` on the given channels of `format` and silence on the
