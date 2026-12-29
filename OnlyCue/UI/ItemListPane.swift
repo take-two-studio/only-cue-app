@@ -16,7 +16,7 @@ struct ItemListPane: View {
     @Environment(\.undoManager) private var undoManager
     @State private var editingItemID: MediaItem.ID?
 
-    /// Show mode locks the list; the song menu keeps only what changes nothing (#912).
+    /// Show mode locks the list, but still reveals files and sends to grandMA2 (#912).
     private var isReadOnly: Bool { editorMode.isReadOnly }
 
     var body: some View {
