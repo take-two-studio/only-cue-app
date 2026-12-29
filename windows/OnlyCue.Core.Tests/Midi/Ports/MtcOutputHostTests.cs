@@ -71,9 +71,40 @@ public sealed class MtcOutputHostTests
         }
 
         var host = new MtcOutputHost(_engine, _output, _store, _document, _clock);
-        await _engine.LoadAsync("clip", MediaKind.Audio);
+        await _engine.LoadAsync("clip", MediaKind.Audio, _document.ActiveItemId);
         _output.Calls.Clear();
         return host;
+    }
+
+    /// <summary>Another window may be running a show on the same console (#965).</summary>
+    [Fact]
+    public async Task OpeningADocument_LeavesTheReceiverAlone()
+    {
+        _store.Update(new MtcOutputSettings(true, "dest-1"));
+        using var host = new MtcOutputHost(_engine, _output, _store, _document, _clock);
+
+        await _engine.LoadAsync("clip", MediaKind.Audio, _document.ActiveItemId);
+
+        Assert.DoesNotContain(_output.Calls, c => c.StartsWith("locate", StringComparison.Ordinal));
+    }
+
+    /// <summary>The position of the last song must not be added to the start of the
+    /// next one, which is active before its file is loaded (#965).</summary>
+    [Fact]
+    public async Task ChoosingAnotherSongWhileStopped_LocatesToItsStart()
+    {
+        using var host = await Host();
+        await _engine.SeekAsync(3);
+        var next = new MediaItem { Id = Guid.NewGuid(), StartTimecodeFrames = 2 * 3600 * 30 };
+        _document.Items.Add(next);
+        _output.Calls.Clear();
+        _clock.Advance(TimeSpan.FromSeconds(1));
+
+        _document.ActiveItemId = next.Id;
+        host.OnActiveItemChanged();
+        await _engine.LoadAsync("clip", MediaKind.Audio, next.Id);
+
+        Assert.Equal(["locate 02:00:00:00"], _output.Calls.Where(c => c.StartsWith("locate", StringComparison.Ordinal)));
     }
 
     [Fact]
