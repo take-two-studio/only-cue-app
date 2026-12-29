@@ -166,7 +166,11 @@ final class CueDeleteUITests: OnlyCueUITestCase {
     }
 
     private func waitForRows(_ expected: [String], in app: XCUIApplication, line: UInt = #line) {
-        _ = waitUntil(within: 5) { rowIDs(in: app) == expected }
-        XCTAssertEqual(rowIDs(in: app), expected, line: line)
+        var rows: [String] = []
+        _ = waitUntil(within: 5) {
+            rows = rowIDs(in: app)
+            return rows == expected
+        }
+        XCTAssertEqual(rows, expected, line: line)
     }
 }

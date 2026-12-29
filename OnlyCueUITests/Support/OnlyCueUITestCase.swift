@@ -33,10 +33,11 @@ class OnlyCueUITestCase: XCTestCase {
         // instead of forking a fresh one, leaving a stale seeded document in the
         // AX tree. Force-terminate any survivor before launching.
         let leftovers = NSRunningApplication.runningApplications(withBundleIdentifier: Self.bundleIdentifier)
+        // Read before they quit, when it turns into -1.
+        let pids = leftovers.map(\.processIdentifier)
         leftovers.forEach { $0.forceTerminate() }
-        // Asked of the system: `isTerminated` only updates while the run loop turns.
         XCTAssertTrue(
-            waitUntil(within: 5) { leftovers.allSatisfy { $0.isTerminated || kill($0.processIdentifier, 0) != 0 } },
+            waitUntil(within: 5) { pids.allSatisfy { kill($0, 0) != 0 } },
             "a copy of OnlyCue from before this test would not quit"
         )
     }
@@ -123,13 +124,18 @@ class OnlyCueUITestCase: XCTestCase {
     /// Waits for the seeded document window (`UITestSeedHandler` writes it as
     /// `seed-<UUID>.cuelist`). State restoration is disabled at launch, but
     /// scoping queries to this window still guards against any stray document.
-    func waitForSeedWindow(in app: XCUIApplication, timeout: TimeInterval = 15) throws -> XCUIElement {
-        var seeded: XCUIElement?
-        _ = waitUntil(within: timeout) {
-            seeded = app.windows.allElementsBoundByIndex.first { $0.title.hasPrefix("seed-") }
-            return seeded != nil
+    func waitForSeedWindow(in app: XCUIApplication) throws -> XCUIElement {
+        try waitForWindow(in: app) { $0.hasPrefix("seed-") }
+    }
+
+    /// Waits for a window whose title matches.
+    func waitForWindow(in app: XCUIApplication, titled matches: (String) -> Bool) throws -> XCUIElement {
+        var window: XCUIElement?
+        _ = waitUntil(within: 15) {
+            window = app.windows.allElementsBoundByIndex.first { matches($0.title) }
+            return window != nil
         }
-        guard let seeded else { throw XCTestError(.failureWhileWaiting) }
-        return seeded
+        guard let window else { throw XCTestError(.failureWhileWaiting) }
+        return window
     }
 }

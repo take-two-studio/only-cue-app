@@ -65,7 +65,7 @@ final class MiniPlayerUITests: OnlyCueUITestCase {
         app.typeKey(.space, modifierFlags: [])
 
         XCTAssertTrue(
-            waitForReadoutToLeaveZero(app, timeout: 5),
+            waitUntil(within: 5) { !readout(app).hasPrefix("00:00:00") },
             "Space in the focused Mini Player should start playback; readout stayed \(readout(app))"
         )
     }
@@ -75,10 +75,6 @@ final class MiniPlayerUITests: OnlyCueUITestCase {
     private func readout(_ app: XCUIApplication) -> String {
         let element = app.staticTexts["currentTimeReadout"]
         return element.label.isEmpty ? (element.value as? String ?? "") : element.label
-    }
-
-    private func waitForReadoutToLeaveZero(_ app: XCUIApplication, timeout: TimeInterval) -> Bool {
-        waitUntil(within: timeout) { !readout(app).hasPrefix("00:00:00") }
     }
 
     private func captureScreenshot(named name: String) throws {

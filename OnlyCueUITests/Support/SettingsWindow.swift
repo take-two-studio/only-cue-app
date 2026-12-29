@@ -41,7 +41,7 @@ enum SettingsWindowFinder {
         for attempt in 1...max(1, attempts) {
             Foregrounding.activateRobustly(app)
             app.typeKey(",", modifierFlags: .command)
-            if waitForNewWindow(in: app, above: baseline, timeout: timeoutPerAttempt) {
+            if waitUntil(within: timeoutPerAttempt, { app.windows.count > baseline }) {
                 return true
             }
             print("[settings] ⌘, attempt \(attempt)/\(attempts) opened no window above \(baseline) — \(diagnostics(for: app))")
@@ -68,12 +68,6 @@ enum SettingsWindowFinder {
             file: file,
             line: line
         )
-    }
-
-    /// Polls until the app has more than `baseline` windows (the Settings window
-    /// opened on top of the document window), or the timeout elapses.
-    static func waitForNewWindow(in app: XCUIApplication, above baseline: Int, timeout: TimeInterval) -> Bool {
-        waitUntil(within: timeout) { app.windows.count > baseline }
     }
 
     /// The Settings window by one of the titles its panes produce, or `nil`

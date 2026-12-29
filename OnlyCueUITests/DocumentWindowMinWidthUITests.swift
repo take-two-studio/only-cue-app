@@ -15,8 +15,9 @@ final class DocumentWindowMinWidthUITests: OnlyCueUITestCase {
     func test_populatedDocumentWindow_opensAtDesignWidth() throws {
         let app = launchApp(seed: .setListActI, extraArguments: ["--ui-test-appearance=dark"])
         // The set-list-act-i seed names its document "Set List — Act I.cuelist"
-        // (not the legacy `seed-<uuid>` prefix `waitForSeedWindow` matches).
-        let window = try waitForDocumentWindow(in: app)
+        // (not the legacy `seed-<uuid>` prefix `waitForSeedWindow` matches), and
+        // the title carries the navigation subtitle too ("… – Cue Mode").
+        let window = try waitForWindow(in: app) { $0.contains(".cuelist") }
 
         let width = window.frame.width
         XCTAssertLessThanOrEqual(
@@ -25,21 +26,5 @@ final class DocumentWindowMinWidthUITests: OnlyCueUITestCase {
             "populated document window opened at \(width)pt — its minimum width exceeds the "
                 + "1280pt design width, so it cannot fit 1280-class displays (#617)"
         )
-    }
-
-    /// Waits for any document window, regardless of the seed's display name.
-    /// Matched by containment, not suffix: the AX window title carries the
-    /// navigation subtitle too ("Set List — Act I.cuelist – Cue Mode").
-    private func waitForDocumentWindow(
-        in app: XCUIApplication,
-        timeout: TimeInterval = 15
-    ) throws -> XCUIElement {
-        var document: XCUIElement?
-        _ = waitUntil(within: timeout) {
-            document = app.windows.allElementsBoundByIndex.first { $0.title.contains(".cuelist") }
-            return document != nil
-        }
-        guard let document else { throw XCTestError(.failureWhileWaiting) }
-        return document
     }
 }

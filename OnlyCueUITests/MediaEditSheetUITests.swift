@@ -93,9 +93,10 @@ final class MediaEditSheetUITests: OnlyCueUITestCase {
         right.click()
 
         let status = app.staticTexts["mediaEditLTCStatus"]
-        XCTAssertTrue(waitUntil(within: 15) {
-            status.exists && status.value as? String == "Right channel filtered · no readable timecode"
-        }, "Naming the right channel should filter it.")
+        XCTAssertTrue(
+            status.shows("Right channel filtered · no readable timecode", within: 15),
+            "Naming the right channel should filter it."
+        )
         app.buttons["mediaEditCancel"].click()
 
         let badge = app.staticTexts.matching(NSPredicate(format: "value == %@", "R = LTC (muted)")).firstMatch
@@ -119,9 +120,10 @@ final class MediaEditSheetUITests: OnlyCueUITestCase {
         try openEditSheet(in: app)
 
         let status = app.staticTexts["mediaEditLTCStatus"]
-        XCTAssertTrue(waitUntil(within: 15) {
-            status.exists && status.value as? String == "Could not read the audio"
-        }, "The status should say the audio could not be read.")
+        XCTAssertTrue(
+            status.shows("Could not read the audio", within: 15),
+            "The status should say the audio could not be read."
+        )
     }
 
     /// Opens the per-media edit sheet by right-clicking the sidebar row and
