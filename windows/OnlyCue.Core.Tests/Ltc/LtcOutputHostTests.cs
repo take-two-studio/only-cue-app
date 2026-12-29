@@ -111,7 +111,20 @@ public sealed class LtcOutputHostTests
 
     private Task LoadActive() => _engine.LoadAsync(PathOf(_document.ActiveItem!), MediaKind.Audio, _document.ActiveItemId);
 
-    private LtcOutputHost Host() => new(_engine, _output, _routing, _document, defaultOutput: _default);
+    /// <summary>Without a context, what the host posts to the UI thread runs in place.</summary>
+    private LtcOutputHost Host()
+    {
+        var context = SynchronizationContext.Current;
+        SynchronizationContext.SetSynchronizationContext(null);
+        try
+        {
+            return new LtcOutputHost(_engine, _output, _routing, _document, defaultOutput: _default);
+        }
+        finally
+        {
+            SynchronizationContext.SetSynchronizationContext(context);
+        }
+    }
 
     [Fact]
     public async Task OpeningAClip_FiltersItBeforePlay()
