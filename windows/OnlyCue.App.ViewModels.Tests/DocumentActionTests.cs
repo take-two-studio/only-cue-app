@@ -23,6 +23,17 @@ public sealed class DocumentActionTests
             new FakeMediaPathResolver(Path.GetTempPath()), new FakeWaveformProvider(), new InMemorySettingsStore()));
     }
 
+    [Theory]
+    [InlineData(EditorModeKind.Show, false)]
+    [InlineData(EditorModeKind.Cue, true)]
+    public async Task ImportMedia_AppliesOnlyOutsideShowMode(EditorModeKind mode, bool applies)
+    {
+        using var vm = MakeVm();
+        vm.EditorMode = mode;
+
+        Assert.Equal(applies, await vm.PerformAsync(KeymapAction.ImportMedia));
+    }
+
     [Fact]
     public async Task PlayPauseAndJumps()
     {
