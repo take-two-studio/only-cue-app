@@ -58,6 +58,8 @@ internal static class PlatformChromeStrings
         ["Generate LTC"] = "產生 LTC",
         ["Output device"] = "輸出裝置",
         ["Channel roles"] = "聲道角色",
+        ["No channel is assigned to Track L / Track R — the media’s audio will be silent on this device while LTC is on."] =
+            "沒有聲道指派給 Track L / Track R — LTC 開啟時，媒體的音訊在此裝置上不會有聲音。",
         ["LTC level"] = "LTC 音量",
         ["Send MIDI Timecode"] = "送出 MIDI Timecode",
         ["MTC destination"] = "MTC 目的地",

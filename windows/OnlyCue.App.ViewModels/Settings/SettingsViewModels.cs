@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using OnlyCue.App.ViewModels.Localization;
 using OnlyCue.Core.AppModel;
 using OnlyCue.Core.AppModel.Keyboard;
+using OnlyCue.Core.Ltc;
 using OnlyCue.Core.Ma2;
 using OnlyCue.Core.Osc;
 using OnlyCue.Core.Settings;
@@ -42,6 +43,15 @@ public sealed partial class GeneralSettingsViewModel : ObservableObject
     public string RestartNote => L.T("Changing the language takes effect after OnlyCue restarts.");
 
     partial void OnSelectedLanguageChanged(AppLanguage value) => LanguagePreference.Set(value, _settings);
+}
+
+/// <summary>What Settings → Audio says about the channel roles; <c>null</c> when they need no
+/// comment. Mirrors <c>routingStatusCard</c> in Swift <c>AudioSettingsView</c>.</summary>
+public static class AudioRoutingHint
+{
+    public static string? For(LtcRoutingSettings settings) => settings.LtcChannels.Count > 0 && !settings.HasTrackChannels
+        ? "No channel is assigned to Track L / Track R — the media’s audio will be silent on this device while LTC is on."
+        : null;
 }
 
 /// <summary>One keymap row in Settings → Keyboard.</summary>

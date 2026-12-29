@@ -50,6 +50,7 @@ public sealed class AppShell
     private readonly IUiTimerFactory _timers;
     private readonly MediaFoundationAudioDecoder _decoder = new();
     private readonly WasapiAudioOutputDeviceCatalog _audioDevices = new();
+    private readonly WasapiDefaultAudioOutput _defaultOutput = new();
     private readonly WinmmMidiPortCatalog _midiCatalog = new();
     private readonly MidiLearnSession _midiLearn = new();
     private readonly MidiInput _midiInput;
@@ -398,6 +399,7 @@ public sealed class AppShell
         Osc?.Dispose();
         _midiInput.Dispose();
         _midiCatalog.Dispose();
+        _defaultOutput.Dispose();
         Application.Current.Exit();
     }
 
@@ -729,7 +731,7 @@ public sealed class AppShell
             var hostDocument = new OutputHostDocument(document.Document);
             _ltcOutput = new LtcAudioOutput(new WasapiRenderStreamFactory());
             _mtcOutput = new MtcOutput(shell._midiCatalog);
-            _ltc = new LtcOutputHost(engine.Inner, _ltcOutput, shell.LtcRouting, hostDocument);
+            _ltc = new LtcOutputHost(engine.Inner, _ltcOutput, shell.LtcRouting, hostDocument, defaultOutput: shell._defaultOutput);
             _mtc = new MtcOutputHost(engine.Inner, _mtcOutput, shell.MtcSettings, hostDocument);
             _activeId = document.Model.ActiveItemId;
             _framerate = document.Model.TimecodeSettings.Framerate;
