@@ -128,6 +128,14 @@ class OnlyCueUITestCase: XCTestCase {
         try waitForWindow(in: app) { $0.hasPrefix("seed-") }
     }
 
+    /// Waits for the waveform to show. The transport and the cues come from the
+    /// document, so they are there before the player has opened the file, and opening
+    /// it puts the playhead back to zero. The waveform is read from the same file.
+    func waitForMedia(in app: XCUIApplication) {
+        let playhead = app.descendants(matching: .any)["playheadOverlay"].firstMatch
+        XCTAssertTrue(playhead.appears(within: 15), "the waveform should load")
+    }
+
     /// Waits for a window whose title matches.
     func waitForWindow(in app: XCUIApplication, titled matches: (String) -> Bool) throws -> XCUIElement {
         var window: XCUIElement?

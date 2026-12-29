@@ -60,7 +60,7 @@ final class BreakdownReshowLaneUITests: OnlyCueUITestCase {
         XCTAssertTrue(labelled(app, "Hide the Teal lane").disappears(within: 5), "Teal lane is hidden")
         XCTAssertTrue(labelled(app, "Hide the Gold lane").exists, "other lanes stay visible")
 
-        let shot = app.windows.firstMatch.screenshot()
+        let shot = app.windows.firstMatch.settledScreenshot()
         let attachment = XCTAttachment(screenshot: shot)
         attachment.name = "breakdown-two-lanes-hidden-reshow-menu"
         attachment.lifetime = .keepAlways

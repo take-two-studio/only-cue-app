@@ -123,6 +123,8 @@ final class ShowModeGoLTCUITests: OnlyCueUITestCase {
             "the LTC strip should be visible when LTC output is enabled"
         )
 
+        waitForMedia(in: app)
+
         // Enter Show mode — the GO button only renders there.
         app.buttons["editorModeSegment-show"].click()
         let go = app.buttons["transportGo"]

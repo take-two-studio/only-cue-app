@@ -59,7 +59,7 @@ final class ShowGoTypePickerUITests: OnlyCueUITestCase {
 
         XCTAssertEqual(control.value as? String, "Teal", "the picker reflects the chosen type")
 
-        let shot = app.windows.firstMatch.screenshot()
+        let shot = app.windows.firstMatch.settledScreenshot()
         let attachment = XCTAttachment(screenshot: shot)
         attachment.name = "show-go-type-picker-teal-selected"
         attachment.lifetime = .keepAlways

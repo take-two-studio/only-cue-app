@@ -15,8 +15,7 @@ final class WaveformFollowUITests: OnlyCueUITestCase {
         XCTAssertTrue(app.buttons["transportPlayPause"].appears(within: 15))
 
         // Loading a waveform resets the zoom, so let it finish first.
-        let playhead = app.descendants(matching: .any).matching(identifier: "playheadOverlay").firstMatch
-        XCTAssertTrue(playhead.appears(within: 15), "the waveform should load")
+        waitForMedia(in: app)
 
         // Zoom in deep (≈1.5^8 ≈ 26×) so the 30s clip scrolls fast during
         // playback — the high-zoom regime that used to hang the app by
@@ -32,11 +31,13 @@ final class WaveformFollowUITests: OnlyCueUITestCase {
 
         let preview = app.descendants(matching: .any).matching(identifier: "module-waveform").firstMatch
         XCTAssertTrue(preview.appears(within: 5))
+        let playhead = app.descendants(matching: .any).matching(identifier: "playheadOverlay").firstMatch
         XCTAssertTrue(playhead.appears(within: 5))
 
+        let playheadX = playhead.settledFrame().midX
         let trackLeft = preview.frame.minX + trackInset
         let trackWidth = preview.frame.width - 2 * trackInset
-        let fraction = (playhead.frame.midX - trackLeft) / trackWidth
+        let fraction = (playheadX - trackLeft) / trackWidth
         print("PLAYHEAD fraction: \(fraction)  (target ~0.333)")
         XCTAssertEqual(
             fraction,

@@ -32,7 +32,7 @@ final class CueListColumnAlignmentUITests: OnlyCueUITestCase {
             "the NAME header must line up with the row's name value"
         )
 
-        let attachment = XCTAttachment(screenshot: app.windows.firstMatch.screenshot())
+        let attachment = XCTAttachment(screenshot: app.windows.firstMatch.settledScreenshot())
         attachment.name = "cue-list-column-alignment"
         attachment.lifetime = .keepAlways
         add(attachment)
