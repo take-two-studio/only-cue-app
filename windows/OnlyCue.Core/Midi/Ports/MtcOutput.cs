@@ -600,6 +600,7 @@ public sealed class MtcOutputHost : IDisposable
     private readonly IOutputHostDocument _document;
     private readonly TimeProvider _clock;
     private double? _lastLocateAt;
+    private bool _hadSong;
 
     public MtcOutputHost(PlayerEngine engine, IMtcOutput output, MtcOutputStore store, IOutputHostDocument document, TimeProvider? clock = null)
     {
@@ -610,6 +611,8 @@ public sealed class MtcOutputHost : IDisposable
         _clock = clock ?? TimeProvider.System;
         _engine.PlayingChanged += OnPlayingChanged;
         _engine.CurrentTimeChanged += OnCurrentTimeChanged;
+        _engine.LoadedItemChanged += OnLoadedItemChanged;
+        _hadSong = _engine.LoadedItem is not null;
         _store.Changed += OnSettingsChanged;
     }
 
@@ -621,6 +624,7 @@ public sealed class MtcOutputHost : IDisposable
     {
         _engine.PlayingChanged -= OnPlayingChanged;
         _engine.CurrentTimeChanged -= OnCurrentTimeChanged;
+        _engine.LoadedItemChanged -= OnLoadedItemChanged;
         _store.Changed -= OnSettingsChanged;
         _output.Stop();
     }
@@ -629,17 +633,36 @@ public sealed class MtcOutputHost : IDisposable
 
     private void OnSettingsChanged(object? sender, EventArgs e) => Refresh(_engine.IsPlaying);
 
+    /// <summary>Not for the first song: opening a document must not move a console that
+    /// follows another window (#965).</summary>
+    private void OnLoadedItemChanged(object? sender, EventArgs e)
+    {
+        var isFirst = !_hadSong;
+        _hadSong = _engine.LoadedItem is not null;
+        if (!isFirst)
+        {
+            Refresh(_engine.IsPlaying);
+        }
+    }
+
+    /// <summary>The timecode for a player position; <c>null</c> while the active song is
+    /// not the one loaded. The position still belongs to the song before, and the two
+    /// together name a time in neither. Swift <c>MTCLocateGate.timecode</c>.</summary>
+    private Timecode? TimecodeAt(double seconds) =>
+        _document.ActiveItem is { } item && item.Id == _engine.LoadedClipId
+            ? TimecodeMapping.TimecodeAt(_document.Framerate, seconds, item)
+            : null;
+
     /// <summary>The single decision point for whether the generator runs.</summary>
     private void Refresh(bool playing)
     {
         var settings = _store.Settings;
-        if (!settings.IsComplete || _document.ActiveItem is not { } item)
+        if (!settings.IsComplete || TimecodeAt(_engine.CurrentTime) is not { } timecode)
         {
             _output.Stop();
             return;
         }
 
-        var timecode = TimecodeMapping.TimecodeAt(_document.Framerate, _engine.CurrentTime, item);
         if (playing)
         {
             _output.Start(timecode, settings.DestinationUid);
@@ -654,12 +677,11 @@ public sealed class MtcOutputHost : IDisposable
     private void OnCurrentTimeChanged(object? sender, CurrentTimeChange change)
     {
         var settings = _store.Settings;
-        if (!settings.IsComplete || _document.ActiveItem is not { } item)
+        if (!settings.IsComplete || TimecodeAt(change.NewValue) is not { } timecode)
         {
             return;
         }
 
-        var timecode = TimecodeMapping.TimecodeAt(_document.Framerate, change.NewValue, item);
         if (_engine.IsPlaying)
         {
             if (_output.IsRunning && MtcLocateGate.IsSeekWhilePlaying(change.OldValue, change.NewValue))
