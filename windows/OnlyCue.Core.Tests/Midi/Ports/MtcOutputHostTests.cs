@@ -107,6 +107,27 @@ public sealed class MtcOutputHostTests
         Assert.Equal(["locate 02:00:00:00"], _output.Calls.Where(c => c.StartsWith("locate", StringComparison.Ordinal)));
     }
 
+    /// <summary>A song whose file is missing leaves the engine empty.</summary>
+    [Fact]
+    public async Task ChoosingASongAfterAMissingOne_LocatesToItsStart()
+    {
+        using var host = await Host();
+        var missing = new MediaItem { Id = Guid.NewGuid(), StartTimecodeFrames = 3600 * 30 };
+        var next = new MediaItem { Id = Guid.NewGuid(), StartTimecodeFrames = 2 * 3600 * 30 };
+        _document.Items.AddRange([missing, next]);
+        _document.ActiveItemId = missing.Id;
+        host.OnActiveItemChanged();
+        await _engine.UnloadAsync();
+        _output.Calls.Clear();
+        _clock.Advance(TimeSpan.FromSeconds(1));
+
+        _document.ActiveItemId = next.Id;
+        host.OnActiveItemChanged();
+        await _engine.LoadAsync("clip", MediaKind.Audio, next.Id);
+
+        Assert.Equal(["locate 02:00:00:00"], _output.Calls.Where(c => c.StartsWith("locate", StringComparison.Ordinal)));
+    }
+
     [Fact]
     public async Task IncompleteSettings_KeepTheGeneratorStopped()
     {
