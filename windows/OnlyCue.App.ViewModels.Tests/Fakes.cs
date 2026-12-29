@@ -147,8 +147,14 @@ internal sealed class FakeDialogService : IDialogService
     public Task<string?> PickSaveFileAsync(string title, string suggestedFileName, IReadOnlyList<FileTypeFilter> filters) =>
         Task.FromResult(SaveFileAnswers.Count > 0 ? SaveFileAnswers.Dequeue() : null);
 
-    public Task<string?> PickFolderAsync(string title) =>
-        Task.FromResult(FolderAnswers.Count > 0 ? FolderAnswers.Dequeue() : null);
+    /// <summary>What happens to the document while the folder picker is open.</summary>
+    public Action? OnPickFolder { get; set; }
+
+    public Task<string?> PickFolderAsync(string title)
+    {
+        OnPickFolder?.Invoke();
+        return Task.FromResult(FolderAnswers.Count > 0 ? FolderAnswers.Dequeue() : null);
+    }
 
     public Task AlertAsync(string title, string message)
     {
