@@ -4,6 +4,18 @@ Append-only session log. Newer entries on top.
 
 ---
 
+## 2026-12-29 — Show mode locks the media list (#912)
+
+**On branch `issues/912`:**
+
+- **The media list is read-only in Show mode**, like the cue list. Editing, colouring, removing, reordering and importing are refused, and an open Edit Media closes without saving. Spec: `superpowers/specs/2026-12-28-show-mode-media-list-design.md`.
+- **A stray click no longer cuts off a song.** While one is playing, clicking another does nothing; while paused, it switches as before. Next Song, GO, Follow MA2 and Auto-Next are unchanged.
+- **Windows** follows the same rules in its view models, tested on the Mac. Its controls still look available, and nothing was checked in the running Windows app; both are left to a follow-up issue.
+
+**Known gap, both platforms:** between the end of one song and the start of the next, nothing is playing yet, so a click still switches songs.
+
+---
+
 ## 2026-12-28 — p1 bug fixes
 
 **Shipped to `dev`:**
