@@ -54,21 +54,20 @@ final class ProgramAudioRingBuffer: @unchecked Sendable {
         }
     }
 
-    /// Return exactly `frameCount` interleaved stereo frames; zero-fills any tail
-    /// not backed by buffered data.
-    func drain(frameCount: Int) -> [Float] {
-        guard frameCount > 0 else { return [] }
-        return lock.withLock {
-            var out = [Float](repeating: 0, count: frameCount * 2)
+    /// Hands out exactly `frameCount` frames, oldest first, as frame number, left and
+    /// right; silence once nothing is buffered. Allocates nothing, because the audio
+    /// thread calls it.
+    func drain(frameCount: Int, _ deliver: (Int, Float, Float) -> Void) {
+        guard frameCount > 0 else { return }
+        lock.withLock {
             let take = min(frameCount, count)
             for offset in 0..<take {
                 let srcFrame = (head + offset) % capacityFrames
-                out[offset * 2] = storage[srcFrame * 2]
-                out[offset * 2 + 1] = storage[srcFrame * 2 + 1]
+                deliver(offset, storage[srcFrame * 2], storage[srcFrame * 2 + 1])
             }
+            for offset in take..<frameCount { deliver(offset, 0, 0) }
             head = (head + take) % capacityFrames
             count -= take
-            return out
         }
     }
 

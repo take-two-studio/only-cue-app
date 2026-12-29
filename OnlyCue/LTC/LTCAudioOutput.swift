@@ -8,7 +8,7 @@ import CoreAudio
 /// `AVAudioPlayerNode`, with the mono LTC fanned onto every channel the routing
 /// assigned to `ChannelRole.ltc` (#655) and silence on the others. When a
 /// `ProgramAudioRingBuffer` is supplied to `start` (the media's program audio,
-/// captured by `ProgramAudioTap`), a second `AVAudioPlayerNode` plays it onto
+/// captured by `ProgramAudioTap`), an `AVAudioSourceNode` plays it onto
 /// the routing's `trackLeft` / `trackRight` channels so the LTC channel never
 /// sums with program audio. Rebuilds on `AVAudioEngineConfigurationChange`
 /// (device disconnect / sample-rate change) from the timecode it was last told.
@@ -35,8 +35,8 @@ final class LTCAudioOutput: ObservableObject {
 
     private let engine = AVAudioEngine()
     private let playerNode = AVAudioPlayerNode()
-    /// Sums the LTC node and the program node before the output node — the output
-    /// node has a single input bus, so the two player nodes can't connect to it
+    /// Sums the LTC node and the program source before the output node — the output
+    /// node has a single input bus, so the two can't both connect to it
     /// directly (the second `connect` would disconnect the first). The mixer's
     /// input and output formats are both `renderFormat` (same discrete channel
     /// layout), so it passes channels through 1:1 rather than downmixing.
@@ -53,18 +53,11 @@ final class LTCAudioOutput: ObservableObject {
     /// by `LTCOutputHost` from `MediaItem.ltcMuted` on the active item.
     private var isLTCMuted = false
 
-    /// Second player node carrying the media's program audio onto the Track L / R
-    /// channels while LTC runs (`LTCOutputHost` mutes `AVPlayer`'s own output and
-    /// feeds this via a `ProgramAudioTap`). `nil` `programRing` ⇒ no program
-    /// audio is scheduled, so those channels stay silent.
-    private let programNode = AVAudioPlayerNode()
+    /// Carries the media's program audio onto the Track L / R channels while LTC
+    /// runs (`LTCOutputHost` mutes `AVPlayer`'s own output and feeds `programRing`
+    /// via a `ProgramAudioTap`). `nil` without program audio or Track channels.
+    private var programSource: AVAudioSourceNode?
     private var programRing: ProgramAudioRingBuffer?
-    private var trackLeftChannels: [Int] = []
-    private var trackRightChannels: [Int] = []
-    private var outstandingProgramBuffers = 0
-    /// Frames per program buffer — kept equal to the LTC buffer length so the two
-    /// pumps stay in step.
-    private var programFramesPerBuffer = 0
 
     /// Buffers handed to `playerNode` that haven't reported completion yet — the
     /// current lead. `topUpBuffers` schedules until this reaches `primeCount`.
@@ -89,7 +82,6 @@ final class LTCAudioOutput: ObservableObject {
 
     init() {
         engine.attach(playerNode)
-        engine.attach(programNode)
         engine.attach(mixerNode)
         configObserver = NotificationCenter.default.addObserver(
             forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main
@@ -125,18 +117,15 @@ final class LTCAudioOutput: ObservableObject {
         pumpGeneration += 1
         stopRefillTimer()
         playerNode.stop()
-        programNode.stop()
         engine.stop()
         engine.reset()
+        removeProgramSource()
         schedule = nil
         renderFormat = nil
         pendingStart = nil
         outstandingBuffers = 0
-        outstandingProgramBuffers = 0
         programRing = nil
         ltcChannels = []
-        trackLeftChannels = []
-        trackRightChannels = []
         isRunning = false
     }
 
@@ -147,10 +136,8 @@ final class LTCAudioOutput: ObservableObject {
         guard isRunning, let pending = pendingStart, let format = renderFormat else { return }
         pumpGeneration += 1
         outstandingBuffers = 0
-        outstandingProgramBuffers = 0
         pendingStart = (timecode, pending.routing)
         playerNode.stop()
-        programNode.stop()
         programRing?.flush()
         let framesPerBuffer = LTCSchedule.framesPerBuffer(forTargetSeconds: bufferTargetSeconds, rate: timecode.rate)
         schedule = LTCSchedule(
@@ -160,9 +147,7 @@ final class LTCAudioOutput: ObservableObject {
             amplitude: pending.routing.amplitude
         )
         playerNode.play()
-        programNode.play()
         topUpBuffers()
-        topUpProgramBuffers()
     }
 
     // MARK: - Engine lifecycle
@@ -177,11 +162,10 @@ final class LTCAudioOutput: ObservableObject {
         pumpGeneration += 1
         stopRefillTimer()
         playerNode.stop()
-        programNode.stop()
         engine.stop()
         engine.reset()
+        removeProgramSource()
         outstandingBuffers = 0
-        outstandingProgramBuffers = 0
         isRunning = false
         lastError = nil
 
@@ -195,17 +179,14 @@ final class LTCAudioOutput: ObservableObject {
                 throw LTCAudioOutputError.unsupportedOutputFormat
             }
             engine.connect(playerNode, to: mixerNode, format: renderFormat)
-            engine.connect(programNode, to: mixerNode, format: renderFormat)
+            connectProgramSource(routing: pending.routing, format: renderFormat)
             engine.connect(mixerNode, to: engine.outputNode, format: renderFormat)
             self.renderFormat = renderFormat
             ltcChannels = pending.routing.ltcChannels
-            trackLeftChannels = pending.routing.trackLeftChannels
-            trackRightChannels = pending.routing.trackRightChannels
 
             let framesPerBuffer = LTCSchedule.framesPerBuffer(
                 forTargetSeconds: bufferTargetSeconds, rate: pending.timecode.rate
             )
-            programFramesPerBuffer = framesPerBuffer
             schedule = LTCSchedule(
                 startTimecode: pending.timecode,
                 sampleRate: renderFormat.sampleRate,
@@ -215,9 +196,7 @@ final class LTCAudioOutput: ObservableObject {
 
             try engine.start()
             playerNode.play()
-            programNode.play()
             topUpBuffers()
-            topUpProgramBuffers()
             startRefillTimer()
             isRunning = true
         } catch {
@@ -225,6 +204,22 @@ final class LTCAudioOutput: ObservableObject {
             isRunning = false
             lastError = (error as? LTCAudioOutputError)?.description ?? error.localizedDescription
         }
+    }
+
+    /// Made anew for each start: it is tied to one ring, one routing and one format.
+    private func connectProgramSource(routing: LTCRoutingSettings, format: AVAudioFormat) {
+        guard let programRing, routing.hasTrackChannels else { return }
+        let source = Self.programSource(
+            programRing, format: format, left: routing.trackLeftChannels, right: routing.trackRightChannels
+        )
+        engine.attach(source)
+        engine.connect(source, to: mixerNode, format: format)
+        programSource = source
+    }
+
+    private func removeProgramSource() {
+        if let programSource { engine.detach(programSource) }
+        programSource = nil
     }
 
     private func configureDevice(uid: String?) throws {
@@ -293,10 +288,7 @@ final class LTCAudioOutput: ObservableObject {
         let timer = DispatchSource.makeTimerSource(queue: .main)
         timer.schedule(deadline: .now() + interval, repeating: interval)
         timer.setEventHandler { [weak self] in
-            MainActor.assumeIsolated {
-                self?.topUpBuffers()
-                self?.topUpProgramBuffers()
-            }
+            MainActor.assumeIsolated { self?.topUpBuffers() }
         }
         refillTimer = timer
         timer.resume()
@@ -311,49 +303,6 @@ final class LTCAudioOutput: ObservableObject {
     /// The encoder keeps running. Idempotent.
     func setLTCMuted(_ muted: Bool) {
         isLTCMuted = muted
-    }
-}
-
-// MARK: - Program-audio pump
-
-extension LTCAudioOutput {
-
-    /// Whether program (track) audio should be scheduled — there is a source ring
-    /// buffer and the routing assigns at least one Track channel.
-    private var hasProgramOutput: Bool {
-        programRing != nil && (!trackLeftChannels.isEmpty || !trackRightChannels.isEmpty) && programFramesPerBuffer > 0
-    }
-
-    func topUpProgramBuffers() {
-        guard isRunningOrPriming, hasProgramOutput else { return }
-        let needed = Self.buffersToSchedule(outstanding: outstandingProgramBuffers, target: primeCount)
-        for _ in 0..<needed { scheduleOneProgramBuffer() }
-    }
-
-    private func scheduleOneProgramBuffer() {
-        guard isRunningOrPriming, hasProgramOutput, let format = renderFormat, let ring = programRing else { return }
-        let interleaved = ring.drain(frameCount: programFramesPerBuffer)   // always full length, zero-padded
-        var left = [Float](repeating: 0, count: programFramesPerBuffer)
-        var right = [Float](repeating: 0, count: programFramesPerBuffer)
-        for frame in 0..<programFramesPerBuffer {
-            left[frame] = interleaved[frame * 2]
-            right[frame] = interleaved[frame * 2 + 1]
-        }
-        var entries: [(samples: [Float], channel: Int)] = []
-        for leftCh in trackLeftChannels { entries.append((left, leftCh)) }
-        for rightCh in trackRightChannels { entries.append((right, rightCh)) }
-        guard !entries.isEmpty, let pcm = Self.makeBuffer(channels: entries, format: format) else { return }
-        outstandingProgramBuffers += 1
-        let generation = pumpGeneration
-        programNode.scheduleBuffer(pcm) { [weak self] in
-            Task { @MainActor in self?.programBufferDidComplete(generation: generation) }
-        }
-    }
-
-    private func programBufferDidComplete(generation: Int) {
-        guard generation == pumpGeneration else { return }
-        outstandingProgramBuffers = max(0, outstandingProgramBuffers - 1)
-        topUpProgramBuffers()
     }
 }
 
