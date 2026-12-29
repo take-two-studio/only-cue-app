@@ -126,6 +126,22 @@ final class PlayerEngineEndOfMediaTests: XCTestCase {
         XCTAssertGreaterThan(engine.player.rate, 0)
     }
 
+    /// The report of the end is queued, so a seek can begin before it arrives.
+    func test_whenTheEndIsReportedDuringASeek_playStillWorks() async throws {
+        let engine = PlayerEngine()
+        await engine.load(asset: try makeAsset())
+        let item = try XCTUnwrap(engine.player.currentItem)
+        await engine.seek(to: 0.5)
+
+        let seek = Task { await engine.seek(to: 0) }
+        await Task.yield()
+        NotificationCenter.default.post(name: AVPlayerItem.didPlayToEndTimeNotification, object: item)
+        await seek.value
+        engine.play()
+
+        XCTAssertTrue(engine.isPlaying)
+    }
+
     /// What Auto-Next and Next Song do.
     func test_afterTheEnd_theNextSongPlays() async throws {
         let engine = PlayerEngine()
