@@ -21,8 +21,8 @@ final class EmptyStateRedesignUITests: OnlyCueUITestCase {
             app.descendants(matching: .any)["documentImportWell"].exists,
             "the import well should be present in the no-media state"
         )
-        XCTAssertFalse(
-            app.descendants(matching: .any)["transportControls"].exists,
+        XCTAssertTrue(
+            app.descendants(matching: .any)["transportControls"].staysAbsent(for: 1),
             "the transport must be hidden until media exists (spec §6 item 2)"
         )
     }

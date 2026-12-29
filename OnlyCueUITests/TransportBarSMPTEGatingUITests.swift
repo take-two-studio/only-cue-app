@@ -24,12 +24,12 @@ final class TransportBarSMPTEGatingUITests: OnlyCueUITestCase {
         // .isEnabled is false (fresh-launch default), so neither reason to show
         // the readout applies.
         //
-        // `waitForExistence`, not `exists`: the striped-LTC scan is async and
+        // Watched for a while: the striped-LTC scan is async and
         // now reads every channel across two windows, so an immediate check
         // would pass before the scan could possibly have published anything —
         // it would hold even if the media *did* carry LTC.
-        XCTAssertFalse(
-            app.staticTexts["smpteTimecode"].waitForExistence(timeout: 5),
+        XCTAssertTrue(
+            app.staticTexts["smpteTimecode"].staysAbsent(for: 5),
             "the timecode readout must stay hidden with no file timecode and LTC output off"
         )
     }

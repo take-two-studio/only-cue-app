@@ -152,7 +152,7 @@ extension WorkspaceLayoutUITests {
 
         element(app, "moduleHeader-cues").click()
         XCTAssertTrue(cues.waitForExistence(timeout: 5))
-        XCTAssertFalse(media.exists)
+        XCTAssertTrue(media.disappears(within: 5))
     }
 
     /// Scenario: Hiding and showing a module from the menu

@@ -40,8 +40,8 @@ final class CueListFadeColumnUITests: OnlyCueUITestCase {
             app.staticTexts["2.5"].waitForExistence(timeout: 5),
             "committing the edit must update the Fade cell to the new value"
         )
-        XCTAssertFalse(
-            app.staticTexts["1.5"].exists,
+        XCTAssertTrue(
+            app.staticTexts["1.5"].disappears(within: 5),
             "the old fade value must be gone once the edit commits"
         )
     }

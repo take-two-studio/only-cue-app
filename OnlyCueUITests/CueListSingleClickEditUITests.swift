@@ -39,14 +39,13 @@ final class CueListSingleClickEditUITests: OnlyCueUITestCase {
             app.staticTexts["Rehearsal"].waitForExistence(timeout: 5),
             "committing the edit must rename the cue"
         )
-        XCTAssertFalse(
-            app.staticTexts["Lights Up"].exists,
+        XCTAssertTrue(
+            app.staticTexts["Lights Up"].disappears(within: 5),
             "the old name must be gone once the rename commits"
         )
 
-        XCTAssertEqual(
-            Self.timecode(of: readout),
-            timeBeforeEdit,
+        XCTAssertTrue(
+            holds(for: 1) { Self.timecode(of: readout) == timeBeforeEdit },
             "editing a cue's name must not seek the playhead"
         )
     }
@@ -116,8 +115,8 @@ final class CueListSingleClickEditUITests: OnlyCueUITestCase {
             "the playhead must land on the cue's 18s mark, got \(timeAfterClick)"
         )
 
-        XCTAssertFalse(
-            app.textFields.firstMatch.exists,
+        XCTAssertTrue(
+            app.textFields.firstMatch.staysAbsent(for: 1),
             "clicking the stripe must not open a text field"
         )
     }

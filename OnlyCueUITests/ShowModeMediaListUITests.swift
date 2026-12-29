@@ -41,7 +41,7 @@ final class ShowModeMediaListUITests: OnlyCueUITestCase {
 
         XCTContext.runActivity(named: "Show mode cannot edit") { _ in
             row.hover()
-            XCTAssertFalse(pencils.firstMatch.waitForExistence(timeout: 1), "the song should not have a pencil")
+            XCTAssertTrue(pencils.firstMatch.staysAbsent(for: 1), "the song should not have a pencil")
             checkSongMenu(
                 of: row,
                 in: app,
@@ -65,8 +65,8 @@ final class ShowModeMediaListUITests: OnlyCueUITestCase {
         play.click()
         other.click()
 
-        XCTAssertFalse(
-            clock.staticTexts["Interlude.wav"].waitForExistence(timeout: 2),
+        XCTAssertTrue(
+            clock.staticTexts["Interlude.wav"].staysAbsent(for: 2),
             "a click should not replace the song that is playing"
         )
         XCTAssertTrue(clock.staticTexts["Opening.wav"].exists)

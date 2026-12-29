@@ -44,9 +44,8 @@ final class CueDeleteUITests: OnlyCueUITestCase {
         panel.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: 8)).click()
         app.typeKey(.delete, modifierFlags: [])
         app.typeKey(.forwardDelete, modifierFlags: [])
-        Thread.sleep(forTimeInterval: 1)
 
-        XCTAssertEqual(rowIDs(in: app), before)
+        XCTAssertTrue(holds(for: 1) { rowIDs(in: app) == before }, "the selected cues must stay")
     }
 
     /// A click that begins an edit also selects the row, so this is the case
@@ -62,7 +61,7 @@ final class CueDeleteUITests: OnlyCueUITestCase {
         app.typeText("\r")
 
         XCTAssertTrue(app.staticTexts["Lights U"].waitForExistence(timeout: 5), "one character must go")
-        XCTAssertEqual(rowIDs(in: app), before)
+        XCTAssertTrue(holds(for: 1) { rowIDs(in: app) == before }, "the cue must stay")
     }
 
     /// The cues stay selected behind the sheet, so its fields are the other
@@ -80,9 +79,9 @@ final class CueDeleteUITests: OnlyCueUITestCase {
         app.typeKey(.delete, modifierFlags: [])
         app.typeKey(.delete, modifierFlags: [])
         app.typeKey(.escape, modifierFlags: [])
-        XCTAssertTrue(sheet.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(sheet.disappears(within: 5))
 
-        XCTAssertEqual(rowIDs(in: app), before)
+        XCTAssertTrue(holds(for: 1) { rowIDs(in: app) == before }, "the selected cues must stay")
     }
 
     /// The selection outlives a mode change, so the key has to check the mode.
@@ -97,7 +96,7 @@ final class CueDeleteUITests: OnlyCueUITestCase {
             app.typeKey(.forwardDelete, modifierFlags: [])
             selectMode("Cue Mode", in: app)
             XCTAssertTrue(stripe(0, in: app).waitForExistence(timeout: 5))
-            XCTAssertEqual(rowIDs(in: app), before, "Delete must do nothing in \(mode)")
+            XCTAssertTrue(holds(for: 1) { rowIDs(in: app) == before }, "Delete must do nothing in \(mode)")
         }
     }
 

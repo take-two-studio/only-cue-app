@@ -56,8 +56,8 @@ final class BreakdownReshowLaneUITests: OnlyCueUITestCase {
             "the footer offers the hidden-lanes menu"
         )
         // Amber and Teal are gone as lanes; Gold (untouched) is still shown.
-        XCTAssertFalse(labelled(app, "Hide the Amber lane").exists, "Amber lane is hidden")
-        XCTAssertFalse(labelled(app, "Hide the Teal lane").exists, "Teal lane is hidden")
+        XCTAssertTrue(labelled(app, "Hide the Amber lane").disappears(within: 5), "Amber lane is hidden")
+        XCTAssertTrue(labelled(app, "Hide the Teal lane").disappears(within: 5), "Teal lane is hidden")
         XCTAssertTrue(labelled(app, "Hide the Gold lane").exists, "other lanes stay visible")
 
         let shot = app.windows.firstMatch.screenshot()
