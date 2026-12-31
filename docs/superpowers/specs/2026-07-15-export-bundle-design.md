@@ -52,12 +52,15 @@ opening the `.cuelist` inside that folder just works — **no relink**.
   the media being exported, because a bundle opened elsewhere plays from its own
   `media/`. The new folder is finished in a temporary one and swapped in only
   when it is complete; any failure leaves the old folder as it was. Volumes that
-  cannot swap two folders at once (exFAT) move the old one away first; if it then
-  cannot be put back, it is kept and the user is told where. The new folder gets the
-  access rules its parent folder hands down, so exports in a shared folder stay shared. The user is
+  cannot swap two folders at once (exFAT) first rename the old one to a visible
+  "Show (previous)" beside it, so it can be found even after a crash or an unplugged
+  drive; if it then cannot be put back, it is kept and the user is told where. The new folder gets the
+  group and access rules its parent folder hands down, so exports in a shared folder stay shared. If those
+  rules forbid deleting, a later export cannot replace it and leaves it as it was. The user is
   asked to pick a new name instead when replacing could delete files still in
   use: media is missing (the missing files may be the ones inside), the project
-  is empty, the folder holds a locked file or another open project, or a file the
+  is empty, the folder holds a locked file, another open project or media that only
+  another open project uses, or a file the
   project uses would not end up at the same path. The same applies when the project
   is saved in the folder or plays from it, and a file there would be dropped or
   replaced by a different one: Undo can bring back a removed clip, but not its
