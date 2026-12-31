@@ -62,14 +62,14 @@ final class ExportFolderTests: XCTestCase {
         _ layout: BundleLayout,
         _ model: ProjectModel,
         to folder: URL,
-        documentDirectory: URL? = nil,
+        documentURL: URL? = nil,
         openDocuments: [URL] = [],
         fileManager: FileManager = .default
     ) throws {
         try ExportFolder.write(
             layout: layout,
             to: folder,
-            documentDirectory: documentDirectory,
+            documentURL: documentURL,
             openDocuments: openDocuments,
             fileManager: fileManager
         ) { try BundleWriter.write(layout: layout, model: model, to: $0) }
@@ -89,13 +89,13 @@ final class ExportFolderTests: XCTestCase {
     func assertRefuses(
         layout: BundleLayout,
         model: ProjectModel,
-        documentDirectory: URL? = nil,
+        documentURL: URL? = nil,
         openDocuments: [URL] = [],
         line: UInt = #line
     ) throws {
         let before = try contents(of: show)
         XCTAssertThrowsError(try export(
-            layout, model, to: show, documentDirectory: documentDirectory, openDocuments: openDocuments
+            layout, model, to: show, documentURL: documentURL, openDocuments: openDocuments
         ), line: line) {
             XCTAssertTrue($0 is ExportFolder.WouldLoseFilesError, line: line)
         }
@@ -131,7 +131,7 @@ final class ExportFolderTests: XCTestCase {
             in: show
         )
 
-        try ExportFolder.write(layout: layout, to: show, documentDirectory: nil, openDocuments: []) {
+        try ExportFolder.write(layout: layout, to: show, documentURL: nil, openDocuments: []) {
             try PotPlayerBundleWriter.write(layout: layout, model: model, to: $0)
         }
 
@@ -172,7 +172,7 @@ final class ExportFolderTests: XCTestCase {
         let new = tempRoot.appendingPathComponent("New", isDirectory: true)
         var staging: URL?
 
-        XCTAssertThrowsError(try ExportFolder.write(layout: layout, to: new, documentDirectory: nil, openDocuments: []) {
+        XCTAssertThrowsError(try ExportFolder.write(layout: layout, to: new, documentURL: nil, openDocuments: []) {
             staging = $0.deletingLastPathComponent()
             try BundleWriter.write(layout: layout, model: model, to: $0)
         })
@@ -238,7 +238,7 @@ final class ExportFolderTests: XCTestCase {
         let layout = plan(model)
         let before = try contents(of: show)
 
-        XCTAssertThrowsError(try ExportFolder.write(layout: layout, to: show, documentDirectory: nil, openDocuments: []) {
+        XCTAssertThrowsError(try ExportFolder.write(layout: layout, to: show, documentURL: nil, openDocuments: []) {
             try PotPlayerBundleWriter.write(layout: layout, model: model, to: $0)
         }) { XCTAssertTrue($0 is ExportFolder.WouldLoseFilesError) }
         XCTAssertEqual(try contents(of: show), before)
@@ -249,7 +249,7 @@ final class ExportFolderTests: XCTestCase {
         let layout = plan(model)
 
         let open = [show.appendingPathComponent("Show.cuelist")]
-        try export(layout, model, to: show, documentDirectory: show, openDocuments: open)
+        try export(layout, model, to: show, documentURL: show.appendingPathComponent("Show.cuelist"), openDocuments: open)
 
         XCTAssertNotEqual(try contents(of: show)["Show.cuelist"], Data("old".utf8))
     }
@@ -259,7 +259,7 @@ final class ExportFolderTests: XCTestCase {
         let edit = show.appendingPathComponent("My Edit.cuelist")
         try Data("edit".utf8).write(to: edit)
 
-        try assertRefuses(layout: plan(model), model: model, documentDirectory: show, openDocuments: [edit])
+        try assertRefuses(layout: plan(model), model: model, documentURL: edit, openDocuments: [edit])
     }
 
     /// Every open project answers the menu command (#889), so one project can be
@@ -268,8 +268,8 @@ final class ExportFolderTests: XCTestCase {
         let model = try makeBundle(files: ["1.mp4"])
         let open = [show.appendingPathComponent("Show.cuelist")]
 
-        for directory in [nil, tempRoot] as [URL?] {
-            try assertRefuses(layout: plan(model), model: model, documentDirectory: directory, openDocuments: open)
+        for file in [nil, tempRoot.appendingPathComponent("Show.cuelist")] as [URL?] {
+            try assertRefuses(layout: plan(model), model: model, documentURL: file, openDocuments: open)
         }
     }
 
@@ -341,7 +341,7 @@ extension ExportFolderTests {
         try export(BundleWriter.layout(for: sources, in: bundle), model, to: bundle)
         let potPlayer = tempRoot.appendingPathComponent("PotPlayer", isDirectory: true)
         let layout = PotPlayerBundleWriter.layout(for: sources, in: potPlayer)
-        try ExportFolder.write(layout: layout, to: potPlayer, documentDirectory: nil, openDocuments: []) {
+        try ExportFolder.write(layout: layout, to: potPlayer, documentURL: nil, openDocuments: []) {
             try PotPlayerBundleWriter.write(layout: layout, model: model, to: $0)
         }
 

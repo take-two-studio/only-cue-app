@@ -5,10 +5,11 @@ import UniformTypeIdentifiers
 struct DocumentView: View {
 
     @ObservedObject var document: CueListDocument
-    /// Directory of the opened `.cuelist` on disk (from the DocumentGroup's
-    /// `FileDocumentConfiguration.fileURL`), used to auto-attach bundled media in
-    /// a sibling `media/` folder (#641). nil for a never-saved document.
-    var documentDirectory: URL?
+    /// The opened `.cuelist` on disk (the DocumentGroup's
+    /// `FileDocumentConfiguration.fileURL`). nil for a never-saved document.
+    var documentURL: URL?
+    /// Its directory, used to auto-attach bundled media in a sibling `media/` folder (#641).
+    var documentDirectory: URL? { documentURL?.deletingLastPathComponent() }
     @State var engine = PlayerEngine()
     @State var showImporter = false
     /// The id of the media item awaiting a relink file selection (#577).
@@ -196,8 +197,9 @@ struct DocumentView: View {
                 undoManager: undoManager
             )
             .cueTransferMenuReceiver(document: document, undoManager: undoManager)
-            .bundleExportMenuReceiver(document: document, documentDirectory: documentDirectory)
-            .potPlayerExportMenuReceiver(document: document, documentDirectory: documentDirectory)
+            .registeredAsOpenProject(document, directory: documentDirectory, window: documentWindow)
+            .bundleExportMenuReceiver(document: document, documentURL: documentURL)
+            .potPlayerExportMenuReceiver(document: document, documentURL: documentURL)
     }
 
     private func alertContent(_ alert: DocumentAlert) -> Alert {

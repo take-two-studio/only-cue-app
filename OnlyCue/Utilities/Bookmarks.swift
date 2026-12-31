@@ -25,4 +25,16 @@ enum Bookmarks {
         )
         return Resolution(url: url, isStale: stale)
     }
+
+    /// Fails for a file on a server that is not connected, instead of waiting for it or
+    /// asking for a login.
+    static func resolveWithoutMounting(_ data: Data) throws -> URL {
+        var stale = false
+        return try URL(
+            resolvingBookmarkData: data,
+            options: [.withSecurityScope, .withoutMounting, .withoutUI],
+            relativeTo: nil,
+            bookmarkDataIsStale: &stale
+        )
+    }
 }
