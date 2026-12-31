@@ -41,7 +41,7 @@ struct OnlyCueApp: App {
         DocumentGroup(newDocument: CueListDocument.init) { file in
             DocumentView(
                 document: file.document,
-                documentDirectory: file.fileURL?.deletingLastPathComponent()
+                documentURL: file.fileURL
             )
             .tint(DS.Color.cueIndigo)
         }

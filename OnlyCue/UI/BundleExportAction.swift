@@ -16,7 +16,7 @@ import AppKit
 enum BundleExportAction {
 
     @MainActor
-    static func export(from document: CueListDocument, documentDirectory: URL?) {
+    static func export(from document: CueListDocument, documentURL: URL?) {
         let model = document.model
 
         // Locate every item's source file with the two-step locator (#636/#638).
@@ -42,13 +42,15 @@ enum BundleExportAction {
         panel.message = String(localized: "Choose where to save the bundle folder.")
         guard panel.runModal() == .OK, let destination = panel.url else { return }
 
+        let openDocuments = NSDocumentController.shared.documents.compactMap(\.fileURL)
         do {
             let layout = BundleWriter.layout(for: sources, in: destination)
             try ExportFolder.write(
                 layout: layout,
                 to: destination,
-                documentDirectory: documentDirectory,
-                openDocuments: NSDocumentController.shared.documents.compactMap(\.fileURL)
+                documentURL: documentURL,
+                openDocuments: openDocuments,
+                otherProjectsMedia: OpenProjects.media(besides: document, files: openDocuments.filter { $0 != documentURL })
             ) {
                 try BundleWriter.write(layout: layout, model: model, to: $0)
             }

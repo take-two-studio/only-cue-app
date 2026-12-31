@@ -11,7 +11,7 @@ import AppKit
 enum PotPlayerExportAction {
 
     @MainActor
-    static func export(from document: CueListDocument, documentDirectory: URL?) {
+    static func export(from document: CueListDocument, documentURL: URL?) {
         let model = document.model
 
         let sources = model.items.map { item in
@@ -35,13 +35,15 @@ enum PotPlayerExportAction {
         panel.message = String(localized: "Choose where to save the PotPlayer bookmark folder.")
         guard panel.runModal() == .OK, let destination = panel.url else { return }
 
+        let openDocuments = NSDocumentController.shared.documents.compactMap(\.fileURL)
         do {
             let layout = PotPlayerBundleWriter.layout(for: sources, in: destination)
             try ExportFolder.write(
                 layout: layout,
                 to: destination,
-                documentDirectory: documentDirectory,
-                openDocuments: NSDocumentController.shared.documents.compactMap(\.fileURL)
+                documentURL: documentURL,
+                openDocuments: openDocuments,
+                otherProjectsMedia: OpenProjects.media(besides: document, files: openDocuments.filter { $0 != documentURL })
             ) {
                 try PotPlayerBundleWriter.write(layout: layout, model: model, to: $0)
             }

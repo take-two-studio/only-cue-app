@@ -45,20 +45,23 @@ enum ExportFolder {
     /// An existing folder is only replaced when that is safe:
     /// - no media is missing, as the missing files may be the ones inside it;
     /// - there is something to export, and nothing in the folder is locked;
-    /// - no other open project is saved in it;
+    /// - no other open project is saved in it, or uses media in it that is not exported;
     /// - the exported media and the open project that are inside it end up at the
     ///   same path. The project finds them by path afterwards;
     /// - a project that is saved in the folder, or plays from it, loses no file in
     ///   it. Undo can bring back a removed clip, but not its media.
     ///
     /// - Parameters:
-    ///   - documentDirectory: where the project being exported is saved, if it is.
+    ///   - documentURL: the file of the project being exported, if it is saved.
     ///   - openDocuments: the files of every open project.
+    ///   - otherProjectsMedia: the media that the other open projects use. Only looked
+    ///     up to replace a folder, as finding it takes time.
     static func write(
         layout: BundleLayout,
         to destination: URL,
-        documentDirectory: URL?,
+        documentURL: URL?,
         openDocuments: [URL],
+        otherProjectsMedia: @autoclosure () -> [URL] = [],
         fileManager: FileManager = .default,
         rename: Rename = { renamex_np($0, $1, $2) },
         contents: (URL) throws -> Void
@@ -66,12 +69,16 @@ enum ExportFolder {
         // The swap cannot replace a symbolic link, only the folder it points to.
         let target = destination.resolvingSymlinksInPath()
         let replacing = fileManager.fileExists(atPath: target.path)
+        // Also when the folder is gone: a project still open from there would overwrite
+        // the export with its next save.
+        let othersInside = openDocuments.contains {
+            path(of: $0, inside: destination) != nil
+                && resolvedPath($0) != documentURL.map(resolvedPath)
+        }
+        guard !othersInside else { throw WouldLoseFilesError() }
         if replacing {
-            let othersInside = openDocuments.contains {
-                path(of: $0, inside: destination) != nil
-                    && resolvedPath($0.deletingLastPathComponent()) != documentDirectory.map(resolvedPath)
-            }
-            guard layout.missing.isEmpty, !layout.entries.isEmpty, !othersInside,
+            guard layout.missing.isEmpty, !layout.entries.isEmpty,
+                  keeps(otherProjectsMedia(), of: target, layout: layout),
                   !holdsLockedItem(target, fileManager: fileManager)
             else { throw WouldLoseFilesError() }
         }
@@ -83,13 +90,10 @@ enum ExportFolder {
             appropriateFor: target.deletingLastPathComponent(),
             create: true
         )
-        var holdsOnlyOldFolder = false
         defer {
-            // After a swap this holds the old folder.
-            if !holdsOnlyOldFolder {
-                removeAccessRules(in: staging, fileManager: fileManager)
-                try? fileManager.removeItem(at: staging)
-            }
+            // After a replacement this holds the old folder.
+            removeAccessRules(in: staging, fileManager: fileManager)
+            try? fileManager.removeItem(at: staging)
         }
 
         let finished = staging.appendingPathComponent(destination.lastPathComponent, isDirectory: true)
@@ -105,6 +109,7 @@ enum ExportFolder {
 
         guard replacing else {
             try fileManager.moveItem(at: finished, to: target)
+            inheritGroup(in: target, fileManager: fileManager)
             inheritAccessRules(in: target, scratch: staging, fileManager: fileManager)
             return
         }
@@ -112,16 +117,19 @@ enum ExportFolder {
         guard isSafeToReplace(target, with: finished, layout: layout, openDocuments: openDocuments, fileManager: fileManager)
         else { throw WouldLoseFilesError() }
 
-        do {
-            try swap(target, with: finished, rename: rename)
-        } catch let error as OldFolderMovedError {
-            holdsOnlyOldFolder = true
-            throw error
-        }
+        try swap(target, with: finished, fileManager: fileManager, rename: rename)
+        inheritGroup(in: target, fileManager: fileManager)
         inheritAccessRules(in: target, scratch: staging, fileManager: fileManager)
     }
 
     // MARK: - Helpers
+
+    /// Whether every file in `media` that is inside `old` is exported too.
+    /// `isSafeToReplace` then makes sure that it keeps its path.
+    private static func keeps(_ media: [URL], of old: URL, layout: BundleLayout) -> Bool {
+        let exported = Set(layout.entries.map { resolvedPath($0.source) })
+        return media.allSatisfy { path(of: $0, inside: old) == nil || exported.contains(resolvedPath($0)) }
+    }
 
     /// Whether everything in `old` that is still in use has its place in `new`.
     private static func isSafeToReplace(
@@ -147,13 +155,14 @@ enum ExportFolder {
 
     /// Puts `new` where `old` is, and leaves `old` in the folder `new` was in. Only
     /// renames, which never copy or delete anything.
-    private static func swap(_ old: URL, with new: URL, rename: Rename) throws {
+    private static func swap(_ old: URL, with new: URL, fileManager: FileManager, rename: Rename) throws {
         if rename(old.path, new.path, UInt32(RENAME_SWAP)) == 0 { return }
 
         // Some volumes, such as exFAT, cannot swap in one step. They only support a
         // rename without flags, which does not overwrite a folder that holds files.
-        let previous = new.deletingLastPathComponent()
-            .appendingPathComponent(new.lastPathComponent + " (previous)", isDirectory: true)
+        // The old folder waits beside the new one, not in the hidden temporary folder:
+        // if the app is killed or the drive unplugged halfway, the user has to find it.
+        let previous = unusedURL(beside: old, fileManager: fileManager)
         func move(_ from: URL, to destination: URL) throws {
             guard rename(from.path, destination.path, 0) != 0 else { return }
             throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
@@ -165,10 +174,30 @@ enum ExportFolder {
             guard (try? move(previous, to: old)) != nil else { throw OldFolderMovedError(location: previous) }
             throw error
         }
+        // Where `write` deletes it. If this fails, an extra copy stays behind.
+        try? move(previous, to: new)
     }
 
+    /// "Show (previous)" next to "Show", or "Show (previous 2)" when that is taken.
+    private static func unusedURL(beside folder: URL, fileManager: FileManager) -> URL {
+        let parent = folder.deletingLastPathComponent()
+        var number = 1
+        while true {
+            let suffix = number == 1 ? " (previous)" : " (previous \(number))"
+            let url = parent.appendingPathComponent(folder.lastPathComponent + suffix, isDirectory: true)
+            if !fileManager.fileExists(atPath: url.path) { return url }
+            number += 1
+        }
+    }
+
+    /// The path without symbolic links. The system leaves them all in when the file does
+    /// not exist, so this resolves the folders that do.
     private static func resolvedPath(_ url: URL) -> String {
-        url.resolvingSymlinksInPath().path
+        let parent = url.deletingLastPathComponent()
+        guard !FileManager.default.fileExists(atPath: url.path), parent.path != url.path else {
+            return url.resolvingSymlinksInPath().path
+        }
+        return (resolvedPath(parent) as NSString).appendingPathComponent(url.lastPathComponent)
     }
 
     /// `url`'s path relative to `folder`, or `nil` when it is not inside. Ignores

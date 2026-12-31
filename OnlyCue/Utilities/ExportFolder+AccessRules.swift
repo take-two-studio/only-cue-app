@@ -1,7 +1,8 @@
 import Foundation
 
-/// Access control lists. An export is built away from its destination, so it has the
-/// rules of the copied originals instead of the ones its new parent folder hands down.
+/// Access control lists and groups. An export is built away from its destination, so it
+/// has the ones of the copied originals and the temporary folder instead of the ones its
+/// new parent folder hands down.
 extension ExportFolder {
 
     /// Removes the rules in `folder`, which can forbid deleting a file. Leaves the
@@ -13,6 +14,18 @@ extension ExportFolder {
         for case let url as URL in fileManager.enumerator(at: folder, includingPropertiesForKeys: nil) ?? .init() {
             acl_set_link_np(url.path, ACL_TYPE_EXTENDED, empty)
         }
+    }
+
+    /// Gives `folder` and its contents the group of its parent folder, as the system does
+    /// for what is created there. Fails quietly when the user is not in that group.
+    static func inheritGroup(in folder: URL, fileManager: FileManager) {
+        var parent = stat()
+        guard stat(folder.deletingLastPathComponent().path, &parent) == 0 else { return }
+        let owner = uid_t.max // Unchanged.
+        for case let url as URL in fileManager.enumerator(at: folder, includingPropertiesForKeys: nil) ?? .init() {
+            lchown(url.path, owner, parent.st_gid)
+        }
+        lchown(folder.path, owner, parent.st_gid)
     }
 
     /// Gives `folder` the rules it would have if it had been created where it is, so
@@ -29,7 +42,8 @@ extension ExportFolder {
         guard (try? fileManager.createDirectory(at: parent, withIntermediateDirectories: false)) != nil,
               acl_set_file(parent.path, ACL_TYPE_EXTENDED, rules) == 0,
               (try? fileManager.createDirectory(at: innerFolder, withIntermediateDirectories: true)) != nil,
-              fileManager.createFile(atPath: innerFile.path, contents: nil)
+              // `createFile` renames a temporary file, which a "deny delete" rule forbids.
+              (try? Data().write(to: innerFile)) != nil
         else { return }
 
         // The contents first: a rule on the folder itself could forbid changing them.
