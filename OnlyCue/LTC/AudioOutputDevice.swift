@@ -1,5 +1,5 @@
+import AVFoundation
 import CoreAudio
-import Foundation
 
 /// A Core Audio output device the LTC generator could route to.
 struct AudioOutputDevice: Identifiable, Equatable, Sendable {
@@ -116,5 +116,21 @@ enum AudioOutputDeviceList {
               let cfString = value?.takeRetainedValue()
         else { return nil }
         return cfString as String
+    }
+}
+
+extension AVAudioOutputNode {
+
+    /// Plays on the device with this UID; `nil` is the system's default output. That one
+    /// is named too: an engine that has played elsewhere would stay there. It does not
+    /// follow a later change of the default, so the caller selects again.
+    func selectDevice(uid: String?) throws {
+        let device = uid.map(AudioOutputDeviceList.device(forUID:)) ?? AudioOutputDeviceList.defaultOutput()
+        guard let device else { throw LTCAudioOutputError.deviceUnavailable }
+        do {
+            try auAudioUnit.setDeviceID(device.id)
+        } catch {
+            throw LTCAudioOutputError.deviceUnavailable
+        }
     }
 }

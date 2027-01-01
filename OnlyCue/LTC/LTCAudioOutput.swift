@@ -170,7 +170,7 @@ final class LTCAudioOutput: ObservableObject {
         lastError = nil
 
         do {
-            try configureDevice(uid: pending.routing.deviceUID)
+            try engine.outputNode.selectDevice(uid: pending.routing.deviceUID)
             let outputFormat = engine.outputNode.outputFormat(forBus: 0)
             guard let renderFormat = Self.renderFormat(
                 channelCount: max(1, Int(outputFormat.channelCount)),
@@ -225,26 +225,6 @@ final class LTCAudioOutput: ObservableObject {
     private func removeProgramSource() {
         if let programSource { engine.detach(programSource) }
         programSource = nil
-    }
-
-    private func configureDevice(uid: String?) throws {
-        guard let uid else { return }   // nil → follow the system default output
-        guard let device = AudioOutputDeviceList.device(forUID: uid) else {
-            throw LTCAudioOutputError.deviceUnavailable
-        }
-        guard let outputUnit = engine.outputNode.audioUnit else {
-            throw LTCAudioOutputError.unsupportedOutputFormat
-        }
-        var deviceID = device.id
-        let status = AudioUnitSetProperty(
-            outputUnit,
-            kAudioOutputUnitProperty_CurrentDevice,
-            kAudioUnitScope_Global,
-            0,
-            &deviceID,
-            UInt32(MemoryLayout<AudioDeviceID>.size)
-        )
-        guard status == noErr else { throw LTCAudioOutputError.deviceUnavailable }
     }
 
     // MARK: - Buffer pump

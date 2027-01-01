@@ -176,8 +176,10 @@ struct AudioSettingsView: View {
                 .accessibilityIdentifier("audioRoutingWarning")
         } else if !settings.hasTrackChannels {
             Label(
-                "No channel is assigned to Track L / Track R — the media’s audio will be silent "
-                + "on this device while LTC is on.",
+                """
+                No channel is assigned to Track L / Track R — the media’s audio will be silent \
+                on this device while LTC is on.
+                """,
                 systemImage: "speaker.slash.fill"
             )
             .foregroundStyle(DS.Color.textSecondary)

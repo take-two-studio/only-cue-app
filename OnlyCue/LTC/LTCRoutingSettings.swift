@@ -118,6 +118,12 @@ struct LTCRoutingSettings: Codable, Equatable, Sendable {
     /// has been assigned. (Track channels are optional.)
     var isComplete: Bool { isEnabled && !ltcChannels.isEmpty }
 
+    /// Whether LTC goes to the device that normal playback uses, where the two would
+    /// be mixed. `nil` as the device follows the default output.
+    func sharesDevice(withDefaultOutput uid: String?) -> Bool {
+        isComplete && (deviceUID == nil || deviceUID == uid)
+    }
+
     // MARK: Transforms (value-returning — callers persist the result)
 
     /// Assign `role` to `channel`. A role may sit on several channels at once

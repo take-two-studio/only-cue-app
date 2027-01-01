@@ -7,6 +7,9 @@ import SwiftUI
 /// routing or timecode settings change mid-playback. A no-op unless LTC is
 /// enabled and a channel is assigned to it (`LTCRoutingSettings.isComplete`).
 ///
+/// Normal playback is muted while LTC goes to the same device, or the two would be
+/// mixed on the LTC channel (#915).
+///
 /// When the routing assigns Track L / R channels and a media item is loaded, it
 /// also mutes `AVPlayer`'s own audio output and installs a `ProgramAudioTap` so
 /// the media's program audio is replayed through the LTC engine onto those
@@ -26,7 +29,8 @@ private struct LTCOutputHost: ViewModifier {
 
     let engine: PlayerEngine
     @ObservedObject var document: CueListDocument
-    @ObservedObject private var routingStore = LTCRoutingStore.shared
+    @ObservedObject var routingStore: LTCRoutingStore
+    @ObservedObject var defaultOutput: DefaultAudioOutput
     @StateObject private var output = LTCAudioOutput()
 
     /// Reused for the host's lifetime — the tap pushes into it, the LTC device
@@ -80,6 +84,12 @@ private struct LTCOutputHost: ViewModifier {
             }
             .onChange(of: routingStore.settings) { _, _ in
                 refresh(playing: engine.isPlaying)
+            }
+            .onChange(of: defaultOutput.uid) { _, _ in
+                defaultOutputChanged()
+            }
+            .onChange(of: output.isRunning) { _, running in
+                if !running { ltcEnded() }
             }
             .onChange(of: timecodeSettings) { _, _ in
                 refresh(playing: engine.isPlaying)
@@ -148,12 +158,37 @@ private struct LTCOutputHost: ViewModifier {
             removeMusicOnlyTap()
             if engine.loadedClipID == mediaItem?.id { filteredChannel = excludedChannel }
             installTap(on: item)
-            engine.setAudioMuted(true)
         } else {
             removeTap()
-            engine.setAudioMuted(false)
             updateFilter()
         }
+        updateMute()
+    }
+
+    private func defaultOutputChanged() {
+        if routingStore.settings.deviceUID == nil {
+            refresh(playing: engine.isPlaying)   // LTC moves along
+        } else {
+            updateMute()
+        }
+    }
+
+    /// LTC can end by itself, when its device goes away. The show goes on with sound,
+    /// and without the clip's own LTC in it.
+    private func ltcEnded() {
+        guard engine.isPlaying else { return }
+        removeTap()
+        updateFilter()
+        updateMute()
+    }
+
+    /// Mutes normal playback while the tap carries it, and for as long as it would mix
+    /// onto the LTC channel. The second does not wait for play: the player starts
+    /// before this host hears of it.
+    private func updateMute() {
+        let ltcFailed = engine.isPlaying && !output.isRunning
+        let mixesWithLTC = routingStore.settings.sharesDevice(withDefaultOutput: defaultOutput.uid)
+        engine.setAudioMuted(programTap != nil || (mixesWithLTC && !ltcFailed))
     }
 
     /// Filters `item` before it enters the player. Goes by the selection and the
@@ -261,7 +296,18 @@ private struct LTCOutputHost: ViewModifier {
 }
 
 extension View {
-    func ltcOutput(engine: PlayerEngine, document: CueListDocument) -> some View {
-        modifier(LTCOutputHost(engine: engine, document: document))
+    @MainActor
+    func ltcOutput(
+        engine: PlayerEngine,
+        document: CueListDocument,
+        routing: LTCRoutingStore? = nil,
+        defaultOutput: DefaultAudioOutput? = nil
+    ) -> some View {
+        modifier(LTCOutputHost(
+            engine: engine,
+            document: document,
+            routingStore: routing ?? .shared,
+            defaultOutput: defaultOutput ?? .shared
+        ))
     }
 }
