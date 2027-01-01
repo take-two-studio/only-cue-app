@@ -174,19 +174,21 @@ private struct LTCOutputHost: ViewModifier {
     }
 
     /// LTC can end by itself, when its device goes away. The show goes on with sound,
-    /// and without the clip's own LTC in it.
+    /// and without the clip's own LTC in it. Asked anew, because LTC may have been
+    /// started again before this is called.
     private func ltcEnded() {
-        guard engine.isPlaying else { return }
+        guard ltcFailed else { return }
         removeTap()
         updateFilter()
         updateMute()
     }
 
+    private var ltcFailed: Bool { engine.isPlaying && !output.isRunning }
+
     /// Mutes normal playback while the tap carries it, and for as long as it would mix
     /// onto the LTC channel. The second does not wait for play: the player starts
     /// before this host hears of it.
     private func updateMute() {
-        let ltcFailed = engine.isPlaying && !output.isRunning
         let mixesWithLTC = routingStore.settings.sharesDevice(withDefaultOutput: defaultOutput.uid)
         engine.setAudioMuted(programTap != nil || (mixesWithLTC && !ltcFailed))
     }
