@@ -28,7 +28,7 @@ final class AudioOutputDeviceListTests: XCTestCase {
     /// Choosing a device and then System Default again must leave the device. Says
     /// nothing on a Mac with a single output.
     func test_systemDefault_afterAnotherDevice_isTheDefaultOutput() throws {
-        let output = try XCTUnwrap(AudioOutputDeviceList.defaultOutput())
+        guard let output = AudioOutputDeviceList.defaultOutput() else { throw XCTSkip("needs an audio output") }
         let engine = AVAudioEngine()
         // Core Audio makes devices of its own for a running engine, and they come and go.
         for device in AudioOutputDeviceList.current() where !device.uid.hasPrefix("CADefaultDeviceAggregate") {

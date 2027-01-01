@@ -4,7 +4,8 @@ import XCTest
 @testable import OnlyCue
 
 /// When the song's normal playback is silenced so that it never mixes onto the LTC
-/// channel (#915). The device UIDs are made up, so no LTC is ever sent.
+/// channel (#915). Nothing is heard: the device UIDs are made up, so LTC cannot start,
+/// or its level is zero.
 @MainActor
 final class LTCOutputHostMuteTests: XCTestCase {
 
@@ -116,6 +117,40 @@ final class LTCOutputHostMuteTests: XCTestCase {
         engine.play()
         try await waitUntil("heard") { engine.player.volume == 1 }
         XCTAssertTrue(engine.isPlaying)
+        engine.pause()
+    }
+
+    /// Play can come before the host has heard that LTC stopped. That late news must
+    /// not take the music off the Track channels again.
+    func test_playRightAfterPause_keepsTheMusicOnTheTrackChannels() async throws {
+        guard AudioOutputDeviceList.defaultOutput() != nil else { throw XCTSkip("needs an audio output") }
+        store.update(LTCRoutingSettings(
+            isEnabled: true, deviceUID: nil, channelRoles: [.ltc, .trackLeft], amplitude: 0
+        ))
+        let document = CueListDocument()
+        let item = try makeSilentClip()
+        document.model.items = [item]
+        document.model.activeItemID = item.id
+        let engine = host(document)
+        try await MediaImporter.loadActive(into: document, engine: engine)
+        let loaded = try XCTUnwrap(engine.loadedItem)
+        engine.play()
+        try await waitUntil("music tapped") { loaded.audioMix != nil }
+
+        var playedAgain = false
+        let observation = loaded.observe(\.audioMix, options: [.new]) { item, _ in
+            guard item.audioMix == nil, !playedAgain else { return }
+            playedAgain = true
+            MainActor.assumeIsolated { engine.play() }
+        }
+        defer { observation.invalidate() }
+        engine.pause()
+        try await waitUntil("played again") { playedAgain }
+        try await settle()
+
+        XCTAssertTrue(engine.isPlaying)
+        XCTAssertNotNil(loaded.audioMix, "the music is still tapped")
+        XCTAssertEqual(engine.player.volume, 0)
         engine.pause()
     }
 
