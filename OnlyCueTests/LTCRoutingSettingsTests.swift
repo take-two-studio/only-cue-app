@@ -80,6 +80,20 @@ final class LTCRoutingSettingsTests: XCTestCase {
         XCTAssertTrue(LTCRoutingSettings(isEnabled: true, deviceUID: nil, channelRoles: [.ltc, .trackLeft]).isComplete)
     }
 
+    func test_sharesDevice_onTheDefaultOutput_orFollowingIt() {
+        let named = LTCRoutingSettings(isEnabled: true, deviceUID: "a", channelRoles: [.ltc, .silent])
+        XCTAssertTrue(named.sharesDevice(withDefaultOutput: "a"))
+        XCTAssertFalse(named.sharesDevice(withDefaultOutput: "b"))
+        XCTAssertFalse(named.sharesDevice(withDefaultOutput: nil))
+        XCTAssertTrue(named.selectingDevice(uid: nil).sharesDevice(withDefaultOutput: "b"))
+    }
+
+    func test_sharesDevice_isFalse_whenNoLTCIsSent() {
+        let routing = LTCRoutingSettings(isEnabled: true, deviceUID: nil, channelRoles: [.silent, .silent])
+        XCTAssertFalse(routing.sharesDevice(withDefaultOutput: "a"))
+        XCTAssertFalse(routing.assigning(.ltc, toChannel: 0).settingEnabled(false).sharesDevice(withDefaultOutput: "a"))
+    }
+
     func test_settingEnabled_togglesOutput_keepsRouting() {
         let settings = LTCRoutingSettings(deviceUID: "uid", channelRoles: [.ltc, .trackLeft])
         let enabled = settings.settingEnabled(true)

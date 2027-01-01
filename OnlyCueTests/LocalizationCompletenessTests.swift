@@ -51,7 +51,8 @@ final class LocalizationCompletenessTests: XCTestCase {
         "OnlyCue",
         "Plan and run lighting cues against your media.",
         "Send to grandMA2",
-        "No media imported"
+        "No media imported",
+        "No channel is assigned to Track L / Track R — the media’s audio will be silent on this device while LTC is on."
     ]
 
     // MARK: - Catalog location
