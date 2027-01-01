@@ -1,3 +1,4 @@
+import AVFoundation
 import XCTest
 @testable import OnlyCue
 
@@ -22,5 +23,23 @@ final class AudioOutputDeviceListTests: XCTestCase {
     func test_defaultOutput_ifPresent_isAmongCurrent() {
         guard let output = AudioOutputDeviceList.defaultOutput() else { return }
         XCTAssertTrue(AudioOutputDeviceList.current().map(\.uid).contains(output.uid))
+    }
+
+    /// Choosing a device and then System Default again must leave the device. Says
+    /// nothing on a Mac with a single output.
+    func test_systemDefault_afterAnotherDevice_isTheDefaultOutput() throws {
+        let output = try XCTUnwrap(AudioOutputDeviceList.defaultOutput())
+        let engine = AVAudioEngine()
+        // Core Audio makes devices of its own for a running engine, and they come and go.
+        for device in AudioOutputDeviceList.current() where !device.uid.hasPrefix("CADefaultDeviceAggregate") {
+            try engine.outputNode.selectDevice(uid: device.uid)
+            XCTAssertEqual(engine.outputNode.auAudioUnit.deviceID, device.id)
+            try engine.outputNode.selectDevice(uid: nil)
+            XCTAssertEqual(engine.outputNode.auAudioUnit.deviceID, output.id, "after \(device.name)")
+        }
+    }
+
+    func test_selectDevice_thatIsGone_throws() {
+        XCTAssertThrowsError(try AVAudioEngine().outputNode.selectDevice(uid: "gone"))
     }
 }
