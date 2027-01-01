@@ -35,8 +35,10 @@ The `ProgramAudioTap`, the `AVAudioEngine` on a device, and `AVPlayer` muting ca
 5. Seek during playback → LTC re-cues to the new timecode; program audio follows within a fraction of a second.
 6. Let the song play to its end → the music on channels 2/3 is heard to its last moment, and LTC stops with it (#965, #967).
 7. Unplug then replug the interface mid-playback → LTC and program audio resume (config-change rebuild).
-8. Set channels 2/3 back to Silent → on the next play, program audio is silent and LTC stays clean; the "Track L / Track R" hint appears in the Audio pane.
-9. Toggle "Enable LTC output" off → media audio returns to the normal output; no LTC is emitted.
+8. Set channels 2/3 back to Silent, with the interface as the Mac's default output → the song is silent and channel 1 carries only LTC, also when playback starts; the "Track L / Track R" hint appears in the Audio pane (#915).
+9. During playback, make another device the default output → the song is heard there, and LTC stays on the interface. Make the interface the default again → the song is silent.
+10. Set the output device to System Default and change the default output during playback → LTC moves to the new device at the right timecode.
+11. Toggle "Enable LTC output" off → media audio returns to the normal output; no LTC is emitted.
 
 ## Automated suite
 

@@ -4,6 +4,18 @@ Append-only session log. Newer entries on top.
 
 ---
 
+## 2027-01-02 — The song stays off the LTC channel (#915)
+
+**On branch `issues/915`, macOS only** (Windows has had this since 0.32.2):
+
+- **Normal playback is muted while LTC uses the same device** and no Track channel is set. Until now the song was mixed onto the LTC channel there, where a console could lose timecode. It is still heard when the devices differ, and when LTC cannot start.
+- **System Default really is the default output.** After LTC had been on another device, choosing System Default left it there.
+- **The hint in Settings → Audio** that explains the silence is translated.
+
+**Still to check by ear** on a real interface (#971).
+
+---
+
 ## 2026-12-29 — Music is heard on the Track channels (#967)
 
 **On branch `issues/967`, macOS only:**
