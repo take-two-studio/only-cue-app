@@ -123,7 +123,7 @@ final class LTCOutputHostMuteTests: XCTestCase {
     /// Play can come before the host has heard that LTC stopped. That late news must
     /// not take the music off the Track channels again.
     func test_playRightAfterPause_keepsTheMusicOnTheTrackChannels() async throws {
-        guard AudioOutputDeviceList.defaultOutput() != nil else { throw XCTSkip("needs an audio output") }
+        try XCTSkipIf(AudioOutputDeviceList.current().isEmpty, "needs an audio output")
         store.update(LTCRoutingSettings(
             isEnabled: true, deviceUID: nil, channelRoles: [.ltc, .trackLeft], amplitude: 0
         ))
