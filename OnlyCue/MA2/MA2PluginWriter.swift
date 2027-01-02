@@ -4,6 +4,12 @@ import Foundation
 /// (#683, Approach C). Pure filesystem — the open panel picks the directory.
 enum MA2PluginWriter {
 
+    /// `folder`, unless files there would be replaced and `confirm` refuses.
+    static func folder(_ folder: URL, for bundle: MA2PluginBundle, confirm: ([String]) -> Bool) -> URL? {
+        let existing = filesToReplace(by: bundle, in: folder)
+        return existing.isEmpty || confirm(existing) ? folder : nil
+    }
+
     /// The names of the files in `directory` that `write` would replace (#995).
     static func filesToReplace(by bundle: MA2PluginBundle, in directory: URL) -> [String] {
         [bundle.manifestFilename, bundle.luaFilename].filter {

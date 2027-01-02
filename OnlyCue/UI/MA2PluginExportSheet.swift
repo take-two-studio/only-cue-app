@@ -253,15 +253,20 @@ struct MA2PluginExportSheet: View {
         panel.message = String(localized: "Both the .xml and its _PLUGIN.lua are written next to each other.")
         guard panel.runModal() == .OK, let folder = panel.url else { return nil }
 
-        let existing = MA2PluginWriter.filesToReplace(by: bundle, in: folder)
-        guard !existing.isEmpty else { return folder }
+        return MA2PluginWriter.folder(folder, for: bundle, confirm: confirmReplacing)
+    }
+
+    private func confirmReplacing(_ files: [String]) -> Bool {
         let alert = NSAlert()
         alert.alertStyle = .warning
         alert.messageText = String(localized: "Replace the plugin that is already in this folder?")
-        alert.informativeText = existing.joined(separator: "\n")
-        alert.addButton(withTitle: String(localized: "Replace"))
+        alert.informativeText = files.joined(separator: "\n")
+        let replace = alert.addButton(withTitle: String(localized: "Replace"))
+        // Not with Return, which may still be on its way from the folder picker.
+        replace.keyEquivalent = ""
+        replace.hasDestructiveAction = true
         alert.addButton(withTitle: String(localized: "Cancel"))
-        return alert.runModal() == .alertFirstButtonReturn ? folder : nil
+        return alert.runModal() == .alertFirstButtonReturn
     }
 
     /// The plugin for the song as it is now, or `nil` after showing what blocks it.
