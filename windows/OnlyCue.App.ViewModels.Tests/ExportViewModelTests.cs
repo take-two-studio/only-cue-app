@@ -425,6 +425,26 @@ public sealed class ExportViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task ExportBundle_OverItself_WhenTheFolderDisappearsMeanwhile_AsksBeforeLeavingMediaOut()
+    {
+        var (vm, engine, bundle) = OpenBundle();
+        using var __ = vm;
+        var gate = engine.LoadGate = new TaskCompletionSource();
+        var opening = vm.ReloadActiveAsync();
+        ChooseReplace();
+        var export = ExportActions.ExportBundleAsync(vm, () => [vm]);
+        Assert.False(export.IsCompleted);
+
+        Directory.Delete(bundle, recursive: true); // such as by a sync client
+        gate.SetResult();
+
+        Assert.False(await export);
+        Assert.Equal("1 media file can’t be included", _dialogs.Confirms[^1].Title);
+        Assert.False(Directory.Exists(bundle));
+        await opening;
+    }
+
+    [Fact]
     public async Task ExportBundle_WhenAnotherOpenProjectUsesTheFolder_LeavesIt()
     {
         var (other, _, bundle) = OpenBundle(project: "Other");
