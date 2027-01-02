@@ -12,7 +12,10 @@ enum OpenProjects {
         weak var window: NSWindow?
         weak var miniPlayer: MiniPlayerController?
 
-        @MainActor var isOnScreen: Bool { window?.isVisible == true || miniPlayer?.isVisible == true }
+        @MainActor var isOnScreen: Bool {
+            // The Mini Player is in every Space.
+            miniPlayer?.isVisible == true || window.map { $0.isVisible && $0.isOnActiveSpace } == true
+        }
     }
 
     private static var entries: [ObjectIdentifier: Entry] = [:]
@@ -22,7 +25,8 @@ enum OpenProjects {
 
     /// The project the user is working in, for a menu command: the one whose window,
     /// sheet or Mini Player has the keyboard. With Settings or a monitor window in
-    /// front, the one that had it last, unless only other projects are on screen.
+    /// front, the one that had it last, or else the frontmost one. With several projects
+    /// open and none on screen there is no such project: nobody would see what changes.
     static var front: CueListDocument? {
         let numbers = NSWindow.windowNumbers() ?? []
         return front(key: NSApp.keyWindow, ordered: numbers.compactMap { NSApp.window(withWindowNumber: $0.intValue) })
@@ -30,11 +34,10 @@ enum OpenProjects {
 
     static func front(key: NSWindow?, ordered: [NSWindow]) -> CueListDocument? {
         if let document = owner(of: key)?.document { return document }
-        let recent = last.flatMap { entries[ObjectIdentifier($0)] }
-        if let recent, recent.isOnScreen { return recent.document }
-        return ordered.lazy.compactMap { owner(of: $0)?.document }.first
-            ?? recent?.document
-            ?? (entries.count == 1 ? entries.values.first?.document : nil)
+        if let last, entries[ObjectIdentifier(last)]?.isOnScreen == true { return last }
+        if let document = ordered.lazy.compactMap({ owner(of: $0)?.document }).first { return document }
+        let open = entries.values.compactMap(\.document)
+        return open.count == 1 ? open.first : nil
     }
 
     static func windowBecameKey(_ window: NSWindow?) {
