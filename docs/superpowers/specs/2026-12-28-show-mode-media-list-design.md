@@ -46,13 +46,17 @@ Cue 與 Lyric 模式不變。
 規則放在共用的 view model，在 Mac 上就能測試：
 
 - `MediaLibraryViewModel`：`SetColor`、`SetPlaysOriginalSourceAudio`、`ImportAsync`、`ImportPathsAsync` 在 Show 模式不動作；
-  `ActivateAsync` 在播放中忽略，並重新整理清單，讓選取回到原本的歌。`Remove`、`Move` 已有檢查。
+  `ActivateAsync` 在播放中忽略，並讓選取回到原本的歌；不重建清單，否則會捲回頂端（#940）。`Remove`、`Move` 已有檢查。
 - `DocumentViewModel.RequestSheet`：Show 模式拒絕開啟 Edit Media，雙擊與選單都經過這裡。
 - `EditMediaViewModel`：Show 模式拒絕儲存。
+- `TimecodeViewModel`：LTC 聲道、Re-detect、Clear 在 Show 模式不動作（#940）。
 
-WinUI 介面（選單變灰、匯入按鈕停用、自動關閉 Edit Media）需要在 Windows 上驗證，由 #940 處理。
-在那之前，這些控制項看起來可以按，但按了不會有作用。例外是已經開著的 Edit Media：LTC 聲道、Re-detect、
-Clear 會直接寫入文件，仍然有效。
+WinUI 介面（#940）：
+
+- Import Media 的選單項目與按鈕、歌曲右鍵選單的 Edit Media、Color Tag、Source Audio、Remove 變灰。Show in Explorer 與 Relink 照常可用。
+- 進入 Show 模式時，已經開著的 Edit Media 會關閉，草稿丟棄。
+- 拖檔案進清單時，游標顯示不能放下。
+- 播放中點別首歌，選取會回到播放中的歌，清單停在原來捲動的位置。
 
 ## 換歌的空檔（#941）
 
