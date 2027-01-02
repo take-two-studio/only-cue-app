@@ -108,7 +108,8 @@ macOS action identifiers so presets are portable.
 While a dialog is open over a document window, every shortcut of that window is off,
 playback keys included (#961). Return and Space belong to the dialog, and in Show mode
 they would otherwise be GO and Play. Other document windows, the Mini Player, MIDI and
-OSC still work, so a show can go on behind a dialog.
+OSC still work, so a show can go on behind a dialog. A key that is held while the dialog
+closes does nothing until it is pressed again: a repeated Escape would be Stop.
 
 ### W6 — Localization
 
