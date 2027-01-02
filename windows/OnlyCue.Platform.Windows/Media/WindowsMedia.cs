@@ -17,18 +17,17 @@ namespace OnlyCue.Platform.Windows.Media;
 /// <see cref="VideoPlaybackBackend"/> adds <see cref="PlayerItem.MusicOnlyChannel"/> and
 /// <see cref="PlayerItem.ProgramTap"/>.
 /// </summary>
-/// <remarks><see cref="ReachedEnd"/> fires on a Media Foundation worker thread.</remarks>
+/// <remarks><see cref="ReachedEnd"/> fires on a Media Foundation worker thread, or inside
+/// <see cref="Play"/> after a seek to the end.</remarks>
 public sealed class MediaPlayerVideoBackend : IPlaybackBackend
 {
     private static readonly TimeSpan OpenTimeout = TimeSpan.FromSeconds(15);
     private PlayerItem? _item;
     private volatile bool _playing;
+    private bool _disposed;
 
-    // MediaPlayer is at its end, by playing or by a seek. Its Play() would start over there (#975).
-    private volatile bool _atEnd;
-
-    // ReachedEnd was raised for this end: Play does nothing until a seek or another file.
-    private volatile bool _endReported;
+    // 1 once ReachedEnd was raised: Play does nothing until a seek or another file.
+    private int _endReported;
 
     public MediaPlayerVideoBackend()
     {
@@ -57,10 +56,22 @@ public sealed class MediaPlayerVideoBackend : IPlaybackBackend
 
     public double Position => _item is null ? 0 : MediaPlayer.PlaybackSession.Position.TotalSeconds;
 
+    /// <summary>Within a frame: MediaPlayer moves a seek that close to the end. Never for an
+    /// unknown length, which reads as 0.</summary>
+    private bool IsAtEnd
+    {
+        get
+        {
+            var session = MediaPlayer.PlaybackSession;
+            var end = session.NaturalDuration;
+            return end > TimeSpan.Zero && session.Position >= end - TimeSpan.FromMilliseconds(20);
+        }
+    }
+
     public async Task<double> OpenAsync(PlayerItem? item, CancellationToken cancellationToken)
     {
         _playing = false;
-        _atEnd = _endReported = false;
+        _endReported = 0;
         MediaPlayer.Pause();
         _item = null;
         if (item is null)
@@ -101,20 +112,19 @@ public sealed class MediaPlayerVideoBackend : IPlaybackBackend
 
     public void Play()
     {
-        if (_item is null || _endReported)
+        if (_item is null || _endReported != 0)
         {
             return;
         }
 
+        if (IsAtEnd)
+        {
+            ReportEnd(); // MediaPlayer would start over (#975)
+            return;
+        }
+
         _playing = true;
-        if (_atEnd)
-        {
-            ReportEnd();
-        }
-        else
-        {
-            MediaPlayer.Play();
-        }
+        MediaPlayer.Play();
     }
 
     public void Pause()
@@ -130,7 +140,7 @@ public sealed class MediaPlayerVideoBackend : IPlaybackBackend
             return;
         }
 
-        _atEnd = _endReported = false;
+        _endReported = 0;
         var session = MediaPlayer.PlaybackSession;
         var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         void OnSeek(MediaPlaybackSession sender, object args) => done.TrySetResult();
@@ -144,17 +154,26 @@ public sealed class MediaPlayerVideoBackend : IPlaybackBackend
         {
             session.SeekCompleted -= OnSeek;
         }
+
+        if (!_disposed && !IsAtEnd)
+        {
+            _endReported = 0; // the end came while the seek was under way
+        }
     }
 
     public void Dispose()
     {
+        _disposed = true;
         MediaPlayer.MediaEnded -= OnMediaEnded;
         MediaPlayer.Dispose();
     }
 
-    private void OnMediaEnded(MediaPlayer sender, object args)
+    private void OnMediaEnded(MediaPlayer sender, object args) => OnMediaEnded();
+
+    /// <summary>Internal so that tests can report the end late.</summary>
+    internal void OnMediaEnded()
     {
-        _atEnd = true;
+        // MediaPlayer also reports its end after a seek to it while paused.
         if (_playing)
         {
             ReportEnd();
@@ -164,8 +183,7 @@ public sealed class MediaPlayerVideoBackend : IPlaybackBackend
     private void ReportEnd()
     {
         _playing = false;
-        _endReported = true;
-        if (_item is { } item)
+        if (Interlocked.Exchange(ref _endReported, 1) == 0 && _item is { } item)
         {
             ReachedEnd?.Invoke(this, item);
         }
