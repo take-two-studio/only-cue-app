@@ -24,4 +24,27 @@ final class MA2PluginWriterTests: XCTestCase {
         XCTAssertEqual(lua, "-- lua")
         XCTAssertEqual(xml, "<MA/>")
     }
+
+    /// Two songs can get the same file names, in two projects for example (#995).
+    func test_filesToReplace_namesWhatIsThereAlready() throws {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("ma2plugin-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let bundle = MA2PluginBundle(
+            luaFilename: "OnlyCue_X 1_PLUGIN.lua", lua: "new", manifestFilename: "OnlyCue_X 1.xml", manifestXML: "new"
+        )
+        XCTAssertEqual(MA2PluginWriter.filesToReplace(by: bundle, in: dir), [])
+
+        try Data("other".utf8).write(to: dir.appendingPathComponent("OnlyCue_X 2.xml"))
+        XCTAssertEqual(MA2PluginWriter.filesToReplace(by: bundle, in: dir), [])
+
+        try Data("old".utf8).write(to: dir.appendingPathComponent(bundle.luaFilename))
+        XCTAssertEqual(MA2PluginWriter.filesToReplace(by: bundle, in: dir), ["OnlyCue_X 1_PLUGIN.lua"])
+
+        try MA2PluginWriter.write(bundle, toDirectory: dir)
+        XCTAssertEqual(
+            MA2PluginWriter.filesToReplace(by: bundle, in: dir), ["OnlyCue_X 1.xml", "OnlyCue_X 1_PLUGIN.lua"]
+        )
+    }
 }

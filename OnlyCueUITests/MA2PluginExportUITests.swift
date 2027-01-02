@@ -19,10 +19,10 @@ final class MA2PluginExportUITests: OnlyCueUITestCase {
 
         // By its title: the sheet's identifier hides those of its buttons.
         app.sheets.buttons["Export…"].click()
-        let panel = app.descendants(matching: .any)["save-panel"].firstMatch
+        let panel = app.descendants(matching: .any)["open-panel"].firstMatch
         XCTAssertTrue(panel.appears(within: 10), "missing numbers must not block the export")
         app.typeKey(.escape, modifierFlags: [])
-        XCTAssertTrue(panel.disappears(within: 5), "the save panel should close")
+        XCTAssertTrue(panel.disappears(within: 5), "the folder picker should close")
         XCTAssertTrue(holds(for: 1) { note.exists }, "cancelling must not number the cues")
     }
 }
