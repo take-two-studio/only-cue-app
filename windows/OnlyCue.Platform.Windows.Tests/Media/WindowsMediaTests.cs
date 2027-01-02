@@ -125,8 +125,11 @@ public sealed class VideoEndTests : IAsyncLifetime
     public async Task InitializeAsync()
     {
         _backend.ReachedEnd += (_, _) => _ended.Release();
-        _duration = await _backend.OpenAsync(new PlayerItem(Fixtures.SilentVideo90s, MediaKind.Video, null), CancellationToken.None);
+        _duration = await Open();
     }
+
+    private Task<double> Open() =>
+        _backend.OpenAsync(new PlayerItem(Fixtures.SilentVideo90s, MediaKind.Video, null), CancellationToken.None);
 
     public Task DisposeAsync()
     {
@@ -176,7 +179,7 @@ public sealed class VideoEndTests : IAsyncLifetime
     {
         await PlayToTheEnd();
 
-        await _backend.OpenAsync(new PlayerItem(Fixtures.SilentVideo90s, MediaKind.Video, null), CancellationToken.None);
+        await Open();
         _backend.Play();
         await Settle();
 
@@ -199,18 +202,15 @@ public sealed class VideoEndTests : IAsyncLifetime
     {
         await _backend.SeekAsync(_duration);
         await Settle();
-        while (_ended.Wait(0))
-        {
-        }
 
         _backend.Play();
-        await Settle();
+        Assert.True(await _ended.WaitAsync(TimeSpan.FromSeconds(10)));
         _backend.Play();
         await Settle();
 
         Assert.False(_backend.IsPlaying);
         Assert.Equal(_duration, _backend.Position, 0.1);
-        Assert.Equal(1, _ended.CurrentCount);
+        Assert.Equal(0, _ended.CurrentCount);
     }
 }
 

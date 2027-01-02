@@ -24,9 +24,10 @@ public sealed class MediaPlayerVideoBackend : IPlaybackBackend
     private PlayerItem? _item;
     private volatile bool _playing;
 
-    // Told to play at its end, MediaPlayer starts over, so Play must not reach it there (#975).
-    // It reports its end after a seek as well; that counts only once the user presses Play.
+    // MediaPlayer is at its end, by playing or by a seek. Its Play() would start over there (#975).
     private volatile bool _atEnd;
+
+    // ReachedEnd was raised for this end: Play does nothing until a seek or another file.
     private volatile bool _endReported;
 
     public MediaPlayerVideoBackend()
