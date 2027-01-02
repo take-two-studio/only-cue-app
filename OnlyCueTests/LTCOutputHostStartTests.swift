@@ -16,6 +16,7 @@ final class LTCOutputHostStartTests: XCTestCase {
     private var store: LTCRoutingStore!
     private var output: LTCAudioOutput!
     private var devices: [String] = []
+    private var document: CueListDocument!
     private var defaultOutput: DefaultAudioOutput!
 
     override func setUp() async throws {
@@ -50,14 +51,15 @@ final class LTCOutputHostStartTests: XCTestCase {
         store.update(LTCRoutingSettings(
             isEnabled: true, deviceUID: deviceUID, channelRoles: [.ltc, .trackLeft], amplitude: 0
         ))
-        let item = MediaItem(
+        var item = MediaItem(
             id: UUID(),
             media: MediaReference(
                 displayName: url.lastPathComponent, kind: .audio, duration: 10, bookmarkData: try Bookmarks.create(for: url)
             ),
             cues: []
         )
-        let document = CueListDocument()
+        item.ltcChannelSelection = .none
+        document = CueListDocument()
         document.model.items = [item]
         document.model.activeItemID = item.id
         let engine = PlayerEngine()
@@ -119,6 +121,73 @@ final class LTCOutputHostStartTests: XCTestCase {
         XCTAssertFalse(output.isWaitingForMusic)
     }
 
+    /// Too quick for the window to hear that the song played at all.
+    func test_playAndPauseAtOnce_leavesLTCOff() async throws {
+        for url in [try makeSilentClip(), try await makeVideoWithoutSound()] {
+            let engine = try await open(url)
+            try await Task.sleep(for: .milliseconds(300))
+            engine.play()
+            engine.pause()
+            try await waitUntil("LTC stopped") { !self.output.isRunning }
+            try await Task.sleep(for: .milliseconds(300))
+            XCTAssertFalse(output.isRunning)
+            try? FileManager.default.removeItem(at: url)
+            output = nil
+        }
+    }
+
+    /// Each restart would silence LTC and the music while the slider moves.
+    func test_changingTheLevel_doesNotRestartLTC() async throws {
+        let engine = try await open(try makeSilentClip())
+        engine.play()
+        try await waitUntil("LTC started") { self.output.isRunning && !self.output.isWaitingForMusic }
+        var restarted = false
+        let observation = output.$isWaitingForMusic.dropFirst().sink { if $0 { restarted = true } }
+        defer { observation.cancel() }
+
+        store.update(store.settings.settingAmplitude(0.0001))
+        try await Task.sleep(for: .milliseconds(200))
+
+        XCTAssertFalse(restarted)
+        XCTAssertTrue(output.isRunning)
+        XCTAssertEqual(output.amplitude, 0.0001)
+        engine.pause()
+    }
+
+    /// A song is made active before its file is loaded; until then the other one plays.
+    func test_whileAnotherSongIsChosen_LTCStaysWithTheOneThatPlays() async throws {
+        let engine = try await open(try makeSilentClip())
+        engine.play()
+        try await waitUntil("LTC started") { self.output.isRunning && !self.output.isWaitingForMusic }
+        var next = try XCTUnwrap(document.model.items.first)
+        next = MediaItem(id: UUID(), media: next.media, cues: [])
+        next.startTimecodeFrames = 2 * 60 * 60 * 30
+        document.model.items.append(next)
+        document.model.activeItemID = next.id
+
+        output.handleConfigurationChange()
+
+        try await waitUntil("LTC goes on") { self.output.isRunning && !self.output.isWaitingForMusic }
+        XCTAssertLessThan(output.startTimecode?.totalSeconds ?? .infinity, 10)
+        engine.pause()
+    }
+
+    /// For MIDI timecode, which has to agree with LTC.
+    func test_otherTimecodeIsToldWhenLTCStarts() async throws {
+        let engine = try await open(try makeSilentClip())
+        XCTAssertEqual(engine.timecodeStart, .withPlayback)
+
+        engine.play()
+        XCTAssertEqual(engine.timecodeStart, .waiting)
+
+        try await waitUntil("LTC started") { self.output.isRunning && !self.output.isWaitingForMusic }
+        guard case .at(let position, _) = engine.timecodeStart else { return XCTFail("no start") }
+        XCTAssertEqual(position, 0, accuracy: 0.001)
+
+        engine.pause()
+        try await waitUntil("back to normal") { engine.timecodeStart == .withPlayback }
+    }
+
     func test_aFileWithoutSound_startsLTCAtOnce() async throws {
         let engine = try await open(try await makeVideoWithoutSound())
         engine.play()
@@ -150,7 +219,12 @@ final class LTCOutputHostStartTests: XCTestCase {
         let observation = output.$lastError.dropFirst().sink { if $0 != nil { tries += 1 } }
         defer { observation.cancel() }
 
-        devices = ["unplugged"]
+        devices = ["headphones"]
+        defaultOutput.refresh()
+        try await Task.sleep(for: .milliseconds(200))
+        XCTAssertEqual(tries, 0, "another device is none of its business")
+
+        devices = ["headphones", "unplugged"]
         defaultOutput.refresh()
 
         try await waitUntil("tried again") { tries > 0 }

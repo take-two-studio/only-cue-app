@@ -66,6 +66,38 @@ final class PlayerEngineTests: XCTestCase {
         engine.pause()
     }
 
+    /// LTC and the cues would follow a playhead that jumps back to the old song.
+    func test_loadingWhilePlaying_neverShowsTheOldSongsPosition() async throws {
+        let engine = PlayerEngine()
+        let url = try SilentAudioFixture.makeWAV(duration: 5)
+        defer { try? FileManager.default.removeItem(at: url) }
+        await engine.load(asset: AVURLAsset(url: url))
+        await engine.seek(to: 3)
+        engine.play()
+        for _ in 0..<100 where engine.currentTime < 3.2 { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertGreaterThan(engine.currentTime, 3.1)
+        // As when the LTC device takes its time to open.
+        engine.willPlay = { Thread.sleep(forTimeInterval: 0.15) }
+        var highest: TimeInterval = 0
+        func watch() {
+            withObservationTracking { _ = engine.currentTime } onChange: {
+                Task { @MainActor in
+                    highest = max(highest, engine.currentTime)
+                    watch()
+                }
+            }
+        }
+
+        let load = Task { await engine.load(asset: AVURLAsset(url: url)) }
+        await Task.yield()
+        watch()
+        await load.value
+        try await Task.sleep(for: .milliseconds(300))
+
+        XCTAssertLessThan(highest, 1)
+        engine.pause()
+    }
+
     func test_pause_resetsRateToZero() {
         let engine = PlayerEngine()
         engine.play()
