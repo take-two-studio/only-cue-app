@@ -65,9 +65,9 @@ A change confined to `windows/` no longer needs the Mac's `make verify`; see
   golden vectors in `golden/`; they also run on the Mac via `make verify`.
 - Platform tests use the fixtures in `OnlyCue/Resources/UITestFixtures/`. Tests that
   need real audio or MIDI hardware skip themselves when no device is present.
-- UI tests build the app and launch that `OnlyCue.exe`; set `ONLYCUE_EXE` to drive another
-  copy. They mirror the Gherkin scenarios of #870. Close any running OnlyCue and keep the
-  screen unlocked.
+- UI tests build the app and launch that `OnlyCue.exe`; set `ONLYCUE_EXE` to the full
+  path of another copy to drive that one. They mirror the Gherkin scenarios of #870. Close
+  any running OnlyCue and keep the screen unlocked.
 
 ## Package
 
