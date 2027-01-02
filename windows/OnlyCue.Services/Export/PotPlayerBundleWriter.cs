@@ -15,6 +15,9 @@ namespace OnlyCue.Services.Export;
 /// </summary>
 public static class PotPlayerBundleWriter
 {
+    public static BundleLayout Layout(IEnumerable<BundleLayout.Source> sources, string destination) =>
+        BundleLayout.Plan(sources, ExportFolder.PathComparer, uniqueStems: true);
+
     public static void Write(BundleLayout layout, ProjectModel model, string destination)
     {
         Directory.CreateDirectory(destination);

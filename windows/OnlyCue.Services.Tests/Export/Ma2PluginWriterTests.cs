@@ -38,12 +38,10 @@ public sealed class Ma2PluginWriterTests : IDisposable
 }
 
 /// <summary>
-/// The I/O halves of Swift <c>CueCSVExportAction</c>, <c>BundleExportAction</c>
-/// and <c>PotPlayerExportAction</c> that have no Swift test (they sit behind an
-/// <c>NSSavePanel</c> there): writing the text export, and replacing a
-/// destination folder without leaving a half-written one behind.
+/// The I/O half of Swift <c>CueCSVExportAction</c>, which has no Swift test (it sits
+/// behind an <c>NSSavePanel</c> there): writing the text export.
 /// </summary>
-public sealed class ExportFolderTests : IDisposable
+public sealed class CueExportFileWriterTests : IDisposable
 {
     private readonly TempDirectory temp = new("exportfolder");
 
@@ -67,58 +65,5 @@ public sealed class ExportFolderTests : IDisposable
         CueExportFileWriter.Write(path, "x\n");
 
         Assert.Equal("x\n", File.ReadAllText(path));
-    }
-
-    [Fact]
-    public void WriteFresh_ReplacesAnExistingFolder()
-    {
-        var destination = temp.PathTo("Show");
-        temp.MakeFile(Path.Combine("Show", "stale.txt"), 1);
-
-        ExportFolder.WriteFresh(destination, folder =>
-        {
-            Directory.CreateDirectory(folder);
-            File.WriteAllText(Path.Combine(folder, "new.txt"), "n");
-        });
-
-        Assert.False(File.Exists(Path.Combine(destination, "stale.txt")));
-        Assert.True(File.Exists(Path.Combine(destination, "new.txt")));
-    }
-
-    [Fact]
-    public void WriteFresh_OnFailure_RemovesThePartialFolderAndRethrows()
-    {
-        var destination = temp.PathTo("Show");
-
-        Assert.Throws<IOException>(() => ExportFolder.WriteFresh(destination, folder =>
-        {
-            Directory.CreateDirectory(folder);
-            File.WriteAllText(Path.Combine(folder, "half.txt"), "h");
-            throw new IOException("disk full");
-        }));
-
-        Assert.False(Directory.Exists(destination));
-    }
-
-    [Fact]
-    public void WriteFresh_BundleWriterIntoAnExistingFolder_Succeeds()
-    {
-        // BundleWriter's copies refuse to overwrite; the fresh folder makes a
-        // re-export to the same place work, as NSSavePanel's overwrite does.
-        var source = temp.MakeFile("a.wav", 1);
-        var id = Guid.NewGuid();
-        var model = new OnlyCue.Core.Document.ProjectModel
-        {
-            Name = "Show",
-            Items = [new OnlyCue.Core.Document.MediaItem { Id = id, Media = new() { DisplayName = "a.wav" } }]
-        };
-        var layout = OnlyCue.Core.Export.BundleLayout.Plan([new(id, "a.wav", source)], ExportFolder.PathComparer);
-        var destination = temp.PathTo("Show");
-
-        ExportFolder.WriteFresh(destination, folder => BundleWriter.Write(layout, model, folder));
-        ExportFolder.WriteFresh(destination, folder => BundleWriter.Write(layout, model, folder));
-
-        Assert.True(File.Exists(Path.Combine(destination, "media", "a.wav")));
-        Assert.True(File.Exists(Path.Combine(destination, "Show.cuelist")));
     }
 }

@@ -118,6 +118,14 @@ public static partial class CueCommands
         document.NotifyChanged();
     }
 
+    public static void RecordBundlePaths(IReadOnlyDictionary<Guid, string> paths, CueListDocument document)
+    {
+        foreach (var item in document.Model.Items)
+        {
+            item.Media.BundlePath = paths.GetValueOrDefault(item.Id, item.Media.BundlePath!);
+        }
+    }
+
     /// <summary>Stale-reference refresh, routed through the seam so every model
     /// write stays here. Not undoable: the user didn't ask for it.</summary>
     public static void RefreshBookmark(Guid itemId, byte[] data, CueListDocument document)
