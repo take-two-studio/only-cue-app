@@ -83,12 +83,11 @@ final class MA2BatchPushModelTests: XCTestCase {
         XCTAssertEqual(model.nameIssues, [.noUsableName(song: "告白氣球", maName: "OnlyCue 7")])
     }
 
-    /// Nothing tells it from a default that an older version saved, so the field says so at once.
-    func test_typingTheDefaultOfAnotherSlot_showsTheDefault_ifTheSongHasNoUsableName() {
+    func test_typedDefaultOfAnotherSlot_isKept_forASongWithoutAUsableName() {
         let model = model(song("告白氣球"))
-        model.rows[0].maName = "OnlyCue 7"
-        XCTAssertEqual(model.rows[0].maName, "OnlyCue 1")
-        XCTAssertNil(model.target(for: model.rows[0]).sequenceName)
+        model.rows[0].maName = "OnlyCue 2027"
+        XCTAssertEqual(model.rows[0].maName, "OnlyCue 2027")
+        XCTAssertEqual(model.target(for: model.rows[0]).sequenceName, "OnlyCue 2027")
     }
 
     func test_typedFallbackName_isKept() {
