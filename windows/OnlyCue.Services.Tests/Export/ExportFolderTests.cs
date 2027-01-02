@@ -665,4 +665,106 @@ public sealed class ExportFolderTests : IDisposable
         Assert.Equal(before, Contents(Show));
         Assert.Equal(["Show"], Siblings);
     }
+
+    [Theory]
+    [InlineData("New")]
+    [InlineData("Show")]
+    public void ANewFileThatIsBusyForAMoment_DoesNotFailTheExport(string folder)
+    {
+        // A virus scanner or a sync client opens files that were just written.
+        var model = MakeBundle("1.mp4");
+        var layout = Plan(model);
+
+        ExportFolder.Write(layout, _temp.PathTo(folder), null, [], path =>
+        {
+            BundleWriter.Write(layout, model, path);
+            var busy = File.Open(Path.Combine(path, "media", "1.mp4"), FileMode.Open, FileAccess.Read, FileShare.Read);
+            _ = Task.Delay(300).ContinueWith(_ => busy.Dispose(), TaskScheduler.Default);
+        });
+
+        Assert.Equal("1.mp4", Contents(_temp.PathTo(folder))["media/1.mp4"]);
+        Assert.Equal(folder == "New" ? ["New", "Show"] : ["Show"], Siblings);
+    }
+
+    [Fact]
+    public void AFileThatNobodyClosed_IsReleased()
+    {
+        // Some Windows media objects cannot be closed, such as the one that makes a poster.
+        var model = MakeBundle("1.mp4");
+        Abandon(InMedia("1.mp4"));
+
+        Export(Plan(model), model, Show);
+
+        Assert.NotEqual("old", Contents(Show)["Show.cuelist"]);
+    }
+
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private static void Abandon(string file) => _ = File.Open(file, FileMode.Open, FileAccess.Read, FileShare.Read).Length;
+
+    [Fact]
+    public void AnOldFileThatIsBusyForAMoment_IsCleanedUp()
+    {
+        var model = MakeBundle("1.mp4");
+
+        Export(Plan(model), model, Show, move: (from, to) =>
+        {
+            Directory.Move(from, to);
+            if (from.EndsWith("(previous)", StringComparison.Ordinal))
+            {
+                var busy = File.Open(Path.Combine(to, "media", "1.mp4"), FileMode.Open, FileAccess.Read, FileShare.Read);
+                _ = Task.Delay(300).ContinueWith(_ => busy.Dispose(), TaskScheduler.Default);
+            }
+        });
+
+        Assert.Equal(["Show"], Siblings);
+    }
+
+    [Fact]
+    public void AFolderWithTwoAddresses_IsRecognized()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        // Such as a mapped drive and its network path; `subst` makes one without a network.
+        var (model, layout) = MakeProjectElsewhere();
+        var drive = Enumerable.Range('G', 'Z' - 'G' + 1).Select(letter => $"{(char)letter}:").First(letter => !Directory.Exists(letter + "\\"));
+        Subst($"{drive} \"{_temp.Root}\"");
+        try
+        {
+            AssertRefuses(layout, model, openDocuments: [drive + @"\Show\Show.cuelist"]);
+            AssertRefuses(layout, model, otherProjectsMedia: [drive + @"\Show\media\2.mp4"]);
+        }
+        finally
+        {
+            Subst($"{drive} /d");
+        }
+    }
+
+    private static void Subst(string arguments)
+    {
+        using var process = Process.Start(new ProcessStartInfo("subst.exe", arguments) { CreateNoWindow = true })!;
+        process.WaitForExit();
+        Assert.Equal(0, process.ExitCode);
+    }
+
+    [Fact]
+    public void FilesInAHiddenFolder_DoNotMatter()
+    {
+        // Sync clients and file servers leave some behind.
+        var model = MakeBundle("1.mp4");
+        Directory.CreateDirectory(InMedia(".AppleDouble"));
+        File.WriteAllText(Path.Combine(InMedia(".AppleDouble"), "1.mp4"), "");
+        if (OperatingSystem.IsWindows())
+        {
+            Directory.CreateDirectory(InMedia("hidden"));
+            File.WriteAllText(Path.Combine(InMedia("hidden"), "state"), "");
+            File.SetAttributes(InMedia("hidden"), FileAttributes.Hidden | FileAttributes.Directory);
+        }
+
+        Export(Plan(model), model, Show);
+
+        Assert.Equal(["Show.cuelist", "media/1.mp4"], Contents(Show).Keys);
+    }
 }
