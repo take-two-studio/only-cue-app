@@ -79,4 +79,25 @@ final class MTCLocateGateTests: XCTestCase {
             model.timecodeSettings.timecode(atPlaybackSeconds: 20, forItem: song)
         )
     }
+
+    // MARK: - Starting with LTC (#970)
+
+    func test_start_withPlayback_isNowAtThePlayhead() {
+        let start = MTCLocateGate.start(.withPlayback, currentTime: 3, now: 100)
+        XCTAssertEqual(start, MTCLocateGate.Start(seconds: 3, hostTime: nil))
+    }
+
+    func test_start_whileLTCWaits_isNotYet() {
+        XCTAssertNil(MTCLocateGate.start(.waiting, currentTime: 3, now: 100))
+    }
+
+    func test_start_onceLTCStarts_isTheSameMoment_butNotLongAfter() {
+        let ltc = PlayerEngine.TimecodeStart.at(position: 3.04, hostTime: 100.05)
+        XCTAssertEqual(
+            MTCLocateGate.start(ltc, currentTime: 2.9, now: 100), MTCLocateGate.Start(seconds: 3.04, hostTime: 100.05)
+        )
+        XCTAssertEqual(
+            MTCLocateGate.start(ltc, currentTime: 9, now: 106), MTCLocateGate.Start(seconds: 9, hostTime: nil)
+        )
+    }
 }
