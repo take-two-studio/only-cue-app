@@ -67,14 +67,14 @@ internal sealed class FakePlaybackEngine : IPlaybackEngine
 
     public string? LoadedPath { get; private set; }
 
-    public MediaPlaybackOptions? LoadedOptions { get; private set; }
+    public Guid? LoadedClipId { get; private set; }
 
     public List<string> Log { get; } = [];
 
     /// <summary>When set, a load waits for it, like a file on a slow disk.</summary>
     public TaskCompletionSource? LoadGate { get; set; }
 
-    public async Task LoadAsync(string path, MediaKind kind, MediaPlaybackOptions options, CancellationToken cancellationToken)
+    public async Task LoadAsync(string path, MediaKind kind, Guid clipId, CancellationToken cancellationToken)
     {
         if (LoadGate is { } gate)
         {
@@ -85,7 +85,7 @@ internal sealed class FakePlaybackEngine : IPlaybackEngine
 
         LoadedPath = path;
         LoadedKind = kind;
-        LoadedOptions = options;
+        LoadedClipId = clipId;
         CurrentTime = 0;
         Log.Add($"load {Path.GetFileName(path)}");
         StateChanged?.Invoke(this, EventArgs.Empty);

@@ -390,12 +390,11 @@ public sealed partial class DocumentViewModel : ObservableObject, IDisposable
 
         try
         {
-            var options = new MediaPlaybackOptions(item.Id, MutedChannelFor(item));
             IsStartingSong = playWhenLoaded;
             try
             {
                 _loadedPath = path;
-                var opening = Engine.LoadAsync(path, item.Media.Kind, options, cancellation.Token);
+                var opening = Engine.LoadAsync(path, item.Media.Kind, item.Id, cancellation.Token);
                 _openings.RemoveAll(other => other.Task.IsCompleted);
                 _openings.Add((path, opening));
                 await opening;
@@ -527,14 +526,6 @@ public sealed partial class DocumentViewModel : ObservableObject, IDisposable
 
         MediaLibrary.Refresh();
     }
-
-    /// <summary>The channel muted for music-only playback: a striped item that
-    /// does not play its original source audio mutes its remembered LTC
-    /// channel (schema v19/v20).</summary>
-    private static int? MutedChannelFor(MediaItem item) =>
-        !item.PlaysOriginalSourceAudio && !item.LtcChannelSelection.DeniesLtc && item.RememberedLtc is { } track
-            ? track.LtcChannel
-            : null;
 
     private async Task OfferRelinkAsync(MediaItem item)
     {

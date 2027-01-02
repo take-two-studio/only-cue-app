@@ -12,8 +12,7 @@ namespace OnlyCue.Platform.Windows.Media;
 /// </summary>
 /// <remarks>
 /// Music-only filtering is owned by the document's <see cref="LtcOutputHost"/>,
-/// which installs itself as <see cref="PlayerEngine.PrepareItem"/>; the
-/// <see cref="MediaPlaybackOptions"/> channel is therefore advisory here.
+/// which installs itself as <see cref="PlayerEngine.PrepareItem"/>.
 /// </remarks>
 public sealed class PlayerEngineAdapter : IPlaybackEngine
 {
@@ -61,8 +60,8 @@ public sealed class PlayerEngineAdapter : IPlaybackEngine
 
     public object? VideoSurface => LoadedKind == MediaKind.Video ? _backend.MediaPlayer : null;
 
-    public Task LoadAsync(string path, MediaKind kind, MediaPlaybackOptions options, CancellationToken cancellationToken) =>
-        Inner.LoadAsync(path, kind, options.ClipId);
+    public Task LoadAsync(string path, MediaKind kind, Guid clipId, CancellationToken cancellationToken) =>
+        Inner.LoadAsync(path, kind, clipId);
 
     public void Unload() => _ = Inner.UnloadAsync();
 

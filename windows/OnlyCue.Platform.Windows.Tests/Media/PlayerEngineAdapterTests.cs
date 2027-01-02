@@ -1,4 +1,3 @@
-using OnlyCue.App.ViewModels.Infrastructure;
 using OnlyCue.Core;
 using OnlyCue.Core.Document;
 using OnlyCue.Core.Ltc;
@@ -45,7 +44,7 @@ public sealed class PlayerEngineAdapterTests : IDisposable
         var ltc = Enumerable.Range(0, 48_000 * 5).Select(i => i % 20 < 10 ? 0.9f : -0.9f).ToArray();
         return _adapter.LoadAsync(
             _wavs.Write([music, ltc], 48_000), MediaKind.Audio,
-            new MediaPlaybackOptions(_document.ActiveItem.Id, MutedChannel: null), CancellationToken.None);
+            _document.ActiveItem.Id, CancellationToken.None);
     }
 
     [Fact]
