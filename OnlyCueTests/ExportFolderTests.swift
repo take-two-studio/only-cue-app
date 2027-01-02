@@ -262,8 +262,7 @@ final class ExportFolderTests: XCTestCase {
         try assertRefuses(layout: plan(model), model: model, documentURL: edit, openDocuments: [edit])
     }
 
-    /// Every open project answers the menu command (#889), so one project can be
-    /// about to replace the bundle another one is saved in.
+    /// One project can be about to replace the bundle another open one is saved in.
     func test_write_whenAnotherOpenProjectIsSavedThere_refusesToReplace() throws {
         let model = try makeBundle(files: ["1.mp4"])
         let open = [show.appendingPathComponent("Show.cuelist")]

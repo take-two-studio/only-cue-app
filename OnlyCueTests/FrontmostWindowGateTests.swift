@@ -37,20 +37,29 @@ final class FrontmostWindowGateTests: XCTestCase {
     @MainActor
     func test_commandFromTheMenuBar_goesToTheDocumentInFront() {
         let note = Notification(name: .sendToMA2Requested)
-        let document = CueListDocument()
+        let inFront = CueListDocument()
+        let behind = CueListDocument()
 
-        XCTAssertTrue(WindowScope.shouldHandle(note, in: document, isFrontmost: true, openWindowCount: 2))
-        XCTAssertFalse(WindowScope.shouldHandle(note, in: document, isFrontmost: false, openWindowCount: 2))
+        XCTAssertTrue(WindowScope.shouldHandle(note, in: inFront, front: inFront, openWindowCount: 2))
+        XCTAssertFalse(WindowScope.shouldHandle(note, in: behind, front: inFront, openWindowCount: 2))
+        XCTAssertFalse(WindowScope.shouldHandle(note, in: behind, front: nil, openWindowCount: 2))
+        XCTAssertTrue(WindowScope.shouldHandle(note, in: behind, front: nil, openWindowCount: 1))
     }
 
     @MainActor
-    func test_commandFromASongsMenu_goesToTheDocumentOfThatSong() {
+    func test_commandFromInsideAWindow_goesToTheDocumentOfThatWindow() {
         // Right-clicking a song in the window behind does not bring it forward.
         let clicked = CueListDocument()
         let inFront = CueListDocument()
-        let note = WindowScope.command(.sendToMA2Requested, itemID: UUID(), from: clicked)
+        let itemID = UUID()
 
-        XCTAssertTrue(WindowScope.shouldHandle(note, in: clicked, isFrontmost: false, openWindowCount: 2))
-        XCTAssertFalse(WindowScope.shouldHandle(note, in: inFront, isFrontmost: true, openWindowCount: 2))
+        for note in [
+            WindowScope.command(.sendToMA2Requested, itemID: itemID, from: clicked),
+            WindowScope.command(.manageTypesRequested, from: clicked)
+        ] {
+            XCTAssertTrue(WindowScope.shouldHandle(note, in: clicked, front: inFront, openWindowCount: 2))
+            XCTAssertFalse(WindowScope.shouldHandle(note, in: inFront, front: inFront, openWindowCount: 2))
+        }
+        XCTAssertEqual(WindowScope.command(.sendToMA2Requested, itemID: itemID, from: clicked).object as? UUID, itemID)
     }
 }

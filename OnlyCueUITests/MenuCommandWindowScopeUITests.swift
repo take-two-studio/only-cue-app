@@ -44,6 +44,35 @@ final class MenuCommandWindowScopeUITests: OnlyCueUITestCase {
         XCTAssertTrue(panel.staysAbsent(for: 2), "the other document must not ask as well")
     }
 
+    /// Given two open documents, and the Mini Player or Settings has the keyboard
+    /// When a menu command is chosen
+    /// Then the document that was last in front still opens its sheet
+    func test_menuCommand_worksWhileAnotherWindowHasTheKeyboard() throws {
+        let app = launchApp(seed: .threeCuesAt1And3And6)
+        let behind = try waitForSeedWindow(in: app).title
+        openSecondDocument(in: app)
+
+        func checkManageTypes(while what: String) {
+            choose("Manage Types…", in: "Tools", of: app)
+            XCTAssertTrue(app.sheets.firstMatch.appears(within: 5), "the sheet should open while \(what) has the keyboard")
+            XCTAssertFalse(app.windows[behind].sheets.firstMatch.exists, "the document behind must not open it")
+            // The title row: the keyboard goes to the sheet, and no type is changed.
+            app.sheets.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: 8)).click()
+            app.typeKey(.escape, modifierFlags: [])
+            XCTAssertTrue(app.sheets.firstMatch.disappears(within: 5), "Escape should close the sheet")
+        }
+
+        app.typeKey("m", modifierFlags: [.command, .option])
+        let panel = app.windows.containing(.any, identifier: "miniPlayerBar").firstMatch
+        XCTAssertTrue(panel.appears(within: 5), "the Mini Player should open")
+        panel.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: 8)).click()
+        checkManageTypes(while: "the Mini Player")
+
+        app.typeKey(",", modifierFlags: .command)
+        Thread.sleep(forTimeInterval: 1)
+        checkManageTypes(while: "Settings")
+    }
+
     private func openSecondDocument(in app: XCUIApplication) {
         let before = app.windows.count
         app.typeKey("n", modifierFlags: .command)
