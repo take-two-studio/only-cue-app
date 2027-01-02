@@ -237,8 +237,10 @@ public sealed class VideoEndTests : IAsyncLifetime
 
         _backend.Play();
         _backend.OnMediaEnded(); // or later still
+        await Settle();
 
         Assert.True(_backend.IsPlaying);
+        Assert.InRange(_backend.Position, 10.01, 12);
         Assert.Equal(0, _ended.CurrentCount);
     }
 
@@ -250,9 +252,63 @@ public sealed class VideoEndTests : IAsyncLifetime
 
         _backend.Play();
         _backend.OnMediaEnded(); // or later still
+        await Settle();
 
         Assert.True(_backend.IsPlaying);
+        Assert.InRange(_backend.Position, 0.01, 2);
         Assert.Equal(0, _ended.CurrentCount);
+    }
+
+    [Fact]
+    public async Task ALateEndReport_DoesNotUndoAPause()
+    {
+        // The report comes from another thread, so it can meet any call.
+        await _backend.SeekAsync(10);
+        for (var round = 0; round < 300; round++)
+        {
+            _backend.Play();
+            using var start = new Barrier(2);
+            var report = Task.Run(() =>
+            {
+                start.SignalAndWait();
+                _backend.OnMediaEnded();
+            });
+            start.SignalAndWait();
+            _backend.Pause();
+            await report;
+        }
+
+        await Settle();
+        var at = _backend.Position;
+        await Settle();
+
+        Assert.False(_backend.IsPlaying);
+        Assert.Equal(at, _backend.Position);
+    }
+
+    [Fact]
+    public async Task ALateEndReport_MayMeetClosing()
+    {
+        for (var round = 0; round < 10; round++)
+        {
+            var backend = new MediaPlayerVideoBackend();
+            await backend.OpenAsync(new PlayerItem(Fixtures.SilentVideo90s, MediaKind.Video, null), CancellationToken.None);
+            backend.Play();
+            using var start = new Barrier(2);
+            var report = Task.Run(() =>
+            {
+                start.SignalAndWait();
+                for (var i = 0; i < 200; i++)
+                {
+                    backend.OnMediaEnded();
+                }
+            });
+            start.SignalAndWait();
+
+            backend.Dispose();
+
+            await report;
+        }
     }
 
     [Fact]
