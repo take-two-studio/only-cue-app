@@ -17,6 +17,14 @@ public static class ExportFolder
     public static StringComparer PathComparer { get; } =
         OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
 
+    public static void Write(
+        Core.Export.BundleLayout layout, string destination, string? documentPath, IReadOnlyList<string> openDocuments, Action<string> contents,
+        Func<IReadOnlyList<string>>? otherProjectsMedia = null, Action? releaseFiles = null, Action<string, string>? move = null)
+    {
+        releaseFiles?.Invoke();
+        WriteFresh(destination, contents);
+    }
+
     /// <summary>
     /// Deletes <paramref name="destination"/> if it exists, then runs
     /// <paramref name="write"/> with it. If the write throws, whatever it left at
@@ -58,4 +66,11 @@ public static class ExportFolder
             throw;
         }
     }
+}
+
+public sealed class WouldLoseFilesException() : IOException("x");
+
+public sealed class OldFolderMovedException(string location, Exception cause) : IOException("x", cause)
+{
+    public string Location { get; } = location;
 }

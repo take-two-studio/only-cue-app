@@ -288,6 +288,69 @@ public sealed class CueCommandsItemTests
         Assert.Equal("old.wav", document.Model.Items[0].Media.DisplayName);
     }
 
+    // MARK: - Bundle paths recorded by an export (#907)
+
+    [Fact]
+    public void UndoAndRedo_KeepBundlePathsRecordedSince()
+    {
+        // Undo would not move the exported files back, so it keeps their paths.
+        var item = Item(name: "a.wav");
+        var document = DocumentWith(item);
+        var undo = new UndoManager();
+        CueCommands.RenameItem(item.Id, "b.wav", document, undo);
+        CueCommands.RecordBundlePaths(new Dictionary<Guid, string> { [item.Id] = "media/b.wav" }, document);
+
+        undo.Undo();
+        Assert.Equal("a.wav", document.Model.Items[0].Media.DisplayName);
+        Assert.Equal("media/b.wav", document.Model.Items[0].Media.BundlePath);
+
+        undo.Redo();
+        Assert.Equal("b.wav", document.Model.Items[0].Media.DisplayName);
+        Assert.Equal("media/b.wav", document.Model.Items[0].Media.BundlePath);
+    }
+
+    [Fact]
+    public void UndoAndRedoDeleteType_KeepBundlePathsRecordedSince()
+    {
+        // Deleting a type and importing a cue list restore whole items as well.
+        var item = Item(name: "a.wav");
+        var document = DocumentWith(item);
+        var kept = new CuePointType { Id = Guid.NewGuid(), Name = "Kept", ColorHex = "#FFA94D" };
+        var deleted = new CuePointType { Id = Guid.NewGuid(), Name = "Deleted", ColorHex = "#4ECDC4" };
+        document.Model.CuePointTypes = [kept, deleted];
+        var undo = new UndoManager();
+        CueCommands.RemoveCuePointType(deleted.Id, kept.Id, document, undo);
+        CueCommands.RecordBundlePaths(new Dictionary<Guid, string> { [item.Id] = "media/a.wav" }, document);
+
+        undo.Undo();
+        Assert.Equal(2, document.Model.CuePointTypes.Count);
+        Assert.Equal("media/a.wav", document.Model.Items[0].Media.BundlePath);
+
+        undo.Redo();
+        Assert.Single(document.Model.CuePointTypes);
+        Assert.Equal("media/a.wav", document.Model.Items[0].Media.BundlePath);
+    }
+
+    [Fact]
+    public void UndoRelink_RestoresOnlyTheRelinkedItemsBundlePath()
+    {
+        // The recorded path belongs to the new file, not to the one undo returns to.
+        var relinked = Item(name: "old.wav");
+        relinked.Media.BundlePath = "media/old.wav";
+        var other = Item(name: "other.wav");
+        var document = DocumentWith(relinked, other);
+        var undo = new UndoManager();
+        CueCommands.RelinkMedia(relinked.Id, new MediaReference { DisplayName = "new.wav" }, document, undo);
+        CueCommands.RecordBundlePaths(
+            new Dictionary<Guid, string> { [relinked.Id] = "media/new.wav", [other.Id] = "media/other.wav" }, document);
+
+        undo.Undo();
+        Assert.Equal(["media/old.wav", "media/other.wav"], document.Model.Items.Select(item => item.Media.BundlePath!));
+
+        undo.Redo();
+        Assert.Equal(["media/new.wav", "media/other.wav"], document.Model.Items.Select(item => item.Media.BundlePath!));
+    }
+
     // MARK: - next / previous / canStepSong / stepMediaAndPlay (#753)
 
     private static MediaItem Clip(string name) => Item(name: name, duration: 1, bookmark: [0x01]);

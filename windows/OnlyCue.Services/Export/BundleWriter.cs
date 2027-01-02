@@ -18,6 +18,9 @@ namespace OnlyCue.Services.Export;
 /// </remarks>
 public static class BundleWriter
 {
+    public static BundleLayout Layout(IEnumerable<BundleLayout.Source> sources, string destination) =>
+        BundleLayout.Plan(sources, ExportFolder.PathComparer);
+
     public static void Write(BundleLayout layout, ProjectModel model, string destination)
     {
         var mediaDir = Path.Combine(destination, BundleExportNaming.MediaFolderName);
