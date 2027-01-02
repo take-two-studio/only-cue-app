@@ -71,9 +71,10 @@ struct MiniPlayerHostView: View {
                 direction,
                 document: document,
                 reloadAndPlay: { _ in
+                    let pauses = engine.pauses
                     do {
                         try await MediaImporter.loadActive(into: document, engine: engine)
-                        engine.play()
+                        engine.play(unlessPausedSince: pauses)
                     } catch {
                         // No relink UI in the mini panel — leave state unchanged.
                     }

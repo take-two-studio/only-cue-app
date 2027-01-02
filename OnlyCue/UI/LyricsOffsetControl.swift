@@ -48,6 +48,10 @@ struct LyricsOffsetControl: View {
             )
             .focused($focused)
             .focusedValue(\.editingCueField, true)
+            .onExitCommand {
+                text = formatted(offsetSeconds)
+                focused = false
+            }
             .onSubmit(commitText)
             .onChange(of: focused) { _, isFocused in if !isFocused { commitText() } }
             .accessibilityIdentifier("lyricsOffsetField")

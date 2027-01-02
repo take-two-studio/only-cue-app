@@ -47,9 +47,10 @@ extension DocumentView {
     /// failure. The production reload-and-play seam shared by Auto-Next
     /// (`handleMediaDidReachEnd`) and manual song stepping (#753).
     func reloadActiveAndPlay() async {
+        let pauses = engine.pauses
         do {
             try await MediaImporter.loadActive(into: document, engine: engine, documentDirectory: documentDirectory)
-            engine.play()
+            engine.play(unlessPausedSince: pauses)
         } catch {
             if let item = document.model.activeItem {
                 pendingAlert = .relink(itemID: item.id, displayName: item.media.displayName)
@@ -78,9 +79,10 @@ extension DocumentView {
               case .seekAndPlay(let time) = item.showGoDecision(from: engine.currentTime, typeID: showGoTypeID)
         else { return }
         seekTask?.cancel()
+        let pauses = engine.pauses
         seekTask = Task {
             await engine.seek(to: time)
-            engine.play()
+            engine.play(unlessPausedSince: pauses)
         }
     }
 

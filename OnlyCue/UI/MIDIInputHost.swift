@@ -186,9 +186,10 @@ struct MIDIInputHost: ViewModifier {
               case .seekAndPlay(let time) = item.showGoDecision(from: engine.currentTime, typeID: showGoTypeID)
         else { return }
         seekTask?.cancel()
+        let pauses = engine.pauses
         seekTask = Task {
             await engine.seek(to: time)
-            engine.play()
+            engine.play(unlessPausedSince: pauses)
         }
     }
 
