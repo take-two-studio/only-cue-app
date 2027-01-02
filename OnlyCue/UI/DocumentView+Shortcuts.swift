@@ -42,8 +42,9 @@ extension DocumentView {
         .frame(width: 0, height: 0)
         .opacity(0)
         .accessibilityHidden(true)
-        // Escape cancels an inline edit first.
-        .disabled(document.model.activeItem == nil || isEditingCueField)
+        // Escape first closes a sheet or cancels an inline edit. SwiftUI offers a key that a
+        // sheet or the Settings window does not use to this window as well.
+        .disabled(document.model.activeItem == nil || isEditingCueField || !isMainWindowKey)
     }
 
     /// A key that is still held after it closed a sheet must not also stop the show or
