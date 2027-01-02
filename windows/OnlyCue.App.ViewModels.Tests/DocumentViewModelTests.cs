@@ -398,6 +398,23 @@ public sealed class DocumentViewModelTests : IDisposable
         Assert.Equal([2.0], ActiveCues(vm).Select(cue => cue.Time));
     }
 
+    [Theory]
+    [InlineData(EditorModeKind.Lyric)]
+    [InlineData(EditorModeKind.Show)]
+    public async Task DeleteSelected_OnlyInCueMode(EditorModeKind mode)
+    {
+        // The selection stays when the mode changes, but the cue list is hidden in Lyric mode.
+        using var vm = MakeVm(DocumentWithItems("song.wav"));
+        await vm.ReloadActiveAsync();
+        vm.AddCueAtPlayheadCommand.Execute(null);
+        vm.CueList.SelectOnly(ActiveCues(vm)[0].Id);
+
+        vm.EditorMode = mode;
+        vm.DeleteSelectedCuesCommand.Execute(null);
+
+        Assert.Single(ActiveCues(vm));
+    }
+
     [Fact]
     public async Task StepNextAndPreviousCue_SeekThePlayhead()
     {
