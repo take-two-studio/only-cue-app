@@ -4,6 +4,14 @@ Append-only session log. Newer entries on top.
 
 ---
 
+## 2027-01-02 (Windows, late night) — Playback keys open no menu (#992)
+
+**On branch `issues/992`, Windows only:**
+
+- **Space and Return no longer open a menu while they play or GO.** That happened in a window that was just opened, and after any menu command or dialog. The next Escape then closed the menu instead of stopping playback.
+
+---
+
 ## 2027-01-02 (Windows, night) — A dialog keeps the keyboard (#961)
 
 **On branch `issues/961`, Windows only:**
