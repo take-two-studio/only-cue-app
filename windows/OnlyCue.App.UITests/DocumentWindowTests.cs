@@ -471,7 +471,7 @@ public sealed class DocumentWindowTests
         Assert.True(HasCues(1));
         app.Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_A);
 
-        app.Chord(VirtualKeyShort.SHIFT, VirtualKeyShort.DELETE);
+        app.Chord(VirtualKeyShort.SHIFT, VirtualKeyShort.BACK); // Windows takes Shift off a simulated Delete
         AssertKept("Shift");
 
         app.Find("menuEdit").Click();
@@ -493,6 +493,7 @@ public sealed class DocumentWindowTests
         AssertKept("Lyric mode");
 
         Mouse.Click(Center(app.FindAllByIdPrefix("mediaRow-")[0])); // a row reports a wrong place to click
+        Assert.True(app.WaitUntil(() => app.FocusedId().StartsWith("mediaRow-", StringComparison.Ordinal)), app.FocusedId());
         app.Press(VirtualKeyShort.DELETE);
         AssertKept("media list");
 

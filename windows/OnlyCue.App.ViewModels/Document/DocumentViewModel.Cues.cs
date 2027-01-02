@@ -45,7 +45,7 @@ public sealed partial class DocumentViewModel
     [RelayCommand]
     private void DeleteSelectedCues()
     {
-        if (IsShowMode || CueList.SelectedIds.Count == 0)
+        if (!EditorMode.CueMarkersEditable() || CueList.SelectedIds.Count == 0)
         {
             return;
         }
