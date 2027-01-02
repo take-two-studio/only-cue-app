@@ -94,9 +94,10 @@ struct OSCServerHost: ViewModifier {
         // so playback doesn't briefly start at the old playhead before the async
         // seek lands.
         seekTask?.cancel()
+        let pauses = engine.pauses
         seekTask = Task {
             await engine.seek(to: time)
-            engine.play()
+            engine.play(unlessPausedSince: pauses)
         }
     }
 

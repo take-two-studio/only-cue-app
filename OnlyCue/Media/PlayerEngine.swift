@@ -221,7 +221,18 @@ final class PlayerEngine {
         currentTimeObservedAt = CACurrentMediaTime()
     }
 
+    /// How often playback was paused or stopped, for what plays only after a wait.
+    @ObservationIgnored
+    private(set) var pauses = 0
+
+    /// For a seek or a load that plays when it is done: not if playback was paused or
+    /// stopped meanwhile, or the show would start after Stop (#919).
+    func play(unlessPausedSince earlier: Int) {
+        if earlier == pauses { play() }
+    }
+
     func pause() {
+        pauses += 1
         wantsToPlay = false
         playsWhenPrepared = false
         player.pause()

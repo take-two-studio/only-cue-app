@@ -25,9 +25,10 @@ extension DocumentView {
                 NotificationCenter.default.post(name: .ltcInterlockEngaged, object: nil)
                 return
             }
+            let pauses = engine.pauses
             Task {
                 await engine.seek(to: 0)
-                engine.play()
+                engine.play(unlessPausedSince: pauses)
             }
         case .autoNext:
             if ltcRoutingStore.settings.isEnabled {

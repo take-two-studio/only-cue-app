@@ -61,7 +61,8 @@ struct MiniPlaybackActions {
               case .seekAndPlay(let time) = item.showGoDecision(from: engine.currentTime, typeID: context.showGoTypeID)
         else { return }
         seekTaskBox.task?.cancel()
-        seekTaskBox.task = Task { await engine.seek(to: time); engine.play() }
+        let pauses = engine.pauses
+        seekTaskBox.task = Task { await engine.seek(to: time); engine.play(unlessPausedSince: pauses) }
     }
 
     func rate(_ change: PlaybackRateShortcuts.Change) {
