@@ -35,6 +35,9 @@ public sealed class MediaPlayerVideoBackend : IPlaybackBackend
     public MediaPlayerVideoBackend()
     {
         MediaPlayer = new MediaPlayer { AutoPlay = false };
+
+        // Else media keys start and pause the video without OnlyCue knowing (#989).
+        MediaPlayer.CommandManager.IsEnabled = false;
         MediaPlayer.MediaEnded += OnMediaEnded;
     }
 
