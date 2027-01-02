@@ -113,7 +113,7 @@ closes does nothing until it is pressed again: a repeated Escape would be Stop.
 
 The menu bar has the focus only after a click or Tab. WinUI also puts it there in a new
 window and after a menu command, where Return and Space would open a menu besides being
-GO and Play (#992); the waveform gets it instead.
+GO and Play (#992); the waveform or the timeline breakdown gets it instead.
 
 ### W6 — Localization
 
