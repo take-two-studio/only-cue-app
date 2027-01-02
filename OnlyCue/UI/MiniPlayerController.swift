@@ -21,8 +21,8 @@ final class MiniPlayerController {
 
     private var panel: NSPanel?
 
-    /// Test seam: the live panel, so its AppKit configuration (focus-on-click,
-    /// title-bar-only move, resizable width) can be asserted (#761).
+    /// The live panel: for `OpenProjects`, and so that tests can assert its AppKit
+    /// configuration (focus-on-click, title-bar-only move, resizable width) (#761).
     var configuredPanel: NSPanel? { panel }
     /// Marks every Mini Player panel so it can be picked out of the app's
     /// windows (tests, debugging).

@@ -11,26 +11,41 @@ enum OpenProjects {
         let directory: URL?
         weak var window: NSWindow?
         weak var miniPlayer: MiniPlayerController?
+
+        @MainActor var isOnScreen: Bool { window?.isVisible == true || miniPlayer?.isVisible == true }
     }
 
     private static var entries: [ObjectIdentifier: Entry] = [:]
 
-    /// The project the user is working in: the one whose window, sheet or Mini Player
-    /// has the keyboard, otherwise the one with the frontmost window. Asked when a
-    /// command arrives, because windows close, collapse and open sheets in between.
+    /// The project that last had the keyboard.
+    private static weak var last: CueListDocument?
+
+    /// The project the user is working in, for a menu command: the one whose window,
+    /// sheet or Mini Player has the keyboard. With Settings or a monitor window in
+    /// front, the one that had it last, unless only other projects are on screen.
     static var front: CueListDocument? {
         let numbers = NSWindow.windowNumbers() ?? []
         return front(key: NSApp.keyWindow, ordered: numbers.compactMap { NSApp.window(withWindowNumber: $0.intValue) })
     }
 
     static func front(key: NSWindow?, ordered: [NSWindow]) -> CueListDocument? {
-        if let entry = entries.values.first(where: { $0.miniPlayer?.isKeyMiniPanel == true }) { return entry.document }
-        var keyOwner = key
-        while let parent = keyOwner?.sheetParent { keyOwner = parent }
-        for window in [keyOwner].compactMap({ $0 }) + ordered {
-            if let entry = entries.values.first(where: { $0.window === window }) { return entry.document }
-        }
-        return nil
+        if let document = owner(of: key)?.document { return document }
+        let recent = last.flatMap { entries[ObjectIdentifier($0)] }
+        if let recent, recent.isOnScreen { return recent.document }
+        return ordered.lazy.compactMap { owner(of: $0)?.document }.first
+            ?? recent?.document
+            ?? (entries.count == 1 ? entries.values.first?.document : nil)
+    }
+
+    static func windowBecameKey(_ window: NSWindow?) {
+        if let document = owner(of: window)?.document { last = document }
+    }
+
+    private static func owner(of window: NSWindow?) -> Entry? {
+        var root = window
+        while let parent = root?.sheetParent { root = parent }
+        guard let root else { return nil }
+        return entries.values.first { $0.window === root || $0.miniPlayer?.configuredPanel === root }
     }
 
     /// - Parameter directory: where the project is saved, if it is. A bundle's media
@@ -44,6 +59,7 @@ enum OpenProjects {
         entries[ObjectIdentifier(document)] = Entry(
             document: document, directory: directory, window: window, miniPlayer: miniPlayer
         )
+        if window?.isKeyWindow == true { last = document }
     }
 
     static func remove(_ id: ObjectIdentifier) {
@@ -108,6 +124,9 @@ private struct OpenProjectRegistration: ViewModifier {
             .onChange(of: project, initial: true) { old, new in
                 if old.id != new.id { OpenProjects.remove(old.id) }
                 OpenProjects.add(document, directory: directory, window: window, miniPlayer: miniPlayer)
+            }
+            .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { note in
+                OpenProjects.windowBecameKey(note.object as? NSWindow)
             }
             // Not `onDisappear`: a window hidden for the Mini Player is still open.
             .onReceive(NotificationCenter.default.publisher(for: NSWindow.willCloseNotification)) { note in

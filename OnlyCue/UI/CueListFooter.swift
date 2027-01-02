@@ -11,7 +11,7 @@ struct CueListFooter: View {
         HStack {
             Spacer()
             Button("Manage Types…") {
-                NotificationCenter.default.post(WindowScope.command(.manageTypesRequested, from: document))
+                MenuCommand.send(.manageTypesRequested, to: document)
             }
             .buttonStyle(.bordered)
             .controlSize(.small)

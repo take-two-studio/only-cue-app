@@ -61,7 +61,7 @@ struct AppCommands: Commands {
             Divider()
 
             Button {
-                NotificationCenter.default.post(name: .importMediaRequested, object: nil)
+                MenuCommand.send(.importMediaRequested)
             } label: {
                 Label("Import Media…", systemImage: "square.and.arrow.down")
             }
@@ -69,35 +69,35 @@ struct AppCommands: Commands {
             .disabled(moduleMenu?.mode.isReadOnly == true)
 
             Button {
-                NotificationCenter.default.post(name: .exportCuesToCSVRequested, object: nil)
+                MenuCommand.send(.exportCuesToCSVRequested)
             } label: {
                 Label("Export Cues…", systemImage: "square.and.arrow.up")
             }
             .keyboardShortcut(shortcut(.exportCues))
 
             Button {
-                NotificationCenter.default.post(name: .exportBundleRequested, object: nil)
+                MenuCommand.send(.exportBundleRequested)
             } label: {
                 Label("Export Bundle…", systemImage: "shippingbox")
             }
             .accessibilityIdentifier("exportBundleMenuItem")
 
             Button {
-                NotificationCenter.default.post(name: .exportPotPlayerRequested, object: nil)
+                MenuCommand.send(.exportPotPlayerRequested)
             } label: {
                 Label("Export PotPlayer Bookmarks…", systemImage: "bookmark")
             }
             .accessibilityIdentifier("exportPotPlayerMenuItem")
 
             Button {
-                NotificationCenter.default.post(name: .sendToMA2Requested, object: nil)
+                MenuCommand.send(.sendToMA2Requested)
             } label: {
                 Label("Send to grandMA2…", systemImage: "network")
             }
             .accessibilityIdentifier("sendToMA2MenuItem")
 
             Button {
-                NotificationCenter.default.post(name: .exportMA2PluginRequested, object: nil)
+                MenuCommand.send(.exportMA2PluginRequested)
             } label: {
                 Label("Export grandMA2 plugin…", systemImage: "square.and.arrow.down")
             }
@@ -106,13 +106,13 @@ struct AppCommands: Commands {
             Divider()
 
             Button {
-                NotificationCenter.default.post(name: .saveTemplateRequested, object: nil)
+                MenuCommand.send(.saveTemplateRequested)
             } label: {
                 Label("Save Template As…", systemImage: "square.and.arrow.down.on.square")
             }
 
             Button {
-                NotificationCenter.default.post(name: .loadTemplateRequested, object: nil)
+                MenuCommand.send(.loadTemplateRequested)
             } label: {
                 Label("Load Template…", systemImage: "doc.badge.gearshape")
             }
@@ -122,34 +122,34 @@ struct AppCommands: Commands {
             Divider()
 
             Button("Zoom In Horizontally") {
-                NotificationCenter.default.post(name: .waveformZoomIn, object: nil)
+                MenuCommand.send(.waveformZoomIn)
             }
             .keyboardShortcut(shortcut(.waveformZoomIn))
 
             Button("Zoom Out Horizontally") {
-                NotificationCenter.default.post(name: .waveformZoomOut, object: nil)
+                MenuCommand.send(.waveformZoomOut)
             }
             .keyboardShortcut(shortcut(.waveformZoomOut))
 
             Button("Actual Horizontal Size") {
-                NotificationCenter.default.post(name: .waveformZoomReset, object: nil)
+                MenuCommand.send(.waveformZoomReset)
             }
             .keyboardShortcut(shortcut(.waveformZoomReset))
 
             Divider()
 
             Button("Cue Mode") {
-                NotificationCenter.default.post(name: .editorModeChangeRequested, object: EditorMode.cue)
+                MenuCommand.send(.editorModeChangeRequested, object: EditorMode.cue)
             }
             .keyboardShortcut("1", modifiers: .command)
 
             Button("Lyric Mode") {
-                NotificationCenter.default.post(name: .editorModeChangeRequested, object: EditorMode.lyric)
+                MenuCommand.send(.editorModeChangeRequested, object: EditorMode.lyric)
             }
             .keyboardShortcut("2", modifiers: .command)
 
             Button("Show Mode") {
-                NotificationCenter.default.post(name: .editorModeChangeRequested, object: EditorMode.show)
+                MenuCommand.send(.editorModeChangeRequested, object: EditorMode.show)
             }
             .keyboardShortcut("3", modifiers: .command)
 
@@ -256,14 +256,14 @@ struct AppCommands: Commands {
             Divider()
 
             Button {
-                NotificationCenter.default.post(name: .exportCueListRequested, object: nil)
+                MenuCommand.send(.exportCueListRequested)
             } label: {
                 Label("Export Cue List…", systemImage: "square.and.arrow.up.on.square")
             }
             .accessibilityIdentifier("exportCueListMenuItem")
 
             Button {
-                NotificationCenter.default.post(name: .importCueListRequested, object: nil)
+                MenuCommand.send(.importCueListRequested)
             } label: {
                 Label("Import Cue List…", systemImage: "square.and.arrow.down.on.square")
             }
@@ -278,21 +278,21 @@ struct AppCommands: Commands {
             let ltcOn = ltcRoutingStore.settings.isEnabled
 
             Button("Speed Up") {
-                NotificationCenter.default.post(name: .playbackRateUp, object: nil)
+                MenuCommand.send(.playbackRateUp)
             }
             .keyboardShortcut(shortcut(.playbackRateUp))
             .accessibilityIdentifier("playbackRateUpMenuItem")
             .disabled(ltcOn)
 
             Button("Slow Down") {
-                NotificationCenter.default.post(name: .playbackRateDown, object: nil)
+                MenuCommand.send(.playbackRateDown)
             }
             .keyboardShortcut(shortcut(.playbackRateDown))
             .accessibilityIdentifier("playbackRateDownMenuItem")
             .disabled(ltcOn)
 
             Button("Reset Speed") {
-                NotificationCenter.default.post(name: .playbackRateReset, object: nil)
+                MenuCommand.send(.playbackRateReset)
             }
             .keyboardShortcut(shortcut(.playbackRateReset))
             .accessibilityIdentifier("playbackRateResetMenuItem")
@@ -314,31 +314,31 @@ struct AppCommands: Commands {
 
         CommandMenu("Tools") {
             Button("Manage Types…") {
-                NotificationCenter.default.post(name: .manageTypesRequested, object: nil)
+                MenuCommand.send(.manageTypesRequested)
             }
             .accessibilityIdentifier("manageTypesButton")
 
             Divider()
 
             Button("Edit Note Overlay Appearance…") {
-                NotificationCenter.default.post(name: .editNotesOverlayAppearance, object: nil)
+                MenuCommand.send(.editNotesOverlayAppearance)
             }
 
             Divider()
 
             Button("OSC Monitor…") {
-                NotificationCenter.default.post(name: .oscMonitorRequested, object: nil)
+                MenuCommand.send(.oscMonitorRequested)
             }
 
             Button("MIDI Monitor…") {
-                NotificationCenter.default.post(name: .midiMonitorRequested, object: nil)
+                MenuCommand.send(.midiMonitorRequested)
             }
 
             // App-wide, so it needs no open document.
             Button("MSC Monitor…") { MSCMonitorWindow.show() }
 
             Button("Timecode Settings…") {
-                NotificationCenter.default.post(name: .timecodeSettingsRequested, object: nil)
+                MenuCommand.send(.timecodeSettingsRequested)
             }
 
             // Tempo Map / Split / Add-Cues-on-Beat-or-Bar menu items removed in v11
@@ -363,7 +363,7 @@ private extension AppCommands {
     func playbackModeItem(_ mode: PlaybackMode, title: String, id: String) -> some View {
         let isActive = (currentPlaybackMode ?? .playOnce) == mode
         Button {
-            NotificationCenter.default.post(name: .setPlaybackModeRequested, object: mode)
+            MenuCommand.send(.setPlaybackModeRequested, object: mode)
         } label: {
             if isActive {
                 Label(title, systemImage: "checkmark")
