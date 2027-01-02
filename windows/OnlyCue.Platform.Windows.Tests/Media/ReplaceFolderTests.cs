@@ -1,4 +1,3 @@
-using OnlyCue.App.ViewModels.Infrastructure;
 using OnlyCue.Core.Document;
 using OnlyCue.Core.Export;
 using OnlyCue.Platform.Windows.Media;
@@ -43,7 +42,7 @@ public sealed class ReplaceFolderTests : IDisposable
         var item = new MediaItem { Id = Guid.NewGuid(), Media = new MediaReference { DisplayName = name, Kind = kind, Duration = 60 } };
         var model = new ProjectModel { Name = "Show", Items = [item] };
         var layout = BundleWriter.Layout([new BundleLayout.Source(item.Id, name, clip)], show);
-        Task Load() => _adapter.LoadAsync(clip, kind, new MediaPlaybackOptions(item.Id, MutedChannel: null), CancellationToken.None);
+        Task Load() => _adapter.LoadAsync(clip, kind, item.Id, CancellationToken.None);
         await Load();
         _adapter.Play();
         await Task.Delay(300);

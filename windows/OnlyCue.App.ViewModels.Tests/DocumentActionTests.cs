@@ -41,7 +41,7 @@ public sealed class DocumentActionTests
 
         await vm.ReloadActiveAsync();
 
-        Assert.Equal(vm.ActiveItem!.Id, _engine.LoadedOptions!.ClipId);
+        Assert.Equal(vm.ActiveItem!.Id, _engine.LoadedClipId);
     }
 
     [Fact]
