@@ -134,8 +134,8 @@ public static class ExportActions
     {
         var model = document.Model;
         var dialogs = document.Services.Dialogs;
-        var sources = BundleLayout.Sources(model, item => PathOf(document, item));
-        var missing = sources.Count(source => source.Path is null);
+        IReadOnlyList<BundleLayout.Source> Sources() => BundleLayout.Sources(model, item => PathOf(document, item));
+        var missing = Sources().Count(source => source.Path is null);
         if (missing > 0)
         {
             var title = missing == 1
@@ -162,51 +162,76 @@ public static class ExportActions
             return false;
         }
 
-        try
+        if (Directory.Exists(destination))
         {
-            var layout = plan(sources, destination);
-            // A file that is being opened cannot be released while this window is blocked.
-            await Task.WhenAny(Task.WhenAll(openDocuments().Select(other => other.MediaLoad)), Task.Delay(TimeSpan.FromSeconds(15)));
-            Replace(layout, destination, document, openDocuments(), path => write(layout, model, path));
-            written?.Invoke(layout, destination);
-            return true;
+            await WaitForOpeningMediaAsync(openDocuments, destination);
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            await dialogs.AlertAsync(L.T("Export Failed"), Message(exception) ?? failureMessage + "\n" + exception.Message);
-            return false;
-        }
-    }
 
-    private static void Replace(
-        BundleLayout layout, string destination, DocumentViewModel document, IReadOnlyList<DocumentViewModel> open, Action<string> contents)
-    {
         var reload = new List<Func<Task>>();
-        var playing = open.Where(other => other.Engine.IsPlaying || other.IsStartingSong).ToHashSet();
-        try
-        {
-            ExportFolder.Write(
-                layout,
-                destination,
-                document.FilePath,
-                [.. open.Select(other => other.FilePath).OfType<string>()],
-                contents,
-                otherProjectsMedia: () => [.. open.Where(other => other != document).SelectMany(MediaOf)],
-                releaseFiles: () => reload.AddRange(open.Where(other => other.HasMediaOpenIn(destination))
-                    .Select(other => other.ReleaseMedia(playing.Contains(other)))));
-        }
-        catch (OldFolderMovedException)
-        {
-            reload.Clear(); // the media has moved: first say where
-            throw;
-        }
-        finally
+        void Reload()
         {
             foreach (var load in reload)
             {
                 _ = load(); // goes on until the waveform is complete
             }
+
+            reload.Clear();
         }
+
+        try
+        {
+            var layout = plan(Sources(), destination);
+            Replace(layout, destination, document, openDocuments(), path => write(layout, model, path), reload);
+            written?.Invoke(layout, destination);
+            return true;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            if (exception is not OldFolderMovedException)
+            {
+                Reload(); // else the media has moved, and the message says where
+            }
+
+            await dialogs.AlertAsync(L.T("Export Failed"), Message(exception) ?? failureMessage + "\n" + exception.Message);
+            return false;
+        }
+        finally
+        {
+            Reload();
+        }
+    }
+
+    /// <summary>A file that is being opened cannot be released while this window is blocked, and its
+    /// folder not be moved. Another song can start to open meanwhile.</summary>
+    private static async Task WaitForOpeningMediaAsync(Func<IReadOnlyList<DocumentViewModel>> openDocuments, string folder)
+    {
+        var limit = Task.Delay(TimeSpan.FromSeconds(15));
+        while (!limit.IsCompleted
+            && openDocuments().FirstOrDefault(other => !other.MediaLoad.IsCompleted && other.HasMediaOpenIn(folder)) is { } opening)
+        {
+            await Task.WhenAny(opening.MediaLoad, limit);
+        }
+    }
+
+    /// <param name="reload">Gets what loads the released media again.</param>
+    private static void Replace(
+        BundleLayout layout,
+        string destination,
+        DocumentViewModel document,
+        IReadOnlyList<DocumentViewModel> open,
+        Action<string> contents,
+        List<Func<Task>> reload)
+    {
+        var playing = open.Where(other => other.Engine.IsPlaying || other.IsStartingSong).ToHashSet();
+        ExportFolder.Write(
+            layout,
+            destination,
+            document.FilePath,
+            [.. open.Select(other => other.FilePath).OfType<string>()],
+            contents,
+            otherProjectsMedia: () => [.. open.Where(other => other != document).SelectMany(MediaOf)],
+            releaseFiles: () => reload.AddRange(open.Where(other => other.HasMediaOpenIn(destination))
+                .Select(other => other.ReleaseMedia(playing.Contains(other)))));
     }
 
     private static string? PathOf(DocumentViewModel document, MediaItem item) =>

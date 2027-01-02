@@ -294,21 +294,27 @@ public sealed class ExportViewModelTests : IDisposable
     [Fact]
     public async Task ExportBundle_OverItself_AlsoWaitsForASongThatStartsOpeningMeanwhile()
     {
-        var (vm, engine, _) = OpenBundle();
-        using var __ = vm;
-        var first = engine.LoadGate = new TaskCompletionSource();
-        _ = vm.ReloadActiveAsync();
+        var (vm, engine, bundle) = OpenBundle();
+        using var _ = vm;
+        var otherEngine = new FakePlaybackEngine { LoadGate = new TaskCompletionSource() };
+        using var other = new DocumentViewModel(Document(), null, new DocumentServices(_dialogs, new InlineDispatcher(), new ManualTimerFactory(),
+            otherEngine, new FakeMediaPathResolver(Path.Combine(bundle, "media")), new FakeWaveformProvider(), new InMemorySettingsStore()));
+        engine.LoadGate = new TaskCompletionSource();
+        var first = vm.ReloadActiveAsync();
         ChooseReplace();
-        var export = ExportActions.ExportBundleAsync(vm, () => [vm]);
+        var export = ExportActions.ExportBundleAsync(vm, () => [vm, other]);
 
-        var second = engine.LoadGate = new TaskCompletionSource();
-        _ = vm.ReloadActiveAsync(); // cancels the first
-        first.TrySetResult();
+        var second = other.ReloadActiveAsync();
+        engine.LoadGate.SetResult();
+        await first;
         await Task.Delay(100);
 
         Assert.False(export.IsCompleted);
         engine.LoadGate = null;
-        second.SetResult();
+        var gate = otherEngine.LoadGate;
+        otherEngine.LoadGate = null;
+        gate.SetResult();
+        await second;
         Assert.True(await export);
     }
 

@@ -353,7 +353,8 @@ public sealed partial class DocumentViewModel : ObservableObject, IDisposable
     /// <summary>Loads the active item's media into the engine and decodes its
     /// waveform. Mirrors Swift <c>DocumentView.reloadActive()</c>; a missing
     /// file offers relink.</summary>
-    public async Task ReloadActiveAsync(bool playWhenLoaded = false, double position = 0)
+    /// <param name="hasEnded">The song had played to its end: goes on as after a normal end.</param>
+    public async Task ReloadActiveAsync(bool playWhenLoaded = false, double position = 0, bool hasEnded = false)
     {
         _loadCancellation?.Cancel();
         var cancellation = _loadCancellation = new CancellationTokenSource();
@@ -404,9 +405,18 @@ public sealed partial class DocumentViewModel : ObservableObject, IDisposable
                 }
 
                 Transport.Refresh();
-                if (playWhenLoaded)
+                if (hasEnded)
+                {
+                    await HandleMediaEndedAsync();
+                }
+                else if (playWhenLoaded)
                 {
                     Engine.Play();
+                }
+
+                if (cancellation.IsCancellationRequested)
+                {
+                    return; // the next song took over
                 }
             }
             finally
@@ -442,8 +452,8 @@ public sealed partial class DocumentViewModel : ObservableObject, IDisposable
 
     /// <summary>Lets go of the open media file, so that its folder can be moved. Returns what loads
     /// it again and goes on from the same position.</summary>
-    /// <param name="wasPlaying">Before the window was blocked. If the song has ended since, its report
-    /// is lost when it is unloaded, and what follows it is done here.</param>
+    /// <param name="wasPlaying">Before the window was blocked. If the song has ended since, the player's
+    /// report is lost when it is unloaded.</param>
     public Func<Task> ReleaseMedia(bool wasPlaying)
     {
         var position = Engine.CurrentTime;
@@ -453,14 +463,8 @@ public sealed partial class DocumentViewModel : ObservableObject, IDisposable
         Timecode.CancelRun();
         Engine.Unload();
         _loadedPath = null;
-        if (!hasEnded || TimecodeOutputEngaged || Model.PlaybackMode == PlaybackMode.PlayOnce)
-        {
-            return () => ReloadActiveAsync(wasPlaying && !hasEnded, position);
-        }
-
-        return Model.PlaybackMode == PlaybackMode.AutoNext && CueCommands.NextMediaItemId(Model.ActiveItemId ?? default, Model.Items) is { } next
-            ? () => ActivateAndPlayAsync(next)
-            : () => ReloadActiveAsync(playWhenLoaded: Model.PlaybackMode == PlaybackMode.Loop);
+        IsStartingSong = false;
+        return () => ReloadActiveAsync(wasPlaying, position, hasEnded);
     }
 
     /// <summary>Whether the next song is on its way: chosen, but not playing yet.
