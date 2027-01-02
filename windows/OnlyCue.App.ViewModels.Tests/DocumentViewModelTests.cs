@@ -186,18 +186,13 @@ public sealed class DocumentViewModelTests : IDisposable
         _engine.Play();
         var rebuilds = 0;
         vm.MediaLibrary.Rows.CollectionChanged += (_, _) => rebuilds++;
-        var selections = 0;
-        vm.MediaLibrary.PropertyChanged += (_, e) => selections += e.PropertyName == nameof(MediaLibraryViewModel.ActiveRow) ? 1 : 0;
 
-        await vm.MediaLibrary.ActivateAsync(vm.MediaLibrary.Rows[1]);
+        Assert.False(await vm.MediaLibrary.ActivateAsync(vm.MediaLibrary.Rows[1]));
 
         Assert.Equal(playing, vm.Model.ActiveItemId);
         Assert.True(_engine.IsPlaying);
         Assert.Equal(Path.Combine(_dir, "a.wav"), _engine.LoadedPath);
-        // The list control already selected the clicked row, and has to take it back. New rows
-        // would scroll it to the start (#940).
-        Assert.Equal(1, selections);
-        Assert.Equal(0, rebuilds);
+        Assert.Equal(0, rebuilds); // new rows would scroll the list to the start (#940)
     }
 
     [Theory]
@@ -213,7 +208,7 @@ public sealed class DocumentViewModelTests : IDisposable
             _engine.Play();
         }
 
-        await vm.MediaLibrary.ActivateAsync(vm.MediaLibrary.Rows[1]);
+        Assert.True(await vm.MediaLibrary.ActivateAsync(vm.MediaLibrary.Rows[1]));
 
         Assert.Equal(vm.Model.Items[1].Id, vm.Model.ActiveItemId);
     }
