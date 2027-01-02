@@ -68,8 +68,7 @@ final class MenuCommandWindowScopeUITests: OnlyCueUITestCase {
         panel.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: 8)).click()
         checkManageTypes(while: "the Mini Player")
 
-        app.typeKey(",", modifierFlags: .command)
-        Thread.sleep(forTimeInterval: 1)
+        XCTAssertTrue(SettingsWindowFinder.open(in: app, above: app.windows.count), "Settings should open")
         checkManageTypes(while: "Settings")
     }
 
