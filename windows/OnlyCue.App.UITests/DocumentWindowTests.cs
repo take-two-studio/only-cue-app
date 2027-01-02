@@ -464,6 +464,12 @@ public sealed class DocumentWindowTests
         Assert.True(HasCues(1), "Show mode");
     }
 
+    private static System.Drawing.Point Center(AutomationElement element)
+    {
+        var box = element.BoundingRectangle;
+        return new System.Drawing.Point(box.Left + (box.Width / 2), box.Top + (box.Height / 2));
+    }
+
     [UiFact]
     public void Delete_KeepsTheSelectedCues_WhenItIsMeantForSomethingElse()
     {
@@ -476,12 +482,6 @@ public sealed class DocumentWindowTests
         {
             Thread.Sleep(400);
             Assert.True(HasCues(1), when);
-        }
-
-        System.Drawing.Point Center(AutomationElement element)
-        {
-            var box = element.BoundingRectangle;
-            return new System.Drawing.Point(box.Left + (box.Width / 2), box.Top + (box.Height / 2));
         }
 
         app.Find("audioWaveform").Click();
@@ -506,15 +506,32 @@ public sealed class DocumentWindowTests
         app.Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_2);
         app.Press(VirtualKeyShort.DELETE);
         Thread.Sleep(400);
+        app.Find("menuEdit").Click();
+        Assert.False(app.FindAnywhere("deleteCuesMenuItem").IsEnabled);
+        app.Press(VirtualKeyShort.ESCAPE);
         app.Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_1);
         AssertKept("Lyric mode");
 
+        app.Press(VirtualKeyShort.DELETE);
+        Assert.True(HasCues(0), "still selected");
+    }
+
+    [UiFact]
+    public void Delete_RemovesTheSelectedCues_WhileTheMediaListHasTheFocus()
+    {
         // The focus stays on a song that was just picked, and Ctrl+A does not move it.
+        var workDir = Path.Combine(Path.GetTempPath(), "onlycue-ui-" + Guid.NewGuid().ToString("N")[..8]);
+        Directory.CreateDirectory(workDir);
+        using var app = AppSession.Launch(MakeDocument(workDir, document => document.Model.Items[0].Cues.Add(
+            new Cue { Id = Guid.NewGuid(), TypeId = document.Model.CuePointTypes[0].Id, CueNumber = 1, Name = "Verse", Time = 10 })));
+        Assert.True(app.WaitUntil(() => app.FindAllByIdPrefix("cueRow-").Count == 1));
         Mouse.Click(Center(app.FindAllByIdPrefix("mediaRow-")[0])); // a row reports a wrong place to click
         Assert.True(app.WaitUntil(() => app.FocusedId().StartsWith("mediaRow-", StringComparison.Ordinal)), app.FocusedId());
+
         app.Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_A);
         app.Press(VirtualKeyShort.DELETE);
-        Assert.True(HasCues(0), "media list");
+
+        Assert.True(app.WaitUntil(() => app.FindAllByIdPrefix("cueRow-").Count == 0));
     }
 
     [UiFact]
