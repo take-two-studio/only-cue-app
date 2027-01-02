@@ -28,33 +28,44 @@ public sealed class ActionRouter(DocumentWindow window, DocumentViewModel docume
     /// <summary>The last key that went to an open dialog or menu.</summary>
     private VirtualKey? _popupKey;
 
+    private static bool IsDown(VirtualKey key) =>
+        (InputKeyboardSource.GetKeyStateForCurrentThread(key) & CoreVirtualKeyStates.Down) == CoreVirtualKeyStates.Down;
+
     public static int CurrentModifiers()
     {
-        static bool Down(VirtualKey key) =>
-            (InputKeyboardSource.GetKeyStateForCurrentThread(key) & CoreVirtualKeyStates.Down) == CoreVirtualKeyStates.Down;
-
         var modifiers = VirtualKeyModifiers.None;
-        if (Down(VirtualKey.Control))
+        if (IsDown(VirtualKey.Control))
         {
             modifiers |= VirtualKeyModifiers.Control;
         }
 
-        if (Down(VirtualKey.Menu))
+        if (IsDown(VirtualKey.Menu))
         {
             modifiers |= VirtualKeyModifiers.Menu;
         }
 
-        if (Down(VirtualKey.Shift))
+        if (IsDown(VirtualKey.Shift))
         {
             modifiers |= VirtualKeyModifiers.Shift;
         }
 
-        if (Down(VirtualKey.LeftWindows) || Down(VirtualKey.RightWindows))
+        if (IsDown(VirtualKey.LeftWindows) || IsDown(VirtualKey.RightWindows))
         {
             modifiers |= VirtualKeyModifiers.Windows;
         }
 
         return (int)modifiers;
+    }
+
+    private static bool IsInside<T>(object? source)
+    {
+        var element = source as DependencyObject;
+        while (element is not null and not T)
+        {
+            element = VisualTreeHelper.GetParent(element);
+        }
+
+        return element is not null;
     }
 
     private static bool IsInTextField(object? source)
@@ -127,7 +138,7 @@ public sealed class ActionRouter(DocumentWindow window, DocumentViewModel docume
         var chord = KeyChord.FromWindowsKey((int)key, (int)modifiers);
         if (chord is null || !shell.Keymap.Keymap.Bindings.Any(pair => pair.Value == chord))
         {
-            return HandleUnboundKey(key, ctrl, shift, alt); // no chord: F1 and Delete cannot be bound
+            return HandleUnboundKey(key, ctrl || shift || alt, isRepeat, originalSource); // no chord: F1 and Delete cannot be bound
         }
 
         var action = shell.Keymap.Keymap.Bindings.First(pair => pair.Value == chord).Key;
@@ -207,23 +218,23 @@ public sealed class ActionRouter(DocumentWindow window, DocumentViewModel docume
 
     /// <summary>Keys with fixed meaning outside the keymap: Delete removes the
     /// selected cues; F1 shows the shortcuts; T stamps the next lyric line in Lyric mode.</summary>
-    private bool HandleUnboundKey(VirtualKey key, bool ctrl, bool shift, bool alt)
+    private bool HandleUnboundKey(VirtualKey key, bool hasModifier, bool isRepeat, object? originalSource)
     {
-        if (ctrl || alt)
+        if (hasModifier || OpenPopupContents().Any(content => content is not ToolTip))
         {
             return false;
         }
 
         switch (key)
         {
-            case VirtualKey.Delete:
-            case VirtualKey.Back:
+            // Not for a song that is selected in the media list, nor for a marker that is dragged.
+            case VirtualKey.Delete or VirtualKey.Back when !IsInside<MediaLibraryPane>(originalSource) && !IsDown(VirtualKey.LeftButton):
                 document.DeleteSelectedCuesCommand.Execute(null);
                 return true;
-            case VirtualKey.F1:
+            case VirtualKey.F1 when !isRepeat && !WinUiDialogService.IsDialogOpen: // else a second list would wait for the first
                 document.RequestSheet(SheetKind.ShortcutReference);
                 return true;
-            case VirtualKey.T when !shift && document.IsLyricMode:
+            case VirtualKey.T when document.IsLyricMode:
                 document.StampLyricAtPlayhead();
                 return true;
             default:
