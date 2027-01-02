@@ -68,7 +68,7 @@ public sealed class Ma2NameTests
     [InlineData("OnlyCue 1", "Live", "OnlyCue 1")]
     [InlineData("OnlyCue Live", "告白氣球", "OnlyCue Live")]
     public void Saved_DropsAnOldDefaultOfAnotherSlot(string saved, string song, string? expected) =>
-        Assert.Equal(expected, Ma2Name.Saved(saved, song, 18));
+        Assert.Equal(expected, Ma2Name.Typed(saved, song, 18));
 
     [Fact]
     public void Note_IsCleanedLineByLine() =>

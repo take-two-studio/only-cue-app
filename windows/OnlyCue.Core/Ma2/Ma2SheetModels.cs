@@ -27,7 +27,7 @@ public sealed class Ma2BatchPushModel
             IsSelected = isSelected;
             SlotText = slotText;
             ExecutorText = executorText;
-            TypedMaName = Ma2Name.Saved(song.Saved?.SequenceName, Name, Slot);
+            TypedMaName = Ma2Name.Typed(song.Saved?.SequenceName, Name, Slot);
         }
 
         public Guid ItemId { get; }
@@ -294,7 +294,7 @@ public sealed class Ma2TargetForm
             ExecutorPage = saved?.ExecutorPage ?? 1,
             ExecutorNumber = saved?.ExecutorNumber ?? 1,
             TimecodeCommand = saved?.TimecodeCommand ?? Ma2TimecodeCommand.Goto,
-            SequenceName = Ma2Name.Saved(saved?.SequenceName, item.ResolvedName, sequenceSlot)
+            SequenceName = Ma2Name.Typed(saved?.SequenceName, item.ResolvedName, sequenceSlot)
                 ?? Ma2Name.Sanitize(item.ResolvedName, sequenceSlot)
         };
         form.IncludedTypeIds.UnionWith(saved?.IncludedTypeIds ?? []);

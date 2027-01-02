@@ -34,17 +34,11 @@ enum MA2Name {
         clean(raw ?? "", rejected: notInLabels, keepAccents: true)
     }
 
-    /// The same, but `nil` also for the default. That one follows the song and the slot,
-    /// so it is not to be saved.
+    /// The same, but `nil` also for the default. That one follows the song and the slot, so
+    /// it is not to be saved. For a song without ASCII letters, `OnlyCue <number>` always
+    /// counts as the default: older versions saved it, and kept it when the slot changed.
     static func typed(_ raw: String?, songName: String, slot: Int) -> String? {
-        guard let name = typed(raw), name != sanitize(songName, fallbackSlot: slot) else { return nil }
-        return name
-    }
-
-    /// The typed part of a saved name. For a song without ASCII letters, the single-song
-    /// sheets saved `OnlyCue <slot>` as if it had been typed, and kept it when the slot changed.
-    static func saved(_ saved: String?, songName: String, slot: Int) -> String? {
-        guard let name = typed(saved, songName: songName, slot: slot),
+        guard let name = typed(raw), name != sanitize(songName, fallbackSlot: slot),
               !isFallback(name) || fromASCII(songName) != nil else { return nil }
         return name
     }

@@ -52,7 +52,7 @@ struct MA2PluginExportSheet: View {
         _executorNumber = State(initialValue: saved.executorNumber ?? 1)
         _timecodeCommand = State(initialValue: saved.timecodeCommand)
         _includedTypeIDs = State(initialValue: saved.includedTypeIDs)
-        _typedName = State(initialValue: MA2Name.saved(
+        _typedName = State(initialValue: MA2Name.typed(
             saved.sequenceName, songName: item.resolvedName, slot: saved.sequenceSlot
         ))
     }
