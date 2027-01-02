@@ -119,4 +119,24 @@ final class ProjectTimecodeSettingsTests: XCTestCase {
       "items": []
     }
     """
+
+    /// LTC can only start with a whole frame; the music may start inside one (#970).
+    func test_firstFrame_isTheNextWholeOne_andSaysWhereItBegins() {
+        let settings = ProjectTimecodeSettings(framerate: .fps25)
+        var item = MediaItem(
+            id: UUID(), media: MediaReference(displayName: "a", kind: .audio, duration: 10, bookmarkData: Data()), cues: []
+        )
+        item.startTimecodeFrames = 100
+
+        let between = settings.firstFrame(fromPlaybackSeconds: 1.01, forItem: item)
+        XCTAssertEqual(between.timecode.frameCount, 126)
+        XCTAssertEqual(between.seconds, 1.04, accuracy: 1e-9)
+
+        let exact = settings.firstFrame(fromPlaybackSeconds: 1.000_02, forItem: item)
+        XCTAssertEqual(exact.timecode.frameCount, 125)
+
+        let start = settings.firstFrame(fromPlaybackSeconds: -0.000_02, forItem: item)
+        XCTAssertEqual(start.timecode.frameCount, 100)
+        XCTAssertEqual(start.seconds, 0)
+    }
 }
