@@ -431,7 +431,7 @@ public sealed partial class DocumentViewModel : ObservableObject, IDisposable
 
     /// <summary>Lets go of the open media file, so that its folder can be moved. Returns what loads
     /// it again and goes on from the same position.</summary>
-    public Func<Task> ReleaseMedia()
+    public Func<Task> ReleaseMedia(bool wasPlaying = false)
     {
         var position = Engine.CurrentTime;
         var isPlaying = Engine.IsPlaying;

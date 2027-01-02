@@ -1,5 +1,6 @@
 using OnlyCue.App.ViewModels.Document;
 using OnlyCue.App.ViewModels.Infrastructure;
+using OnlyCue.Core.Commands;
 using OnlyCue.Core.Document;
 using OnlyCue.Core;
 using OnlyCue.Core.Settings;
@@ -378,6 +379,67 @@ public sealed class DocumentViewModelTests : IDisposable
         vm.RequestSheet(SheetKind.SendToMa2);
 
         Assert.Equal([SheetKind.EditMedia, SheetKind.SendToMa2], requested);
+    }
+
+    // MARK: - Letting go of the media for a moment (#978)
+
+    [Fact]
+    public async Task AReleasedSong_StaysTheStartingSong_UntilItPlays()
+    {
+        using var vm = MakeVm(DocumentWithItems("a.wav", "b.wav"));
+        await vm.ReloadActiveAsync();
+        _engine.Play();
+        _engine.CurrentTime = 5;
+        var reload = vm.ReleaseMedia(wasPlaying: true);
+        _engine.SeekGate = new TaskCompletionSource();
+
+        var reloading = reload();
+
+        Assert.False(_engine.IsPlaying);
+        Assert.True(vm.IsStartingSong); // a click in Show mode must not cut it off
+        _engine.SeekGate.SetResult();
+        await reloading;
+        Assert.True(_engine.IsPlaying);
+        Assert.False(vm.IsStartingSong);
+    }
+
+    [Fact]
+    public async Task AReleasedSong_DoesNotPlay_WhenAnotherOneWasChosenMeanwhile()
+    {
+        using var vm = MakeVm(DocumentWithItems("a.wav", "b.wav"));
+        await vm.ReloadActiveAsync();
+        _engine.CurrentTime = 5;
+        var reload = vm.ReleaseMedia(wasPlaying: true);
+        var gate = _engine.SeekGate = new TaskCompletionSource();
+        var reloading = reload();
+
+        _engine.SeekGate = null;
+        CueCommands.SetActiveItem(vm.Model.Items[1].Id, vm.Document);
+        await vm.ReloadActiveAsync();
+        gate.SetResult();
+        await reloading;
+
+        Assert.EndsWith("b.wav", _engine.LoadedPath);
+        Assert.False(_engine.IsPlaying);
+    }
+
+    [Theory]
+    [InlineData(PlaybackMode.AutoNext, "b.wav", true)]
+    [InlineData(PlaybackMode.Loop, "a.wav", true)]
+    [InlineData(PlaybackMode.PlayOnce, "a.wav", false)]
+    public async Task ASongThatEndedMeanwhile_IsFollowedAsUsual(PlaybackMode mode, string song, bool isPlaying)
+    {
+        // The export blocks the window, and unloading drops the report of the end.
+        using var vm = MakeVm(DocumentWithItems("a.wav", "b.wav"));
+        vm.SetPlaybackMode(mode);
+        await vm.ReloadActiveAsync();
+        _engine.CurrentTime = _engine.Duration;
+
+        await vm.ReleaseMedia(wasPlaying: true)();
+
+        Assert.EndsWith(song, _engine.LoadedPath);
+        Assert.Equal(isPlaying, _engine.IsPlaying);
+        Assert.Equal(mode == PlaybackMode.PlayOnce ? _engine.Duration : 0, _engine.CurrentTime);
     }
 
     [Fact]

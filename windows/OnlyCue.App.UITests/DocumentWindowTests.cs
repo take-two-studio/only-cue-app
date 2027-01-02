@@ -535,6 +535,18 @@ public sealed class DocumentWindowTests
     }
 
     [UiFact]
+    public void TheFolderItWasStartedFrom_CanBeMoved()
+    {
+        // File Explorer starts the app in the folder of a double-clicked document, and Windows
+        // keeps the current folder open. Then a bundle could not replace itself (#978).
+        using var app = AppSession.Launch();
+        var moved = app.WorkDir + "-moved";
+
+        Directory.Move(app.WorkDir, moved);
+        Directory.Move(moved, app.WorkDir);
+    }
+
+    [UiFact]
     public void Space_TogglesPlayback()
     {
         var workDir = Path.Combine(Path.GetTempPath(), "onlycue-ui-" + Guid.NewGuid().ToString("N")[..8]);

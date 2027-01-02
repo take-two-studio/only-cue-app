@@ -1,4 +1,5 @@
 using OnlyCue.App.ViewModels.Document;
+using OnlyCue.App.ViewModels.Infrastructure;
 using OnlyCue.App.ViewModels.Localization;
 using OnlyCue.App.ViewModels.Sheets;
 using OnlyCue.Core.Document;
@@ -225,6 +226,54 @@ public sealed class ExportViewModelTests : IDisposable
         Assert.Equal("media/song.wav", vm.Model.Items[0].Media.BundlePath);
         Assert.True(await vm.SaveAsync());
         Assert.Equal("media/song.wav", CueListDocument.DecodeModel(await File.ReadAllBytesAsync(vm.FilePath!)).Items[0].Media.BundlePath);
+    }
+
+    private sealed class MovablePathResolver(string root) : IMediaPathResolver
+    {
+        public string Root { get; set; } = root;
+
+        public string? Resolve(MediaItem item, string? documentDirectory) => Path.Combine(Root, item.Media.DisplayName);
+    }
+
+    [Fact]
+    public async Task ExportBundle_ReleasesTheFileThatIsOpen_AlsoWhenTheSongIsFoundElsewhereNow()
+    {
+        // The drive with the original was plugged in again after the copy in the bundle was loaded.
+        var (made, _, bundle) = OpenBundle();
+        made.Dispose();
+        var resolver = new MovablePathResolver(Path.Combine(bundle, "media"));
+        var engine = new FakePlaybackEngine();
+        using var vm = new DocumentViewModel(made.Document, made.FilePath, new DocumentServices(_dialogs, new InlineDispatcher(),
+            new ManualTimerFactory(), engine, resolver, new FakeWaveformProvider(), new InMemorySettingsStore()));
+        await vm.ReloadActiveAsync();
+        await File.WriteAllTextAsync(Path.Combine(_dir, "song.wav"), "song.wav");
+        resolver.Root = _dir;
+        engine.Log.Clear();
+        ChooseReplace();
+
+        Assert.True(await ExportActions.ExportBundleAsync(vm, () => [vm]));
+
+        Assert.Equal("unload", engine.Log[0]);
+    }
+
+    [Fact]
+    public async Task ExportBundle_OverItself_LetsASongThatIsStartingStart()
+    {
+        var (vm, engine, _) = OpenBundle();
+        using var __ = vm;
+        engine.LoadGate = new TaskCompletionSource();
+        var starting = vm.ReloadActiveAsync(playWhenLoaded: true);
+        ChooseReplace();
+
+        var export = ExportActions.ExportBundleAsync(vm, () => [vm]);
+        Assert.False(export.IsCompleted); // the file is being opened
+        var gate = engine.LoadGate;
+        engine.LoadGate = null;
+        gate.SetResult();
+
+        Assert.True(await export);
+        await starting;
+        Assert.True(engine.IsPlaying);
     }
 
     [Fact]
