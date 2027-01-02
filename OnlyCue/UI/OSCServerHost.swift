@@ -46,7 +46,7 @@ struct OSCServerHost: ViewModifier {
             .onChange(of: editorMode) { _, _ in syncServer() }
             .onChange(of: showGoTypeID) { _, _ in syncServer() }
             .onDisappear { server.stop() }
-            .onReceive(NotificationCenter.default.publisher(for: .oscMonitorRequested)) { _ in
+            .onMenuCommand(.oscMonitorRequested) { _ in
                 showMonitor = true
             }
             .sheet(isPresented: $showMonitor) {

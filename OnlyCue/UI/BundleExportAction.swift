@@ -35,7 +35,7 @@ enum BundleExportAction {
         }
 
         let panel = NSSavePanel()
-        panel.nameFieldStringValue = model.name.isEmpty ? String(localized: "Untitled") : model.name
+        panel.nameFieldStringValue = ExportFolder.suggestedName(projectName: model.name, documentURL: documentURL)
         panel.canCreateDirectories = true
         panel.prompt = String(localized: "Export")
         panel.nameFieldLabel = String(localized: "Bundle Name:")

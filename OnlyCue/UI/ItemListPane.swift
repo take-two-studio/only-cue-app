@@ -132,11 +132,11 @@ struct ItemListPane: View {
                         colorMenu(for: item)
                     }
                     Button("Send to grandMA2…") {
-                        NotificationCenter.default.post(name: .sendToMA2Requested, object: item.id)
+                        NotificationCenter.default.post(WindowScope.command(.sendToMA2Requested, itemID: item.id, from: document))
                     }
                     .accessibilityIdentifier("contextMenuSendToMA2")
                     Button("Export grandMA2 plugin…") {
-                        NotificationCenter.default.post(name: .exportMA2PluginRequested, object: item.id)
+                        NotificationCenter.default.post(WindowScope.command(.exportMA2PluginRequested, itemID: item.id, from: document))
                     }
                     .accessibilityIdentifier("contextMenuExportMA2Plugin")
                     if ltcRoutingStore.settings.isEnabled {

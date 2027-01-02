@@ -122,7 +122,7 @@ private struct TimecodeSettingsSheetHost: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .onReceive(NotificationCenter.default.publisher(for: .timecodeSettingsRequested)) { _ in
+            .onMenuCommand(.timecodeSettingsRequested) { _ in
                 isPresented = true
             }
             .sheet(isPresented: $isPresented) {

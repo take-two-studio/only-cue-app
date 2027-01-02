@@ -13,14 +13,14 @@ struct TemplateMenuReceiver: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .onReceive(NotificationCenter.default.publisher(for: .saveTemplateRequested)) { _ in
+            .onMenuCommand(.saveTemplateRequested) { _ in
                 do {
                     try TemplateAction.save(model: document.model)
                 } catch {
                     pendingErrorMessage = error.localizedDescription
                 }
             }
-            .onReceive(NotificationCenter.default.publisher(for: .loadTemplateRequested)) { _ in
+            .onMenuCommand(.loadTemplateRequested) { _ in
                 do {
                     try TemplateAction.load(into: document, undoManager: undoManager)
                 } catch {

@@ -9,7 +9,7 @@ struct BundleExportMenuReceiver: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .onReceive(NotificationCenter.default.publisher(for: .exportBundleRequested)) { _ in
+            .onMenuCommand(.exportBundleRequested) { _ in
                 BundleExportAction.export(from: document, documentURL: documentURL)
             }
     }
