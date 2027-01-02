@@ -21,6 +21,9 @@ final class MA2PluginExportUITests: OnlyCueUITestCase {
         app.sheets.buttons["Export…"].click()
         let panel = app.descendants(matching: .any)["open-panel"].firstMatch
         XCTAssertTrue(panel.appears(within: 10), "missing numbers must not block the export")
+        // The picker is in the tree before it is on screen, and misses a key until then.
+        let cancel = panel.buttons["Cancel"].firstMatch
+        XCTAssertTrue(waitUntil(within: 5) { cancel.exists && cancel.isHittable }, "the folder picker should be shown")
         app.typeKey(.escape, modifierFlags: [])
         XCTAssertTrue(panel.disappears(within: 5), "the folder picker should close")
         XCTAssertTrue(holds(for: 1) { note.exists }, "cancelling must not number the cues")
