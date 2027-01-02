@@ -24,7 +24,6 @@ public sealed class MediaPlayerVideoBackend : IPlaybackBackend
     private static readonly TimeSpan OpenTimeout = TimeSpan.FromSeconds(15);
     private PlayerItem? _item;
     private volatile bool _playing;
-    private bool _disposed;
 
     // 1 once ReachedEnd was raised: Play does nothing until a seek or another file.
     private int _endReported;
@@ -56,7 +55,8 @@ public sealed class MediaPlayerVideoBackend : IPlaybackBackend
 
     public double Position => _item is null ? 0 : MediaPlayer.PlaybackSession.Position.TotalSeconds;
 
-    /// <summary>Within a frame: MediaPlayer moves a seek that close to the end. Never for an
+    /// <summary>MediaPlayer rests exactly at the length after every end, whatever the tracks or
+    /// the frame rate, and moves a seek of less than a frame before it there. False for an
     /// unknown length, which reads as 0.</summary>
     private bool IsAtEnd
     {
@@ -154,16 +154,10 @@ public sealed class MediaPlayerVideoBackend : IPlaybackBackend
         {
             session.SeekCompleted -= OnSeek;
         }
-
-        if (!_disposed && !IsAtEnd)
-        {
-            _endReported = 0; // the end came while the seek was under way
-        }
     }
 
     public void Dispose()
     {
-        _disposed = true;
         MediaPlayer.MediaEnded -= OnMediaEnded;
         MediaPlayer.Dispose();
     }
@@ -173,10 +167,18 @@ public sealed class MediaPlayerVideoBackend : IPlaybackBackend
     /// <summary>Internal so that tests can report the end late.</summary>
     internal void OnMediaEnded()
     {
-        // MediaPlayer also reports its end after a seek to it while paused.
-        if (_playing)
+        if (!_playing)
+        {
+            return; // a seek to the end while paused
+        }
+
+        if (IsAtEnd || MediaPlayer.PlaybackSession.NaturalDuration == TimeSpan.Zero)
         {
             ReportEnd();
+        }
+        else
+        {
+            MediaPlayer.Play(); // a seek or another file came first: play on from there
         }
     }
 
