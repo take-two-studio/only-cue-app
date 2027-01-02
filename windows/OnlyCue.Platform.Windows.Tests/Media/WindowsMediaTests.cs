@@ -236,6 +236,7 @@ public sealed class VideoEndTests : IAsyncLifetime
         _backend.OnMediaEnded();
 
         _backend.Play();
+        _backend.OnMediaEnded(); // or later still
 
         Assert.True(_backend.IsPlaying);
         Assert.Equal(0, _ended.CurrentCount);
@@ -248,6 +249,7 @@ public sealed class VideoEndTests : IAsyncLifetime
         _backend.OnMediaEnded();
 
         _backend.Play();
+        _backend.OnMediaEnded(); // or later still
 
         Assert.True(_backend.IsPlaying);
         Assert.Equal(0, _ended.CurrentCount);
