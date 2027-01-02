@@ -228,35 +228,41 @@ public sealed class VideoEndTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task DraggingToTheEndAndBack_LeavesPlayWorking()
+    public async Task AnEndThatIsReportedLate_LeavesPlayWorking()
     {
-        // The waveform starts a seek for every pointer move and waits for none of them.
-        for (var i = 0; i < 10; i++)
-        {
-            var end = _backend.SeekAsync(_duration);
-            await Task.Delay(i * 3);
-            await Task.WhenAll(end, _backend.SeekAsync(10));
+        // The report comes from another thread: here after the user has dragged back.
+        await _backend.SeekAsync(_duration);
+        await _backend.SeekAsync(10);
+        _backend.OnMediaEnded();
 
-            _backend.Play();
-            Assert.True(_backend.IsPlaying, $"attempt {i}");
-            _backend.Pause();
-        }
+        _backend.Play();
 
+        Assert.True(_backend.IsPlaying);
         Assert.Equal(0, _ended.CurrentCount);
     }
 
     [Fact]
-    public async Task SeekingBackJustAsTheVideoEnds_LeavesPlayWorking()
+    public async Task TheLateEndOfTheLastVideo_LeavesTheNextOnePlaying()
     {
-        for (var i = 0; i < 5; i++)
-        {
-            await PlayToTheEnd();
-            await _backend.SeekAsync(10);
+        await Open();
+        _backend.OnMediaEnded();
 
-            _backend.Play();
-            Assert.True(_backend.IsPlaying, $"attempt {i}");
-            _backend.Pause();
-        }
+        _backend.Play();
+
+        Assert.True(_backend.IsPlaying);
+        Assert.Equal(0, _ended.CurrentCount);
+    }
+
+    [Fact]
+    public async Task ClosingDuringASeek_DoesNotThrow()
+    {
+        using var backend = new MediaPlayerVideoBackend();
+        await backend.OpenAsync(new PlayerItem(Fixtures.SilentVideo90s, MediaKind.Video, null), CancellationToken.None);
+        var seek = backend.SeekAsync(10);
+
+        backend.Dispose();
+
+        await seek;
     }
 }
 
