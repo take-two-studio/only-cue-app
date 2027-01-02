@@ -4,6 +4,18 @@ Append-only session log. Newer entries on top.
 
 ---
 
+## 2027-01-02 (late night) — Before the next macOS release (#985, #919, #960)
+
+**macOS:**
+
+- **LTC goes out in step with the song (#985).** Without Track channels it follows the player's own clock: 0.0 ms apart, where it was 60 to 95 ms. After a jump during playback, with Track channels, LTC and the music move together, within 1 ms. MIDI timecode moves with LTC. Measured on the running engine with WAV and AAC; not yet on a console (#971).
+- **Esc stops, and GO uses its key from Settings (#919).** Esc first closes what is open. Stop also wins over a GO or a song that is still loading.
+- **The grandMA2 plugin export numbers unnumbered cues (#960)**, as the batch push does, as one undo step. No cue gets a number above 9999.999 any more.
+
+**Moved to a later version:** undoing a relink (#948). The player has to load the old file again as well, on both platforms.
+
+---
+
 ## 2027-01-02 (Windows, media list) — Choosing a song no longer scrolls the list (#1004)
 
 **On branch `issues/1004`, Windows only:** with more songs than fit in the media list, choosing one near the end scrolled the list back to the start, and so did adding a cue. The list is now built again only when songs are added, removed or reordered. Ctrl and a click on the active song no longer takes its highlight away.
