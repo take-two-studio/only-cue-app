@@ -31,35 +31,4 @@ final class FrontmostWindowGateTests: XCTestCase {
     func test_zeroWindows_doesNotHandle() {
         XCTAssertFalse(WindowScope.shouldHandle(isFrontmost: false, openWindowCount: 0))
     }
-
-    // MARK: - Commands from a window (#889)
-
-    @MainActor
-    func test_commandFromTheMenuBar_goesToTheDocumentInFront() {
-        let note = Notification(name: .sendToMA2Requested)
-        let inFront = CueListDocument()
-        let behind = CueListDocument()
-
-        XCTAssertTrue(WindowScope.shouldHandle(note, in: inFront, front: inFront, openWindowCount: 2))
-        XCTAssertFalse(WindowScope.shouldHandle(note, in: behind, front: inFront, openWindowCount: 2))
-        XCTAssertFalse(WindowScope.shouldHandle(note, in: behind, front: nil, openWindowCount: 2))
-        XCTAssertTrue(WindowScope.shouldHandle(note, in: behind, front: nil, openWindowCount: 1))
-    }
-
-    @MainActor
-    func test_commandFromInsideAWindow_goesToTheDocumentOfThatWindow() {
-        // Right-clicking a song in the window behind does not bring it forward.
-        let clicked = CueListDocument()
-        let inFront = CueListDocument()
-        let itemID = UUID()
-
-        for note in [
-            WindowScope.command(.sendToMA2Requested, itemID: itemID, from: clicked),
-            WindowScope.command(.manageTypesRequested, from: clicked)
-        ] {
-            XCTAssertTrue(WindowScope.shouldHandle(note, in: clicked, front: inFront, openWindowCount: 2))
-            XCTAssertFalse(WindowScope.shouldHandle(note, in: inFront, front: inFront, openWindowCount: 2))
-        }
-        XCTAssertEqual(WindowScope.command(.sendToMA2Requested, itemID: itemID, from: clicked).object as? UUID, itemID)
-    }
 }

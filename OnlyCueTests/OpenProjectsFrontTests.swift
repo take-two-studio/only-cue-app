@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 import XCTest
 @testable import OnlyCue
 
@@ -12,14 +13,18 @@ final class OpenProjectsFrontTests: XCTestCase {
     private let secondWindow = OpenProjectsFrontTests.makeWindow()
     private let settings = OpenProjectsFrontTests.makeWindow()
 
+    private let firstMiniPlayer = MiniPlayerController()
+
     override func setUp() async throws {
-        OpenProjects.add(first, directory: nil, window: firstWindow)
+        OpenProjects.add(first, directory: nil, window: firstWindow, miniPlayer: firstMiniPlayer)
         OpenProjects.add(second, directory: nil, window: secondWindow)
     }
 
     override func tearDown() async throws {
         OpenProjects.remove(ObjectIdentifier(first))
         OpenProjects.remove(ObjectIdentifier(second))
+        firstMiniPlayer.close()
+        secondWindow.orderOut(nil)
     }
 
     func test_theKeyWindowWins() {
@@ -34,6 +39,31 @@ final class OpenProjectsFrontTests: XCTestCase {
         XCTAssertIdentical(OpenProjects.front(key: sheet, ordered: [firstWindow, secondWindow]), second)
     }
 
+    func test_aMiniPlayerStandsForItsProject_alsoBehindSettings() {
+        firstMiniPlayer.show(rootView: EmptyView(), title: "First", autosaveName: "OpenProjectsFrontTests")
+        let panel = firstMiniPlayer.configuredPanel
+        XCTAssertIdentical(OpenProjects.front(key: panel, ordered: [secondWindow]), first)
+
+        OpenProjects.windowBecameKey(panel)
+        XCTAssertIdentical(OpenProjects.front(key: settings, ordered: [settings, secondWindow]), first)
+    }
+
+    func test_theProjectUsedLast_givesWayToOneOnScreen() {
+        OpenProjects.windowBecameKey(firstWindow)
+        secondWindow.orderFront(nil)
+        XCTAssertIdentical(OpenProjects.front(key: settings, ordered: [settings, secondWindow]), second)
+        XCTAssertIdentical(OpenProjects.front(key: settings, ordered: [settings]), first, "minimized, like all others")
+    }
+
+    func test_aCommandReachesOnlyTheDocumentItNames() {
+        let arrived = expectation(forNotification: .manageTypesRequested, object: nil) { command in
+            MenuCommand.isFor(self.first, command) && !MenuCommand.isFor(self.second, command)
+                && !MenuCommand.isFor(nil, command)
+        }
+        MenuCommand.send(.manageTypesRequested, to: first)
+        wait(for: [arrived], timeout: 1)
+    }
+
     func test_behindSettings_theFrontmostProjectWins() {
         XCTAssertIdentical(OpenProjects.front(key: settings, ordered: [settings, secondWindow, firstWindow]), second)
     }
@@ -41,10 +71,6 @@ final class OpenProjectsFrontTests: XCTestCase {
     func test_aClosedProjectIsPassedOver() {
         OpenProjects.remove(ObjectIdentifier(second))
         XCTAssertIdentical(OpenProjects.front(key: settings, ordered: [settings, secondWindow, firstWindow]), first)
-    }
-
-    func test_withNoProjectOnScreen_thereIsNone() {
-        XCTAssertNil(OpenProjects.front(key: settings, ordered: [settings]))
     }
 
     private static func makeWindow() -> NSWindow {

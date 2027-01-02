@@ -46,7 +46,7 @@ final class MenuCommandWindowScopeUITests: OnlyCueUITestCase {
 
     /// Given two open documents, and the Mini Player or Settings has the keyboard
     /// When a menu command is chosen
-    /// Then the document that was last in front still opens its sheet
+    /// Then the document that had it before opens its sheet
     func test_menuCommand_worksWhileAnotherWindowHasTheKeyboard() throws {
         let app = launchApp(seed: .threeCuesAt1And3And6)
         let behind = try waitForSeedWindow(in: app).title
