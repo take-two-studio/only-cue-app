@@ -68,6 +68,12 @@ opening the `.cuelist` inside that folder just works — **no relink**.
   `bundlePath`s the export recorded. Media already in the folder keeps its name,
   because the open project finds it by path afterwards. The PotPlayer export
   follows the same rules (`ExportFolder`).
+- **On Windows (#978)** the same rules apply, with these differences. Windows cannot swap two
+  folders in one step, so it always renames the old one to "Show (previous)" first. It refuses
+  to rename a folder while a file in it is open, so a clip that is loaded from there, in any
+  project, is unloaded for the swap and then goes on from the same position. Read-only files
+  count as locked. A file with the name of the folder is never replaced. The user picks only the
+  parent folder, so the message asks for another location instead of a new name.
 - **Product = a folder** (no zip; zip is a possible future add-on).
 - The bundle's `.cuelist` keeps each item's original bookmark as-is (a cache);
   `bundlePath` is authoritative for recipients.
