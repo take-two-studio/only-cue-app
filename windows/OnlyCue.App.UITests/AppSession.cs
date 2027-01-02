@@ -166,6 +166,9 @@ public sealed class AppSession : IDisposable
 
     private static string Quote(string arg) => arg.Contains(' ') ? $"\"{arg}\"" : arg;
 
+    /// <summary>The app that was built together with these tests (#972).</summary>
+    internal static string BuiltExe => string.Empty;
+
     private static string LocateExe()
     {
         var fromEnv = Environment.GetEnvironmentVariable("ONLYCUE_EXE");
