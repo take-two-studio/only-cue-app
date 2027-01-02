@@ -4,6 +4,14 @@ Append-only session log. Newer entries on top.
 
 ---
 
+## 2027-01-02 (Windows, F1 and Delete) — Two keys that did nothing (#946)
+
+**On branch `issues/946`, Windows only:**
+
+- **F1 opens the shortcut list** and **Delete removes the selected cues**, as the menus say. Only Backspace did so before. In Show mode, neither removes anything.
+
+---
+
 ## 2027-01-02 (late night) — Menu commands stay in the document in front (#889)
 
 **On branch `issues/889`, macOS:**
