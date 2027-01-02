@@ -82,6 +82,21 @@ public sealed class SheetViewModelTests : IDisposable
     }
 
     [Fact]
+    public void DropFrame_IsLabelledAsTheThirtyFpsTimelineItIs()
+    {
+        // ADR-019: 30 fps with drop-frame labels, not 29.97 (#921). The same texts as on macOS.
+        using var vm = MakeVm();
+        var sheet = new TimecodeSettingsViewModel(vm) { Framerate = SmpteFramerate.Fps30Drop };
+
+        sheet.Apply();
+
+        Assert.Equal("30 fps DF", vm.Transport.FramerateText);
+        Assert.Equal(
+            ["24 fps", "25 fps", "30 fps (drop-frame)", "30 fps (non-drop)"],
+            TimecodeSettingsViewModel.Framerates.Select(TimecodeSettingsViewModel.Label));
+    }
+
+    [Fact]
     public void EditMedia_SavesNameStartTimecodeAndFlags()
     {
         using var vm = MakeVm();
