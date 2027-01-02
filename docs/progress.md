@@ -4,6 +4,15 @@ Append-only session log. Newer entries on top.
 
 ---
 
+## 2027-01-02 (Windows, night) — A dialog keeps the keyboard (#961)
+
+**On branch `issues/961`, Windows only:**
+
+- **Shortcuts no longer act on the document behind an open dialog**, playback keys included. Before, Return in a dialog was GO in Show mode, and Ctrl+Z changed the document. The Mini Player, MIDI, OSC and other document windows still control playback.
+- **Sending to grandMA2 checks the song that the document has now**, also after undo has replaced it.
+
+---
+
 ## 2027-01-02 (Windows, last) — Media keys leave a video alone (#989)
 
 **On branch `issues/989`, Windows only:**
