@@ -114,7 +114,8 @@ closes does nothing until it is pressed again: a repeated Escape would be Stop.
 The menu bar has the focus only after a click or Tab. WinUI also puts it there in a new
 window and after a menu command, where Return and Space would open a menu besides being
 GO and Play (#992); the waveform or the timeline breakdown gets it instead.
-They also get it when the pane that had it is hidden. Escape in a menu leaves the menu bar,
+They also get it when the pane that had it is hidden, except in a window in the background,
+which would take the keyboard from the one in use. Escape in a menu leaves the menu bar,
 even after Tab: staying there would bring the problem back.
 
 ### W6 — Localization
