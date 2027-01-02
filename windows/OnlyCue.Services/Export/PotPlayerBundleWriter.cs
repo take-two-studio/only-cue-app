@@ -10,13 +10,15 @@ namespace OnlyCue.Services.Export;
 /// <c>.cuelist</c> — PotPlayer auto-loads a <c>.pbf</c> only beside the video
 /// sharing its base name. Mirrors Swift <c>PotPlayerBundleWriter</c>
 /// (<c>OnlyCue/Utilities/PotPlayerBundleWriter.swift</c>); which cues go in is
-/// <see cref="PotPlayerExport"/>. Wrap in <see cref="ExportFolder.WriteFresh"/>
+/// <see cref="PotPlayerExport"/>. Wrap in <see cref="ExportFolder.Write"/>
 /// as <c>PotPlayerExportAction</c> does.
 /// </summary>
 public static class PotPlayerBundleWriter
 {
-    public static BundleLayout Layout(IEnumerable<BundleLayout.Source> sources, string destination) =>
-        BundleLayout.Plan(sources, ExportFolder.PathComparer, uniqueStems: true);
+    /// <summary>Names that stay apart once <c>.pbf</c> replaces the extension (#916). Videos that are
+    /// already in <paramref name="destination"/> keep theirs.</summary>
+    public static BundleLayout Layout(IEnumerable<BundleLayout.Source> sources, string destination) => BundleLayout.Plan(
+        sources, ExportFolder.PathComparer, uniqueStems: true, keepingNamesIn: destination, resolve: ExportFolder.Resolve);
 
     public static void Write(BundleLayout layout, ProjectModel model, string destination)
     {

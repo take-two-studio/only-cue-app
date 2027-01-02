@@ -11,19 +11,25 @@ namespace OnlyCue.Services.Export;
 /// (<c>OnlyCue/Utilities/BundleWriter.swift</c>).
 /// </summary>
 /// <remarks>
-/// <paramref name="destination"/> should not already exist — copies refuse to
-/// overwrite. Wrap the call in <see cref="ExportFolder.WriteFresh"/> to replace
-/// a prior folder and clean up after a mid-copy failure, as
-/// <c>BundleExportAction</c> does.
+/// The destination should not already exist — copies refuse to overwrite. Wrap the call in
+/// <see cref="ExportFolder.Write"/> to replace a prior folder and clean up after a mid-copy
+/// failure, as <c>BundleExportAction</c> does.
 /// </remarks>
 public static class BundleWriter
 {
-    public static BundleLayout Layout(IEnumerable<BundleLayout.Source> sources, string destination) =>
-        BundleLayout.Plan(sources, ExportFolder.PathComparer);
+    /// <param name="destination">The bundle folder being written, whose <c>media/</c> files keep
+    /// their names.</param>
+    public static BundleLayout Layout(IEnumerable<BundleLayout.Source> sources, string destination) => BundleLayout.Plan(
+        sources, ExportFolder.PathComparer, keepingNamesIn: MediaFolder(destination), resolve: ExportFolder.Resolve);
+
+    private static string MediaFolder(string bundle) => Path.Combine(bundle, BundleExportNaming.MediaFolderName);
+
+    /// <summary>The project file inside <paramref name="bundle"/>, named after the folder.</summary>
+    public static string CuelistPath(string bundle) => Path.Combine(bundle, BundleExportNaming.CuelistFileName(bundle));
 
     public static void Write(BundleLayout layout, ProjectModel model, string destination)
     {
-        var mediaDir = Path.Combine(destination, BundleExportNaming.MediaFolderName);
+        var mediaDir = MediaFolder(destination);
         Directory.CreateDirectory(mediaDir);
 
         foreach (var entry in layout.Entries)
@@ -32,6 +38,6 @@ public static class BundleWriter
         }
 
         var stamped = layout.Stamp(model);
-        File.WriteAllBytes(Path.Combine(destination, BundleExportNaming.CuelistFileName(destination)), CueListDocument.EncodeModel(stamped));
+        File.WriteAllBytes(CuelistPath(destination), CueListDocument.EncodeModel(stamped));
     }
 }

@@ -118,12 +118,20 @@ public static partial class CueCommands
         document.NotifyChanged();
     }
 
+    /// <summary>Records where an export put each item in the bundle the project is saved in.
+    /// Not undoable, like <see cref="RefreshBookmark"/>: undo would not move the files back, so
+    /// <see cref="KeepBundlePaths"/> carries them through one (#907).</summary>
     public static void RecordBundlePaths(IReadOnlyDictionary<Guid, string> paths, CueListDocument document)
     {
         foreach (var item in document.Model.Items)
         {
-            item.Media.BundlePath = paths.GetValueOrDefault(item.Id, item.Media.BundlePath!);
+            if (paths.TryGetValue(item.Id, out var path))
+            {
+                item.Media.BundlePath = path;
+            }
         }
+
+        document.NotifyChanged();
     }
 
     /// <summary>Stale-reference refresh, routed through the seam so every model
@@ -156,7 +164,7 @@ public static partial class CueCommands
 
         item.Media = media.DeepClone();
 
-        RegisterItemUndo(document, undoManager, "Relink Media", beforeItems, beforeActive);
+        RegisterItemUndo(document, undoManager, "Relink Media", beforeItems, beforeActive, relinkedId: itemId);
     }
 
     // MARK: - Internals
@@ -168,25 +176,43 @@ public static partial class CueCommands
         UndoManager? undoManager,
         string actionName,
         List<MediaItem> beforeItems,
-        Guid? beforeActive) =>
+        Guid? beforeActive,
+        Guid? relinkedId = null) =>
         Commit(document, undoManager, actionName,
-            () => RestoreItems(beforeItems, beforeActive, document, undoManager, actionName));
+            () => RestoreItems(beforeItems, beforeActive, document, undoManager, actionName, relinkedId));
+
+    /// <summary>Gives <paramref name="oldItems"/>, about to be restored by undo or redo, the paths
+    /// that an export has recorded in <paramref name="currentItems"/> since.</summary>
+    /// <param name="relinkedId">The item whose file the undone action changed. Its bundle path
+    /// belongs to that file, so it is restored with it.</param>
+    private static void KeepBundlePaths(List<MediaItem> currentItems, List<MediaItem> oldItems, Guid? relinkedId = null)
+    {
+        foreach (var item in oldItems)
+        {
+            if (item.Id != relinkedId && currentItems.Find(current => current.Id == item.Id) is { } current)
+            {
+                item.Media.BundlePath = current.Media.BundlePath;
+            }
+        }
+    }
 
     private static void RestoreItems(
         List<MediaItem> oldItems,
         Guid? oldActive,
         CueListDocument document,
         UndoManager? undoManager,
-        string actionName)
+        string actionName,
+        Guid? relinkedId)
     {
         var model = document.Model;
         var currentItems = SnapshotItems(model);
         var currentActive = model.ActiveItemId;
 
+        KeepBundlePaths(currentItems, oldItems, relinkedId);
         model.Items = oldItems;
         model.ActiveItemId = oldActive;
 
         Commit(document, undoManager, actionName,
-            () => RestoreItems(currentItems, currentActive, document, undoManager, actionName));
+            () => RestoreItems(currentItems, currentActive, document, undoManager, actionName, relinkedId));
     }
 }
