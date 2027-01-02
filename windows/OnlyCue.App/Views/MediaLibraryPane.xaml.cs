@@ -1,6 +1,7 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Data;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using OnlyCue.App.ViewModels.Document;
@@ -44,8 +45,8 @@ public sealed partial class MediaLibraryPane : UserControl
                 }
             };
 
-            // Refresh re-adds the same row objects, which clears the ListView's
-            // selection without ActiveRow changing — resync after every rebuild.
+            // A rebuild can add the same row objects again, which clears the ListView's
+            // selection without ActiveRow changing — resync after it.
             document.MediaLibrary.Rows.CollectionChanged += (_, _) => DispatcherQueue.TryEnqueue(SyncSelection);
         }
 
@@ -75,7 +76,7 @@ public sealed partial class MediaLibraryPane : UserControl
         if (args.Item is MediaItemRowViewModel row)
         {
             AutomationProperties.SetAutomationId(args.ItemContainer, RowId(row.Id));
-            AutomationProperties.SetName(args.ItemContainer, row.Name);
+            args.ItemContainer.SetBinding(AutomationProperties.NameProperty, new Binding { Source = row, Path = new PropertyPath(nameof(row.Name)) });
         }
     }
 
