@@ -108,12 +108,13 @@ public sealed partial class TimecodeSettingsViewModel : ObservableObject
     public static IReadOnlyList<SmpteFramerate> Framerates { get; } =
         [SmpteFramerate.Fps24, SmpteFramerate.Fps25, SmpteFramerate.Fps30Drop, SmpteFramerate.Fps30];
 
+    /// <summary>Mirrors Swift <c>SMPTEFramerate.displayName</c>.</summary>
     public static string Label(SmpteFramerate rate) => rate switch
     {
         SmpteFramerate.Fps24 => "24 fps",
         SmpteFramerate.Fps25 => "25 fps",
-        SmpteFramerate.Fps30Drop => "29.97 fps drop-frame",
-        _ => "30 fps"
+        SmpteFramerate.Fps30Drop => "30 fps (drop-frame)",
+        _ => "30 fps (non-drop)"
     };
 
     [ObservableProperty]
