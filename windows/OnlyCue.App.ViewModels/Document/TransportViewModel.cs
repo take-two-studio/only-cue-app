@@ -75,14 +75,7 @@ public sealed partial class TransportViewModel : ObservableObject
         IsPlaying = engine.IsPlaying;
         IsRateChanged = Math.Abs(engine.Rate - 1) > 0.001;
         RateText = IsRateChanged ? engine.Rate.ToString("0.##", CultureInfo.InvariantCulture) + "×" : string.Empty;
-        var rate = _owner.Model.TimecodeSettings.Framerate;
-        FramerateText = rate switch
-        {
-            SmpteFramerate.Fps24 => "24 fps",
-            SmpteFramerate.Fps25 => "25 fps",
-            SmpteFramerate.Fps30Drop => "29.97 DF",
-            _ => "30 fps"
-        };
+        FramerateText = Core.Presentation.SmpteFramerateLabels.ShortDisplayName(_owner.Model.TimecodeSettings.Framerate);
         PlaybackModeText = _owner.Model.PlaybackMode switch
         {
             Core.Document.PlaybackMode.Loop => L.T("Loop"),
