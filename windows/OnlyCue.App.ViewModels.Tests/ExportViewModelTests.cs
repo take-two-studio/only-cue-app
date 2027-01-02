@@ -1,4 +1,5 @@
 using OnlyCue.App.ViewModels.Document;
+using OnlyCue.App.ViewModels.Localization;
 using OnlyCue.App.ViewModels.Sheets;
 using OnlyCue.Core.Document;
 using OnlyCue.Core.Export;
@@ -170,4 +171,121 @@ public sealed class ExportViewModelTests : IDisposable
         Assert.DoesNotContain("Video only", await File.ReadAllTextAsync(Path.Combine(folder, "Song.pbf")));
         Assert.Contains("Video only", await File.ReadAllTextAsync(Path.Combine(folder, "Song-2.pbf")));
     }
+
+    // MARK: - Replacing a folder (#978)
+
+    /// <summary>A bundle "Show" in <c>out/</c>, with the only copy of its song, and a project that is
+    /// saved in it.</summary>
+    private (DocumentViewModel Vm, FakePlaybackEngine Engine, string Bundle) OpenBundle(string project = "Show", string song = "song.wav")
+    {
+        var bundle = Path.Combine(_dir, "out", "Show");
+        var media = Path.Combine(bundle, "media");
+        Directory.CreateDirectory(media);
+        File.WriteAllText(Path.Combine(media, song), song);
+        var document = Document(song);
+        document.Model.Name = project;
+        var file = Path.Combine(bundle, project + ".cuelist");
+        File.WriteAllBytes(file, CueListDocument.EncodeModel(document.Model));
+        var engine = new FakePlaybackEngine();
+        return (new DocumentViewModel(document, file, new DocumentServices(_dialogs, new InlineDispatcher(), new ManualTimerFactory(), engine,
+            new FakeMediaPathResolver(media, requireExisting: true), new FakeWaveformProvider(), new InMemorySettingsStore())), engine, bundle);
+    }
+
+    private void ChooseReplace()
+    {
+        _dialogs.FolderAnswers.Enqueue(Path.Combine(_dir, "out"));
+        _dialogs.ConfirmAnswers.Enqueue(true);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ExportBundle_OverItself_KeepsTheMedia_AndPlaybackGoesOn(bool isPlaying)
+    {
+        var (vm, engine, bundle) = OpenBundle();
+        using var _ = vm;
+        await vm.ReloadActiveAsync();
+        await vm.SeekAsync(12);
+        if (isPlaying)
+        {
+            engine.Play();
+        }
+
+        engine.Log.Clear();
+        ChooseReplace();
+
+        Assert.True(await ExportActions.ExportBundleAsync(vm, [vm]));
+
+        Assert.Equal("song.wav", await File.ReadAllTextAsync(Path.Combine(bundle, "media", "song.wav")));
+        // Windows cannot move the old folder while the song is open.
+        Assert.Equal(isPlaying ? ["unload", "load song.wav", "seek 12", "play"] : ["unload", "load song.wav", "seek 12"], engine.Log);
+        Assert.Equal(12, engine.CurrentTime);
+        // The next save keeps what the export recorded.
+        Assert.Equal("media/song.wav", vm.Model.Items[0].Media.BundlePath);
+        Assert.True(await vm.SaveAsync());
+        Assert.Equal("media/song.wav", CueListDocument.DecodeModel(await File.ReadAllBytesAsync(vm.FilePath!)).Items[0].Media.BundlePath);
+    }
+
+    [Fact]
+    public async Task ExportBundle_Elsewhere_LeavesPlaybackAlone_AndRecordsNothing()
+    {
+        var (vm, engine, _) = OpenBundle();
+        using var __ = vm;
+        await vm.ReloadActiveAsync();
+        engine.Log.Clear();
+        Directory.CreateDirectory(Path.Combine(_dir, "new"));
+        _dialogs.FolderAnswers.Enqueue(Path.Combine(_dir, "new"));
+
+        Assert.True(await ExportActions.ExportBundleAsync(vm, [vm]));
+
+        Assert.Empty(engine.Log);
+        Assert.Null(vm.Model.Items[0].Media.BundlePath);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Export_WhenReplacingCouldLoseFiles_LeavesTheFolder_AndAsksForAnotherPlace(bool isBundle)
+    {
+        // The song cannot be found, or it would move out of media/.
+        var (vm, engine, bundle) = OpenBundle();
+        using var _ = vm;
+        if (isBundle)
+        {
+            vm.Model.Items[0].Media.DisplayName = "renamed.wav";
+            _dialogs.ConfirmAnswers.Enqueue(true); // Continue without it
+        }
+
+        ChooseReplace();
+        var before = Directory.EnumerateFiles(bundle, "*", SearchOption.AllDirectories).ToList();
+
+        Assert.False(isBundle ? await ExportActions.ExportBundleAsync(vm, [vm]) : await ExportActions.ExportPotPlayerAsync(vm, [vm]));
+
+        Assert.Equal(before, Directory.EnumerateFiles(bundle, "*", SearchOption.AllDirectories));
+        var alert = Assert.Single(_dialogs.Alerts);
+        Assert.Equal("This folder was not replaced, because that could delete files you still need. Export again to another location.", alert.Message);
+        Assert.DoesNotContain("unload", engine.Log);
+    }
+
+    [Fact]
+    public async Task ExportBundle_WhenAnotherOpenProjectUsesTheFolder_LeavesIt()
+    {
+        var (other, _, bundle) = OpenBundle(project: "Other");
+        using var __ = other;
+        await File.WriteAllBytesAsync(Path.Combine(_dir, "clip.wav"), [1]);
+        var document = Document("clip.wav");
+        document.Model.Name = "Show";
+        using var vm = MakeVm(document);
+        ChooseReplace();
+
+        Assert.False(await ExportActions.ExportBundleAsync(vm, [vm, other]));
+
+        Assert.True(File.Exists(Path.Combine(bundle, "media", "song.wav")));
+        Assert.Single(_dialogs.Alerts);
+    }
+
+    [Theory]
+    [InlineData("This folder was not replaced, because that could delete files you still need. Export again to another location.")]
+    [InlineData("The folder could not be replaced or put back. Your old folder is safe at %@. Move it somewhere else before you export again.")]
+    public void ReplacingTexts_AreTranslated(string key) => Assert.NotEqual(key, StringCatalog.Embedded.Get(key, "zh-Hant"));
 }

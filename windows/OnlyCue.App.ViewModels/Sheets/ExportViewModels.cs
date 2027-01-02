@@ -98,7 +98,7 @@ public sealed partial class ExportCuesViewModel : ObservableObject
 /// copy fails half-way.</summary>
 public static class ExportActions
 {
-    public static Task<bool> ExportBundleAsync(DocumentViewModel document) =>
+    public static Task<bool> ExportBundleAsync(DocumentViewModel document, IReadOnlyList<DocumentViewModel>? openDocuments = null) =>
         ExportFolderAsync(
             document,
             L.T("Choose where to save the bundle folder."),
@@ -106,7 +106,7 @@ public static class ExportActions
             L.T("The bundle could not be exported."),
             (layout, model, destination) => BundleWriter.Write(layout, model, destination));
 
-    public static Task<bool> ExportPotPlayerAsync(DocumentViewModel document) =>
+    public static Task<bool> ExportPotPlayerAsync(DocumentViewModel document, IReadOnlyList<DocumentViewModel>? openDocuments = null) =>
         ExportFolderAsync(
             document,
             L.T("Choose where to save the PotPlayer bookmark folder."),
@@ -158,7 +158,7 @@ public static class ExportActions
 
         try
         {
-            ExportFolder.WriteFresh(destination, path => write(layout, model, path));
+            ExportFolder.Write(layout, destination, document.FilePath, [], path => write(layout, model, path));
             return true;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
