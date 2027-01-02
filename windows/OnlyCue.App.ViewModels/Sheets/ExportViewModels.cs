@@ -95,8 +95,8 @@ public sealed partial class ExportCuesViewModel : ObservableObject
 
 /// <summary>File → Export Bundle… and Export PotPlayer Bookmarks… Mirrors
 /// <c>BundleExportAction</c> / <c>PotPlayerExportAction</c>: warn about media
-/// that can't be located, then write a fresh folder and remove it again if the
-/// copy fails half-way.</summary>
+/// that can't be located, then let <see cref="ExportFolder"/> put the finished folder
+/// in place.</summary>
 public static class ExportActions
 {
     /// <param name="openDocuments">Gives every open project: one of them can be saved in the folder
@@ -134,7 +134,7 @@ public static class ExportActions
     {
         var model = document.Model;
         var dialogs = document.Services.Dialogs;
-        var sources = BundleLayout.Sources(model, item => document.Services.PathResolver.Resolve(item, document.DocumentDirectory));
+        var sources = BundleLayout.Sources(model, item => PathOf(document, item));
         var missing = sources.Count(source => source.Path is null);
         if (missing > 0)
         {
@@ -200,12 +200,15 @@ public static class ExportActions
         }
     }
 
+    private static string? PathOf(DocumentViewModel document, MediaItem item) =>
+        document.Services.PathResolver.Resolve(item, document.DocumentDirectory);
+
     private static IEnumerable<string> MediaOf(DocumentViewModel document) => document.Model.Items
-        .Select(item => document.Services.PathResolver.Resolve(item, document.DocumentDirectory)).OfType<string>();
+        .Select(item => PathOf(document, item)).OfType<string>();
 
     private static bool PlaysFrom(DocumentViewModel document, string folder) =>
         document.ActiveItem is { } item
-        && document.Services.PathResolver.Resolve(item, document.DocumentDirectory) is { } path
+        && PathOf(document, item) is { } path
         && ExportFolder.PathInside(folder, path) is not null;
 
     /// <summary>After a bundle replaced itself, its open project would drop the bundle path of
