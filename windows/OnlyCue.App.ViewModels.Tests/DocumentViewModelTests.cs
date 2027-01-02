@@ -421,6 +421,24 @@ public sealed class DocumentViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task AReleasedSong_LeavesASongAlone_ThatWasChosenDuringTheSeek()
+    {
+        using var vm = MakeVm(DocumentWithItems("a.wav", "b.wav"));
+        await vm.ReloadActiveAsync();
+        _engine.CurrentTime = 5;
+        var gate = _engine.SeekGate = new TaskCompletionSource();
+        var reloading = vm.ReleaseMedia()();
+        CueCommands.SetActiveItem(vm.Model.Items[1].Id, vm.Document);
+        var waveforms = _waveforms.Calls;
+
+        gate.SetResult();
+        await reloading;
+
+        Assert.EndsWith("b.wav", _engine.LoadedPath);
+        Assert.Equal(waveforms, _waveforms.Calls); // else the waveform of the new song is given up
+    }
+
+    [Fact]
     public async Task AReleasedSong_StaysClosed_WhenItsProjectWasClosedMeanwhile()
     {
         var vm = MakeVm(DocumentWithItems("a.wav"));
