@@ -45,8 +45,6 @@ public abstract partial class Ma2TargetSheetViewModel : ObservableObject
     /// song objects, so <see cref="Item"/> can be stale (#961).</summary>
     private MediaItem? CurrentItem => Ma2TargetForm.ResolveItem(Document.Model, Item.Id);
 
-    protected string SongName => (CurrentItem ?? Item).ResolvedName;
-
     [ObservableProperty]
     private string _sequenceName;
 
@@ -72,10 +70,10 @@ public abstract partial class Ma2TargetSheetViewModel : ObservableObject
         int.TryParse(text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var value) ? value : null;
 
     /// <summary>What the user typed; <c>null</c> for the default, which follows the slot.</summary>
-    private string? TypedName(string slot) => Ma2Name.Typed(SequenceName, SongName, Number(slot) ?? 0);
+    private string? TypedName(string slot) => Ma2Name.Typed(SequenceName, Item.ResolvedName, Number(slot) ?? 0);
 
     private void ShowSequenceName(string? typed) =>
-        SequenceName = typed ?? Ma2Name.Sanitize(SongName, Number(SequenceSlot) ?? 0);
+        SequenceName = typed ?? Ma2Name.Sanitize(Item.ResolvedName, Number(SequenceSlot) ?? 0);
 
     partial void OnSequenceSlotChanged(string? oldValue, string newValue) => ShowSequenceName(TypedName(oldValue ?? newValue));
 
@@ -116,6 +114,7 @@ public abstract partial class Ma2TargetSheetViewModel : ObservableObject
             item.Cues = CueNumberAutoFill.Filled(item.Cues);
         }
 
+        item.AlternateName = Item.ResolvedName; // the name that the sheet shows
         return item;
     }
 
@@ -158,7 +157,7 @@ public sealed partial class Ma2PushViewModel : Ma2TargetSheetViewModel
 
     public int Port => _services.Connection.Port;
 
-    public string HeaderText => L.F("%@ → %@", SongName, Host.Length == 0 ? L.T("no console configured") : Host);
+    public string HeaderText => L.F("%@ → %@", Item.ResolvedName, Host.Length == 0 ? L.T("no console configured") : Host);
 
     public bool CanPrepare => Host.Length > 0 && IsTargetValid && Ma2ConnectionSettings.IsValidPort(Port);
 
