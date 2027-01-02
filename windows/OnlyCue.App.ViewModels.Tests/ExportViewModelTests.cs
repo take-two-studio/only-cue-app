@@ -132,6 +132,28 @@ public sealed class ExportViewModelTests : IDisposable
         Assert.Empty(Directory.EnumerateFileSystemEntries(destination));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ExportBundle_WhenMediaDisappearsWhileTheFolderIsPicked_AsksBeforeLeavingItOut(bool goesOn)
+    {
+        var song = Path.Combine(_dir, "song.wav");
+        await File.WriteAllTextAsync(song, "song");
+        await File.WriteAllTextAsync(Path.Combine(_dir, "other.wav"), "other");
+        var document = Document();
+        document.Model.Items.Add(Document("other.wav").Model.Items[0]);
+        using var vm = MakeVm(document);
+        var destination = Directory.CreateDirectory(Path.Combine(_dir, "out")).FullName;
+        _dialogs.FolderAnswers.Enqueue(destination);
+        _dialogs.OnPickFolder = () => File.Delete(song); // such as a drive that is unplugged
+        _dialogs.ConfirmAnswers.Enqueue(goesOn);
+
+        Assert.Equal(goesOn, await ExportActions.ExportBundleAsync(vm, () => [vm]));
+
+        Assert.Equal("1 media file can’t be included", Assert.Single(_dialogs.Confirms).Title);
+        Assert.Equal(goesOn ? ["other.wav"] : [], Directory.EnumerateFiles(destination, "*.wav", SearchOption.AllDirectories).Select(Path.GetFileName));
+    }
+
     [Fact]
     public async Task ExportPotPlayer_WritesABookmarkFileBesideEachVideo()
     {
@@ -202,7 +224,7 @@ public sealed class ExportViewModelTests : IDisposable
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task ExportBundle_OverItself_KeepsTheMedia_AndPlaybackGoesOn(bool isPlaying)
+    public async Task ExportBundle_OverItself_KeepsTheMedia_AndPausesTheSong(bool isPlaying)
     {
         var (vm, engine, bundle) = OpenBundle();
         using var _ = vm;
@@ -220,7 +242,8 @@ public sealed class ExportViewModelTests : IDisposable
 
         Assert.Equal("song.wav", await File.ReadAllTextAsync(Path.Combine(bundle, "media", "song.wav")));
         // Windows cannot move the old folder while the song is open.
-        Assert.Equal(isPlaying ? ["unload", "load song.wav", "seek 12", "play"] : ["unload", "load song.wav", "seek 12"], engine.Log);
+        Assert.Equal(["unload", "load song.wav", "seek 12"], engine.Log);
+        Assert.False(engine.IsPlaying);
         Assert.Equal(12, engine.CurrentTime);
         // The next save keeps what the export recorded.
         Assert.Equal("media/song.wav", vm.Model.Items[0].Media.BundlePath);
@@ -257,7 +280,7 @@ public sealed class ExportViewModelTests : IDisposable
     }
 
     [Fact]
-    public async Task ExportBundle_OverItself_LetsASongThatIsStartingStart()
+    public async Task ExportBundle_OverItself_WaitsForASongThatIsStarting()
     {
         var (vm, engine, _) = OpenBundle();
         using var __ = vm;
@@ -273,7 +296,35 @@ public sealed class ExportViewModelTests : IDisposable
 
         Assert.True(await export);
         await starting;
-        Assert.True(engine.IsPlaying);
+        Assert.True(engine.IsLoaded);
+        Assert.False(engine.IsPlaying);
+        Assert.False(vm.IsStartingSong);
+    }
+
+    [Fact]
+    public async Task ExportBundle_OverItself_AlsoWaitsForASongThatWasReplacedWhileItOpened()
+    {
+        // Nothing stops a file from being opened. It is closed only after that.
+        var (made, _, bundle) = OpenBundle();
+        made.Dispose();
+        var resolver = new MovablePathResolver(Path.Combine(bundle, "media"));
+        var gate = new TaskCompletionSource();
+        var engine = new FakePlaybackEngine { LoadGate = gate };
+        using var vm = new DocumentViewModel(made.Document, made.FilePath, new DocumentServices(_dialogs, new InlineDispatcher(),
+            new ManualTimerFactory(), engine, resolver, new FakeWaveformProvider(), new InMemorySettingsStore()));
+        var replaced = vm.ReloadActiveAsync();
+        await File.WriteAllTextAsync(Path.Combine(_dir, "song.wav"), "song.wav");
+        resolver.Root = _dir;
+        engine.LoadGate = null;
+        await vm.ReloadActiveAsync();
+        ChooseReplace();
+
+        var export = ExportActions.ExportBundleAsync(vm, () => [vm]);
+
+        Assert.False(export.IsCompleted);
+        gate.SetResult();
+        Assert.True(await export);
+        await replaced;
     }
 
     [Fact]

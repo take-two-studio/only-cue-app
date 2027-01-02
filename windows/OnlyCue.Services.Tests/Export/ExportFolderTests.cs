@@ -739,7 +739,7 @@ public sealed class ExportFolderTests : IDisposable
         }
         finally
         {
-            Subst($"{drive} /d");
+            Assert.True(Subst($"{drive} /d"));
         }
     }
 
