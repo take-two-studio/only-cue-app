@@ -165,6 +165,8 @@ public static class ExportActions
         try
         {
             var layout = plan(sources, destination);
+            // A file that is being opened cannot be released while this window is blocked.
+            await Task.WhenAny(Task.WhenAll(openDocuments().Select(other => other.MediaLoad)), Task.Delay(TimeSpan.FromSeconds(15)));
             Replace(layout, destination, document, openDocuments(), path => write(layout, model, path));
             written?.Invoke(layout, destination);
             return true;
@@ -180,6 +182,7 @@ public static class ExportActions
         BundleLayout layout, string destination, DocumentViewModel document, IReadOnlyList<DocumentViewModel> open, Action<string> contents)
     {
         var reload = new List<Func<Task>>();
+        var playing = open.Where(other => other.Engine.IsPlaying || other.IsStartingSong).ToHashSet();
         try
         {
             ExportFolder.Write(
@@ -189,7 +192,13 @@ public static class ExportActions
                 [.. open.Select(other => other.FilePath).OfType<string>()],
                 contents,
                 otherProjectsMedia: () => [.. open.Where(other => other != document).SelectMany(MediaOf)],
-                releaseFiles: () => reload.AddRange(open.Where(other => PlaysFrom(other, destination)).Select(other => other.ReleaseMedia())));
+                releaseFiles: () => reload.AddRange(open.Where(other => other.HasMediaOpenIn(destination))
+                    .Select(other => other.ReleaseMedia(playing.Contains(other)))));
+        }
+        catch (OldFolderMovedException)
+        {
+            reload.Clear(); // the media has moved: first say where
+            throw;
         }
         finally
         {
@@ -205,11 +214,6 @@ public static class ExportActions
 
     private static IEnumerable<string> MediaOf(DocumentViewModel document) => document.Model.Items
         .Select(item => PathOf(document, item)).OfType<string>();
-
-    private static bool PlaysFrom(DocumentViewModel document, string folder) =>
-        document.ActiveItem is { } item
-        && PathOf(document, item) is { } path
-        && ExportFolder.PathInside(folder, path) is not null;
 
     /// <summary>After a bundle replaced itself, its open project would drop the bundle path of
     /// media added since the last export with its next save (#907).</summary>

@@ -4,6 +4,7 @@ using OnlyCue.App.ViewModels.Infrastructure;
 using OnlyCue.App.ViewModels.Localization;
 using OnlyCue.Core.Commands;
 using OnlyCue.Core.Document;
+using OnlyCue.Services.Export;
 
 namespace OnlyCue.App.ViewModels.Document;
 
@@ -368,6 +369,7 @@ public sealed partial class DocumentViewModel : ObservableObject, IDisposable
         if (item is null)
         {
             Engine.Unload();
+            _loadedPath = null;
             Waveform.Data = null;
             Transport.Refresh();
             return;
@@ -377,6 +379,7 @@ public sealed partial class DocumentViewModel : ObservableObject, IDisposable
         if (path is null)
         {
             Engine.Unload();
+            _loadedPath = null;
             Waveform.Data = null;
             await OfferRelinkAsync(item);
             return;
@@ -388,7 +391,23 @@ public sealed partial class DocumentViewModel : ObservableObject, IDisposable
             IsStartingSong = playWhenLoaded;
             try
             {
-                await Engine.LoadAsync(path, item.Media.Kind, options, cancellation.Token);
+                _loadedPath = path;
+                await (MediaLoad = Engine.LoadAsync(path, item.Media.Kind, options, cancellation.Token));
+                if (position > 0 && !cancellation.IsCancellationRequested)
+                {
+                    await SeekAsync(position);
+                }
+
+                if (cancellation.IsCancellationRequested)
+                {
+                    return;
+                }
+
+                Transport.Refresh();
+                if (playWhenLoaded)
+                {
+                    Engine.Play();
+                }
             }
             finally
             {
@@ -397,22 +416,6 @@ public sealed partial class DocumentViewModel : ObservableObject, IDisposable
                 {
                     IsStartingSong = false;
                 }
-            }
-
-            if (cancellation.IsCancellationRequested)
-            {
-                return;
-            }
-
-            if (position > 0)
-            {
-                await SeekAsync(position);
-            }
-
-            Transport.Refresh();
-            if (playWhenLoaded)
-            {
-                Engine.Play();
             }
 
             // Detection started above, so a fast (cached or remembered) answer already
@@ -429,17 +432,35 @@ public sealed partial class DocumentViewModel : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>The file that the player has open or is opening.</summary>
+    private string? _loadedPath;
+
+    /// <summary>The load in progress, or the last one.</summary>
+    public Task MediaLoad { get; private set; } = Task.CompletedTask;
+
+    public bool HasMediaOpenIn(string folder) => _loadedPath is { } path && ExportFolder.PathInside(folder, path) is not null;
+
     /// <summary>Lets go of the open media file, so that its folder can be moved. Returns what loads
     /// it again and goes on from the same position.</summary>
-    public Func<Task> ReleaseMedia(bool wasPlaying = false)
+    /// <param name="wasPlaying">Before the window was blocked. If the song has ended since, its report
+    /// is lost when it is unloaded, and what follows it is done here.</param>
+    public Func<Task> ReleaseMedia(bool wasPlaying)
     {
         var position = Engine.CurrentTime;
-        var isPlaying = Engine.IsPlaying;
+        var hasEnded = wasPlaying && Engine.Duration > 0 && position >= Engine.Duration - 0.05;
         _loadCancellation?.Cancel();
         _waveformCancellation?.Cancel();
         Timecode.CancelRun();
         Engine.Unload();
-        return () => ReloadActiveAsync(isPlaying, position);
+        _loadedPath = null;
+        if (!hasEnded || TimecodeOutputEngaged || Model.PlaybackMode == PlaybackMode.PlayOnce)
+        {
+            return () => ReloadActiveAsync(wasPlaying && !hasEnded, position);
+        }
+
+        return Model.PlaybackMode == PlaybackMode.AutoNext && CueCommands.NextMediaItemId(Model.ActiveItemId ?? default, Model.Items) is { } next
+            ? () => ActivateAndPlayAsync(next)
+            : () => ReloadActiveAsync(playWhenLoaded: Model.PlaybackMode == PlaybackMode.Loop);
     }
 
     /// <summary>Whether the next song is on its way: chosen, but not playing yet.
