@@ -63,6 +63,13 @@ public sealed class Ma2NameTests
     public void CueText_KeepsWhatACueNameAccepts(string raw, string expected) =>
         Assert.Equal(expected, Ma2Name.CueText(raw));
 
+    [Theory]
+    [InlineData("OnlyCue 1", "告白氣球", null)] // saved before the slot was changed
+    [InlineData("OnlyCue 1", "Live", "OnlyCue 1")]
+    [InlineData("OnlyCue Live", "告白氣球", "OnlyCue Live")]
+    public void Saved_DropsAnOldDefaultOfAnotherSlot(string saved, string song, string? expected) =>
+        Assert.Equal(expected, Ma2Name.Saved(saved, song, 18));
+
     [Fact]
     public void Note_IsCleanedLineByLine() =>
         Assert.Equal("wait for band\n2 beats", Ma2Name.Note("wait for band\r\n等鼓手\n2 beats 後"));
