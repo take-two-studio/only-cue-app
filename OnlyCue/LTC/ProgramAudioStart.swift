@@ -74,12 +74,16 @@ struct ProgramAudioStart {
             framesIgnored = max(0, framesIgnored - frames)
             return true
         }
-        guard framesIgnored == 0 else {
+        let isSeek = abs(position - expected) > 0.1
+        guard isSeek || framesIgnored == 0 else {
             framesIgnored = 10 * Int(sampleRate)
             return true
         }
         let leadsUp = target.map { position < $0 && position > $0 - 2 * Double(latency) / sampleRate } ?? false
         lose(target: leadsUp ? target : position)
+        // One seek after another is no sign of positions that make no sense.
+        if isSeek, !leadsUp { framesSought = 0 }
+        if isSeek { framesIgnored = 0 }
         return leadsUp
     }
 

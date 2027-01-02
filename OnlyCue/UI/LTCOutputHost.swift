@@ -164,9 +164,14 @@ struct LTCOutputHost: ViewModifier {
                 engine.timecodeStart = .waiting
             }
             // A pause right after Play, or a song that cannot play, never shows in `isPlaying`.
-            Task { @MainActor in if !engine.isPlaying { start(playing: false) } }
+            Task { @MainActor in
+                if !engine.isPlaying { return start(playing: false) }
+                // Nor does a pause and a play right after each other.
+                try? await Task.sleep(for: .milliseconds(100))
+                if engine.isPlaying, engine.timecodeStart == .waiting, !output.isWaitingForMusic { start(playing: true) }
+            }
         }
-        engine.didSeek = { jumped(since: $0) }
+        engine.didSeek = { jumped(since: $0, seek: $1) }
         output.onDeviceChange = { start(playing: engine.isPlaying) }
     }
 
