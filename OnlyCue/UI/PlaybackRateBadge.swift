@@ -60,6 +60,8 @@ struct PlaybackRateBadge: View {
                 .preference(key: IsPopoverOpenKey.self, value: showPopover)
             }
         }
+        // The badge goes with its popover, which must not come back with the next change.
+        .onChange(of: isVisible) { _, isVisible in if !isVisible { showPopover = false } }
         .onChange(of: engine.playbackRate) { _, _ in
             flashUntil = Date().addingTimeInterval(Self.flashDuration)
             scheduleFlashEnd()
