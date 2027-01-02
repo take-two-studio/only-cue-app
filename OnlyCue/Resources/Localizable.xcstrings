@@ -71,6 +71,16 @@
         }
       }
     },
+    "%lld cue(s) without a number will be numbered.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有 %lld 個沒有編號的 Cue 會自動編號。"
+          }
+        }
+      }
+    },
     "%lld": {
       "localizations": {
         "zh-Hant": {

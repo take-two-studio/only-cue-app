@@ -95,8 +95,7 @@ public static class CueNumberAutoFill
             var picked = Pick(lower, nextExisting[index], used);
             if (picked > CueNumberDomain.Maximum)
             {
-                // The next whole number is too high for grandMA2, which would get cue 0. Swift
-                // still returns it (#960), and the golden vectors do not cover it.
+                // The next whole number is too high for grandMA2, which would get cue 0.
                 picked = Pick(lower, CueNumberDomain.Maximum + MinNumber, used);
             }
 

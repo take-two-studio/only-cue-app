@@ -38,7 +38,7 @@ enum MA2BatchPreflight {
 
     static func validate(_ songs: [Song]) -> Result {
         let perSong = songs.compactMap { song -> SongIssues? in
-            let filtered = CueExportFilter.cues(autoFilled(song.cues), onlyTypeIDs: song.includedTypeIDs)
+            let filtered = CueExportFilter.cues(CueNumberAutoFill.filled(song.cues), onlyTypeIDs: song.includedTypeIDs)
             let issues = MA2PushPreflight.validate(filtered)
             return issues.isEmpty ? nil : SongIssues(itemID: song.itemID, issues: issues)
         }
@@ -53,19 +53,6 @@ enum MA2BatchPreflight {
         }
 
         return Result(perSong: perSong, cross: cross)
-    }
-
-    /// Apply the auto-fill assignments in-memory so the pre-flight previews the numbers the
-    /// push will use, without mutating the document.
-    private static func autoFilled(_ cues: [Cue]) -> [Cue] {
-        let assignments = CueNumberAutoFill.assignments(for: cues)
-        guard !assignments.isEmpty else { return cues }
-        return cues.map { cue in
-            guard let number = assignments[cue.id] else { return cue }
-            var copy = cue
-            copy.cueNumber = number
-            return copy
-        }
     }
 
     /// Hashable executor key so a `(page, number)` pair can group by identity.
