@@ -5,14 +5,13 @@ import SwiftUI
 /// so `CueListPane` stays under SwiftLint's `type_body_length` cap.
 struct CueListFooter: View {
 
+    @Environment(\.commandDocument) private var document
+
     var body: some View {
         HStack {
             Spacer()
             Button("Manage Types…") {
-                NotificationCenter.default.post(
-                    name: .manageTypesRequested,
-                    object: nil
-                )
+                NotificationCenter.default.post(WindowScope.command(.manageTypesRequested, from: document))
             }
             .buttonStyle(.bordered)
             .controlSize(.small)

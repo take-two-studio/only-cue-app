@@ -29,9 +29,9 @@ struct DocumentView: View {
     @State var miniController = MiniPlayerController()
     @State var miniContext = MiniPlayerContext()
     /// TRUE when THIS document's own main window currently holds key. (Named for
-    /// its true meaning — it does not track the Mini Player panel; the panel is
-    /// non-activating and never becomes key.) Published by `FrontmostWindowGate`
-    /// and used to scope broadcast notifications to the frontmost document.
+    /// its true meaning — it does not track the Mini Player panel.) Published by
+    /// `FrontmostWindowGate` and used to scope broadcast notifications to the
+    /// frontmost document.
     @State var isMainWindowKey = false
     @AppStorage("onlycue.miniPlayerVisible") var miniPlayerVisible = false
     @State var miniKeyMonitor: Any?
@@ -120,7 +120,7 @@ struct DocumentView: View {
             .selectedCueActions(for: self)
             .workspaceHosted(for: self)
             .miniPlayerHosted(for: self)
-            .environment(\.isDocumentInFront, isMainWindowKey)
+            .receivesMenuCommands(for: self)
     }
 
     /// The modules, plus everything that has to work whichever of them are on
