@@ -37,7 +37,7 @@ final class MA2BatchPushModel: Identifiable {
             self.isSelected = isSelected
             slotText = String(slot)
             executorText = MA2ExecutorField.text(page: song.saved?.executorPage, number: song.saved?.executorNumber)
-            typedMAName = MA2Name.typed(song.saved?.sequenceName, songName: song.name, slot: slot)
+            typedMAName = MA2Name.saved(song.saved?.sequenceName, songName: song.name, slot: slot)
         }
 
         /// 0 when the field holds no number, which blocks the push.

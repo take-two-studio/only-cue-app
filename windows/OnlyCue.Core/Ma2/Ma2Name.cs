@@ -35,11 +35,14 @@ public static class Ma2Name
     public static string? Typed(string? raw) => Clean(raw ?? string.Empty, NotInLabels, keepAccents: true);
 
     /// <summary>The same, but <c>null</c> also for the default. That one follows the song and
-    /// the slot, so it is not to be saved. For a song without ASCII letters,
-    /// <c>OnlyCue &lt;number&gt;</c> always counts as the default: 0.32 saved it, and kept it
-    /// when the slot changed.</summary>
+    /// the slot, so it is not to be saved.</summary>
     public static string? Typed(string? raw, string songName, int slot) =>
-        Typed(raw) is { } name && name != Sanitize(songName, slot) && (!IsFallback(name) || FromAscii(songName) is not null) ? name : null;
+        Typed(raw) is { } name && name != Sanitize(songName, slot) ? name : null;
+
+    /// <summary>The typed part of a saved name. For a song without ASCII letters, 0.32 saved
+    /// <c>OnlyCue &lt;slot&gt;</c> as if it had been typed.</summary>
+    public static string? Saved(string? saved, string songName, int slot) =>
+        Typed(saved, songName, slot) is { } name && (name != Fallback(slot) || FromAscii(songName) is not null) ? name : null;
 
     /// <summary>The name a push sends for a song: the typed one when usable, else the
     /// song's own.</summary>
@@ -63,10 +66,6 @@ public static class Ma2Name
         '\n', raw.Split(['\r', '\n']).Select(CueText).Where(line => line.Length > 0));
 
     private static string Fallback(int slot) => $"OnlyCue {slot.ToString(CultureInfo.InvariantCulture)}";
-
-    /// <summary>The default of any slot.</summary>
-    private static bool IsFallback(string name) =>
-        int.TryParse(name.Split(' ')[^1], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var slot) && name == Fallback(slot);
 
     /// <summary>Removes what the console shows as blank, turns <paramref name="rejected"/>
     /// characters into spaces and collapses those. If that leaves only punctuation, such as
