@@ -6,7 +6,7 @@ namespace OnlyCue.Core.Tests.ShowControl.Ma2;
 
 /// <summary>
 /// Pins the decision logic of Swift <c>MA2BatchPushModel</c> and the copy in
-/// <c>MA2BatchPushSheet</c> (<c>OnlyCue/UI/MA2BatchPushSheet.swift</c>). The Swift
+/// <c>MA2BatchPushSheet</c> (<c>MA2BatchPushModel.swift</c>, <c>MA2BatchPushSheet.swift</c> in <c>OnlyCue/UI</c>). The Swift
 /// side has no XCTest for it (it is covered by the batch-sheet UI tests); these are
 /// written against the Swift source.
 /// </summary>
