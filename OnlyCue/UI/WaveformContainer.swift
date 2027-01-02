@@ -104,9 +104,9 @@ struct WaveformContainer: View {
             if !playing { persistFollowOffsetOnPause() }
         }
         .onChange(of: selectedCueIDs) { _, _ in scrollToSelectedCue() }
-        .onReceive(NotificationCenter.default.publisher(for: .waveformZoomIn)) { _ in applyZoomIn() }
-        .onReceive(NotificationCenter.default.publisher(for: .waveformZoomOut)) { _ in applyZoomOut() }
-        .onReceive(NotificationCenter.default.publisher(for: .waveformZoomReset)) { _ in applyZoomReset() }
+        .onMenuCommand(.waveformZoomIn) { _ in applyZoomIn() }
+        .onMenuCommand(.waveformZoomOut) { _ in applyZoomOut() }
+        .onMenuCommand(.waveformZoomReset) { _ in applyZoomReset() }
     }
 
     @ViewBuilder

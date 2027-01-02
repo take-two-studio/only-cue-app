@@ -12,10 +12,10 @@ struct CueTransferMenuReceiver: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .onReceive(NotificationCenter.default.publisher(for: .exportCueListRequested)) { _ in
+            .onMenuCommand(.exportCueListRequested) { _ in
                 CueTransferAction.export(from: document)
             }
-            .onReceive(NotificationCenter.default.publisher(for: .importCueListRequested)) { _ in
+            .onMenuCommand(.importCueListRequested) { _ in
                 CueTransferAction.import(into: document, undoManager: undoManager)
             }
     }

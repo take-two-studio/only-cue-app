@@ -10,7 +10,7 @@ private struct ManageTypesSheetModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .onReceive(NotificationCenter.default.publisher(for: .manageTypesRequested)) { _ in
+            .onMenuCommand(.manageTypesRequested) { _ in
                 isPresented = true
             }
             .sheet(isPresented: $isPresented) {

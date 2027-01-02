@@ -8,6 +8,12 @@ import Foundation
 /// complete replacement. Shared by Export Bundle and the PotPlayer export.
 enum ExportFolder {
 
+    /// The folder name to suggest. A saved project is known by its file name.
+    static func suggestedName(projectName: String, documentURL: URL?) -> String {
+        if let documentURL { return documentURL.deletingPathExtension().lastPathComponent }
+        return projectName.isEmpty ? String(localized: "Untitled") : projectName
+    }
+
     /// Replacing the destination could delete files the user still needs.
     struct WouldLoseFilesError: Error {}
 

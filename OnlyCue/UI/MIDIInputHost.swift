@@ -58,7 +58,7 @@ struct MIDIInputHost: ViewModifier {
                 seekTask?.cancel()
                 continuousTasks.values.forEach { $0.cancel() }
             }
-            .onReceive(NotificationCenter.default.publisher(for: .midiMonitorRequested)) { _ in
+            .onMenuCommand(.midiMonitorRequested) { _ in
                 showMonitor = true
             }
             .sheet(isPresented: $showMonitor) {

@@ -89,7 +89,7 @@ struct DocumentView: View {
                 handlePauseAtEachCue(from: oldValue, to: newValue)
             }
             .resignFirstResponderOnOutsideClick()
-            .onReceive(NotificationCenter.default.publisher(for: .editNotesOverlayAppearance)) { _ in
+            .onMenuCommand(.editNotesOverlayAppearance) { _ in
                 showOverlayAppearance = true
             }
             .sheet(isPresented: $showOverlayAppearance) {
@@ -97,14 +97,10 @@ struct DocumentView: View {
             }
             .manageTypesSheet(document: document)
             .timecodeSettingsSheet(document: document)
-            .onReceive(NotificationCenter.default.publisher(for: .editorModeChangeRequested)) { note in
-                guard WindowScope.shouldHandle(isFrontmost: isMainWindowKey, openWindowCount: WindowScope.openDocumentCount)
-                else { return }
+            .onMenuCommand(.editorModeChangeRequested) { note in
                 if let mode = note.object as? EditorMode { editorModeRaw = mode.rawValue }
             }
-            .onReceive(NotificationCenter.default.publisher(for: .setPlaybackModeRequested)) { note in
-                guard WindowScope.shouldHandle(isFrontmost: isMainWindowKey, openWindowCount: WindowScope.openDocumentCount)
-                else { return }
+            .onMenuCommand(.setPlaybackModeRequested) { note in
                 if let mode = note.object as? PlaybackMode {
                     CueCommands.setPlaybackMode(mode, document: document, undoManager: undoManager)
                 }
@@ -124,6 +120,7 @@ struct DocumentView: View {
             .selectedCueActions(for: self)
             .workspaceHosted(for: self)
             .miniPlayerHosted(for: self)
+            .environment(\.isDocumentInFront, isMainWindowKey)
     }
 
     /// The modules, plus everything that has to work whichever of them are on
@@ -185,9 +182,7 @@ struct DocumentView: View {
             }
             .dropDestination(for: URL.self) { urls, _ in importURLs(urls) }
             .alert(item: $pendingAlert, content: alertContent)
-            .onReceive(NotificationCenter.default.publisher(for: .importMediaRequested)) { _ in
-                // Every open document hears this, whichever one the menu item was
-                // enabled for (#889).
+            .onMenuCommand(.importMediaRequested) { _ in
                 if !editorMode.isReadOnly { showImporter = true }
             }
             .playbackRateBindings(engine: engine, timecodeOutputEnabled: TimecodeOutputInterlock.isEngagedNow)

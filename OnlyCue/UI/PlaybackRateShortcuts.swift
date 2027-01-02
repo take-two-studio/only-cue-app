@@ -82,13 +82,13 @@ struct PlaybackRateBindings: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .onReceive(NotificationCenter.default.publisher(for: .playbackRateUp)) { _ in
+            .onMenuCommand(.playbackRateUp) { _ in
                 PlaybackRateController.apply(.up, engine: engine, timecodeOutputEnabled: timecodeOutputEnabled)
             }
-            .onReceive(NotificationCenter.default.publisher(for: .playbackRateDown)) { _ in
+            .onMenuCommand(.playbackRateDown) { _ in
                 PlaybackRateController.apply(.down, engine: engine, timecodeOutputEnabled: timecodeOutputEnabled)
             }
-            .onReceive(NotificationCenter.default.publisher(for: .playbackRateReset)) { _ in
+            .onMenuCommand(.playbackRateReset) { _ in
                 PlaybackRateController.apply(.reset, engine: engine, timecodeOutputEnabled: timecodeOutputEnabled)
             }
             .onChange(of: timecodeOutputEnabled) { _, newValue in

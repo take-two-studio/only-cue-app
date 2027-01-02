@@ -9,7 +9,7 @@ struct PotPlayerExportMenuReceiver: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .onReceive(NotificationCenter.default.publisher(for: .exportPotPlayerRequested)) { _ in
+            .onMenuCommand(.exportPotPlayerRequested) { _ in
                 PotPlayerExportAction.export(from: document, documentURL: documentURL)
             }
     }

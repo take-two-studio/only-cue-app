@@ -16,7 +16,7 @@ struct ExportSheetPresenter: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .onReceive(NotificationCenter.default.publisher(for: .exportCuesToCSVRequested)) { _ in
+            .onMenuCommand(.exportCuesToCSVRequested) { _ in
                 target = .csv
                 selectedTypeIDs = []
                 isPresented = true
