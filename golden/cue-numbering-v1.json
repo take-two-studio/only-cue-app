@@ -314,6 +314,46 @@
         }
       ],
       "name" : "equal times are ordered by original index"
+    },
+    {
+      "cues" : [
+        {
+          "cueNumber" : "9999.0",
+          "time" : "1.0"
+        },
+        {
+          "time" : "2.0"
+        },
+        {
+          "time" : "3.0"
+        }
+      ],
+      "expect" : [
+        {
+          "index" : 1,
+          "number" : "9999.1"
+        },
+        {
+          "index" : 2,
+          "number" : "9999.2"
+        }
+      ],
+      "name" : "after 9999 the fractions up to the maximum are used"
+    },
+    {
+      "cues" : [
+        {
+          "cueNumber" : "9999.999",
+          "time" : "1.0"
+        },
+        {
+          "time" : "2.0"
+        }
+      ],
+      "expect" : [
+
+      ],
+      "name" : "after the maximum nothing is assigned"
     }
   ],
   "contract" : "cue-numbering",
