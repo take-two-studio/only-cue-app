@@ -136,17 +136,20 @@ public sealed class Ma2SheetViewModelTests
     }
 
     [Fact]
-    public void SingleSong_SendsTheNameThatIsShown_AfterUndoReplacesTheSong()
+    public void SingleSong_KeepsItsName_WhenUndoReplacesTheSong()
     {
-        using var vm = MakeVm("Live");
+        // What is shown, sent and saved must agree; the default still follows the slot.
+        using var vm = MakeVm("告白氣球");
         var sheet = new Ma2PushViewModel(vm, vm.Model.Items[0], Services);
         vm.Model.Items[0] = vm.Model.Items[0].DeepClone();
         vm.Model.Items[0].AlternateName = "Other";
 
-        Assert.True(sheet.Prepare());
+        sheet.SequenceSlot = "7";
 
-        Assert.Equal("Live", sheet.SequenceName);
-        Assert.Contains("Label Sequence 1 \"Live\"", sheet.ConfirmingCommands!);
+        Assert.Equal("OnlyCue 7", sheet.SequenceName);
+        Assert.True(sheet.Prepare());
+        Assert.Contains("Label Sequence 7 \"OnlyCue 7\"", sheet.ConfirmingCommands!);
+        Assert.Null(vm.Model.Items[0].Ma2PushTarget!.SequenceName);
     }
 
     [Fact]
