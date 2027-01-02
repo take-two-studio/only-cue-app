@@ -22,9 +22,13 @@ enum MenuCommand {
 
     /// From the menu bar, a command is for the project in front. It is chosen here, once:
     /// a command can show a save panel, and another project can be in front after that.
-    /// A control inside a window names its own document, because a right-click or an
-    /// accessibility press does not bring the window to the front.
-    static func send(_ name: Notification.Name, object: Any? = nil, to document: CueListDocument? = OpenProjects.front) {
+    static func send(_ name: Notification.Name, object: Any? = nil) {
+        send(name, object: object, to: OpenProjects.front)
+    }
+
+    /// From a control inside a window, a command is for that window's document: a
+    /// right-click or an accessibility press does not bring the window to the front.
+    static func send(_ name: Notification.Name, object: Any? = nil, to document: CueListDocument?) {
         guard let document else { return NSSound.beep() }
         NotificationCenter.default.post(name: name, object: object, userInfo: [documentKey: document])
     }
