@@ -18,11 +18,14 @@ struct ProgramAudioStart {
     /// Of the player's pitch algorithm (`PlayerEngine` uses `.spectral`), in frames.
     private let latency: Int
     private var silenceLeft: Int?
-    private var framesSeen = 0
+    /// How long the music has been looked for, in frames.
+    private var framesSought = 0
     /// Where the next block begins if the song just goes on.
     private var expected: TimeInterval?
     /// Where the last jump went. `nil` after a block without a position.
     private var target: TimeInterval?
+    /// For how many more frames jumps are ignored, after the positions made no sense.
+    private var framesIgnored = 0
     /// Whether the sound that comes now belongs to the music since the last start or jump.
     private(set) var isFound = false
 
@@ -34,36 +37,56 @@ struct ProgramAudioStart {
     /// Takes the next block. Returns the frame in it where the music begins and the song
     /// position there, or `nil` if it does not begin in this block.
     mutating func find(position: TimeInterval, frames: Int) -> (frame: Int, position: TimeInterval)? {
-        defer {
-            framesSeen += frames
-            expected = position.isFinite ? position + Double(frames) / sampleRate : nil
-        }
-        guard position.isFinite else {
-            silenceLeft = latency
-            target = nil
-            isFound = false
-            return nil
-        }
-        if let expected, abs(position - expected) > 0.001 {
-            silenceLeft = latency
-            isFound = false
-            let leadIn = target.map { position < $0 && position > $0 - 2 * Double(latency) / sampleRate } ?? false
-            guard leadIn else {
-                target = position
-                return nil
-            }
-        }
+        defer { expected = position.isFinite ? position + Double(frames) / sampleRate : nil }
+        let isLeadIn = look(at: position, frames: frames)
         guard !isFound else { return nil }
-        // Neither of the two signs for a whole second: take what there is, or LTC would
-        // never start.
-        if silenceLeft == nil, Double(framesSeen) >= sampleRate { silenceLeft = 0 }
-        guard let silence = silenceLeft else { return nil }
+        let sought = framesSought
+        framesSought += frames
+        guard position.isFinite else { return nil }
+        // Nothing for a whole second: take what there is. Sound that may be out of step is
+        // better than none.
+        if sought >= Int(sampleRate) {
+            framesIgnored = 10 * Int(sampleRate)
+            return found(at: 0, position: position)
+        }
+        guard isLeadIn, let silence = silenceLeft else { return nil }
         guard silence < frames else {
             silenceLeft = silence - frames
             return nil
         }
+        return found(at: silence, position: position)
+    }
+
+    private mutating func found(at frame: Int, position: TimeInterval) -> (frame: Int, position: TimeInterval) {
         isFound = true
         target = nil
-        return (silence, position + Double(silence + latency) / sampleRate)
+        framesSought = 0
+        return (frame, position + Double(frame + latency) / sampleRate)
+    }
+
+    /// Whether the block leads up to the music, after noting a start or a jump.
+    private mutating func look(at position: TimeInterval, frames: Int) -> Bool {
+        guard position.isFinite else {
+            lose(target: nil)
+            return false
+        }
+        guard let expected, abs(position - expected) > 0.005 else {
+            framesIgnored = max(0, framesIgnored - frames)
+            return true
+        }
+        guard framesIgnored == 0 else {
+            framesIgnored = 10 * Int(sampleRate)
+            return true
+        }
+        let leadsUp = target.map { position < $0 && position > $0 - 2 * Double(latency) / sampleRate } ?? false
+        lose(target: leadsUp ? target : position)
+        return leadsUp
+    }
+
+    private mutating func lose(target: TimeInterval?) {
+        if isFound { framesSought = 0 }
+        isFound = false
+        self.target = target
+        silenceLeft = latency
     }
 }
