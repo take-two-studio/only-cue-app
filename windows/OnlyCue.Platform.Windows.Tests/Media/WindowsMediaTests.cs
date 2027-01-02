@@ -73,6 +73,15 @@ public sealed class WindowsMediaProbeTests
 public sealed class MediaPlayerVideoBackendTests
 {
     [Fact]
+    public void MediaKeys_DoNotReachTheVideo()
+    {
+        // They would start or pause it without OnlyCue knowing (#989).
+        using var backend = new MediaPlayerVideoBackend();
+
+        Assert.False(backend.MediaPlayer.CommandManager.IsEnabled);
+    }
+
+    [Fact]
     public async Task Open_TheVideoFixture_ReportsItsDuration_AndExposesThePlayer()
     {
         using var backend = new MediaPlayerVideoBackend();
