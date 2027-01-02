@@ -64,6 +64,7 @@ OnlyCue/
 │   └── WaveformCache.swift       # On-disk peak cache
 ├── UI/
 │   ├── DocumentView.swift        # The window: shortcuts, menu commands, drops, alerts
+│   ├── MenuCommandReceiver.swift # Menu commands reach only the document in front
 │   ├── DocumentView+Modules.swift # What each module shows
 │   ├── Workspace/                # Module layout: tree, sizing, saved workspaces, drawing (ADR-037)
 │   ├── ItemListPane.swift        # List of MediaItems; drag-reorder, multi-URL drop
