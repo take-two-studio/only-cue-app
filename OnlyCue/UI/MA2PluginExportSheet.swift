@@ -14,7 +14,8 @@ struct MA2PluginExportSheet: View {
     let onSaveTarget: (MA2PushTarget) -> Void
     let onDismiss: () -> Void
 
-    @State private var sequenceName: String
+    /// The usable part of a typed name; `nil` for the default, which follows the slot (#954).
+    @State private var typedName: String?
     @State private var sequenceSlot: Int
     @State private var timecodeSlot: Int
     @State private var executorPage: Int
@@ -51,8 +52,9 @@ struct MA2PluginExportSheet: View {
         _executorNumber = State(initialValue: saved.executorNumber ?? 1)
         _timecodeCommand = State(initialValue: saved.timecodeCommand)
         _includedTypeIDs = State(initialValue: saved.includedTypeIDs)
-        _sequenceName = State(initialValue: saved.sequenceName
-            ?? MA2Name.sanitize(item.resolvedName, fallbackSlot: saved.sequenceSlot))
+        _typedName = State(initialValue: MA2Name.saved(
+            saved.sequenceName, songName: item.resolvedName, slot: saved.sequenceSlot
+        ))
     }
 
     private var currentTarget: MA2PushTarget {
@@ -63,7 +65,14 @@ struct MA2PluginExportSheet: View {
             executorNumber: executorNumber,
             timecodeCommand: timecodeCommand,
             includedTypeIDs: includedTypeIDs,
-            sequenceName: sequenceName.isEmpty ? nil : sequenceName
+            sequenceName: typedName
+        )
+    }
+
+    private var sequenceName: Binding<String> {
+        Binding(
+            get: { typedName ?? MA2Name.sanitize(item.resolvedName, fallbackSlot: sequenceSlot) },
+            set: { typedName = MA2Name.typed($0, songName: item.resolvedName, slot: sequenceSlot) }
         )
     }
 
@@ -116,7 +125,7 @@ struct MA2PluginExportSheet: View {
             Text("Target").dsSectionHeader()
             HStack {
                 Text("Sequence name")
-                TextField("English name", text: $sequenceName)
+                MA2NameField(name: sequenceName)
                     .accessibilityIdentifier("ma2PluginSequenceNameField")
             }
             Grid(alignment: .leading, horizontalSpacing: DS.Space.md, verticalSpacing: DS.Space.xs) {

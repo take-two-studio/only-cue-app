@@ -7,7 +7,7 @@ namespace OnlyCue.Core.Ma2;
 /// The names a push may send: only characters that grandMA2 accepts and can show, as
 /// tested on onPC (#908; the table is in
 /// <c>docs/superpowers/specs/2026-07-20-ma2-push-ux-refinements-design.md</c>, Item 2).
-/// Swift's <c>MA2Name</c> (<c>OnlyCue/MA2/MA2Name.swift</c>) follows in #954.
+/// Mirrors Swift <c>MA2Name</c> (<c>OnlyCue/MA2/MA2Name.swift</c>).
 /// </summary>
 public static class Ma2Name
 {

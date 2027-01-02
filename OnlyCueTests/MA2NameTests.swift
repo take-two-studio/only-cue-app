@@ -37,16 +37,16 @@ final class MA2NameTests: XCTestCase {
     }
 
     func test_sequenceName_prefersAUsableTypedName() {
-        let cases: [(typed: String?, song: String, expected: String)] = [
-            ("Intro & Verse", "Song", "Intro Verse"),
-            ("Café Über", "Song", "Café Über"), // onPC shows accents
-            ("晴天", "Sunny Day", "Sunny Day"),
-            ("晴天", "晴天", "OnlyCue 12"),
-            ("  ", "Song", "Song"),
-            (nil, "Song", "Song"),
-            ("OnlyCue 12", "Song", "OnlyCue 12")
+        let cases: [(names: (typed: String?, song: String), expected: String)] = [
+            (("Intro & Verse", "Song"), "Intro Verse"),
+            (("Café Über", "Song"), "Café Über"), // onPC shows accents
+            (("晴天", "Sunny Day"), "Sunny Day"),
+            (("晴天", "晴天"), "OnlyCue 12"),
+            (("  ", "Song"), "Song"),
+            ((nil, "Song"), "Song"),
+            (("OnlyCue 12", "Song"), "OnlyCue 12")
         ]
-        for (typed, song, expected) in cases {
+        for ((typed, song), expected) in cases {
             XCTAssertEqual(MA2Name.sequenceName(typed: typed, songName: song, slot: 12), expected, "\(typed ?? "nil") / \(song)")
         }
     }

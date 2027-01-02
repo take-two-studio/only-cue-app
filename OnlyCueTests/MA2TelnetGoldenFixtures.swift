@@ -293,7 +293,36 @@ enum MA2TelnetGolden {
         // UTF-16 code-unit port would split the surrogate pair.
         .init("a non-bmp scalar is dropped whole", "Set 🎵 One", slot: 7),
         .init("an all-cjk name falls back to the slot", "第一首歌", slot: 12),
-        .init("an empty name falls back to the slot", "", slot: 3)
+        .init("an empty name falls back to the slot", "", slot: 3),
+        // What `Label` refuses or shows as blank (#954).
+        .init("characters that label refuses become one space", "Rock & Roll, (Live)!", slot: 7),
+        .init("characters that end a command become one space", "a\\b^c|d", slot: 7),
+        .init("typographic punctuation becomes ascii", "Don’t Stop – “Live”", slot: 7),
+        .init("a name without ascii letters keeps what is shown", "Катюша", slot: 7),
+        .init("only punctuation around cjk falls back to the slot", "告白氣球 (×)", slot: 12)
+    ]
+
+    /// `(typed, song)`, all for slot 12.
+    private static let sequenceNameSpecs: [(typed: String?, song: String)] = [
+        (nil, "Rock & Roll"),
+        ("Café Über & Co", "Song"),
+        ("Šárka Ò", "Song"),
+        ("晴天", "Sunny Day"),
+        ("晴天", "晴天"),
+        ("OnlyCue 12", "Song")
+    ]
+
+    private static let cueTexts = [
+        "Drop & go! [A], $5; ok? ~{}",
+        "say \"hi\" a|b^c\\d",
+        "副歌！",
+        "副歌 2",
+        "Cafe\u{301} Łódź Ω Ґ",
+        "Šárka Ò Сѐ ἀρχή",
+        "8×2 bars, 45° ±3 →",
+        "副歌 × 主歌",
+        "Intro，Verse…Chorus（x2）",
+        "wait for band\r\n等鼓手\n2 beats 後 🎵"
     ]
 
     private static func nameCases() -> [MA2TelnetGoldenVector.NameCase] {
@@ -322,7 +351,18 @@ enum MA2TelnetGolden {
             plans: planCases(),
             trigTimes: trigTimeCases(),
             cueNumbers: cueNumberCases(),
-            names: nameCases()
+            names: nameCases(),
+            sequenceNames: sequenceNameSpecs.map { spec in
+                .init(
+                    typed: spec.typed,
+                    songName: spec.song,
+                    slot: 12,
+                    expect: MA2Name.sequenceName(typed: spec.typed, songName: spec.song, slot: 12)
+                )
+            },
+            cueTexts: cueTexts.map {
+                .init(raw: $0, expectName: MA2Name.cueText($0), expectNote: MA2Name.note($0))
+            }
         )
     }
 

@@ -29,7 +29,7 @@ enum MA2BatchPushPlan {
 
         return selections.compactMap { selection in
             guard let item = document.model.items.first(where: { $0.id == selection.itemID }) else { return nil }
-            let cues = CueExportFilter.cues(item.cues, onlyTypeIDs: selection.target.includedTypeIDs)
+            let cues = MA2PushRequestBuilder.sentCues(item: item, target: selection.target)
             guard !cues.isEmpty else { return nil }
             let name = MA2PushRequestBuilder.resolvedSequenceName(item: item, target: selection.target)
             let commands = MA2CommandPlanner.commands(
