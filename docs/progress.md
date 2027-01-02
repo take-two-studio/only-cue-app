@@ -4,6 +4,15 @@ Append-only session log. Newer entries on top.
 
 ---
 
+## 2027-01-02 (Windows) — The checks build the app they test (#972)
+
+**On branch `issues/972`, Windows only:**
+
+- **`dotnet test` now builds the WinUI app**, because the UI test project refers to it. Before, neither `make verify-windows` nor CI compiled it: a pull request that broke the app could be green, and the UI tests drove whichever copy was built last.
+- **The UI tests always start the copy built with them.** `ONLYCUE_EXE` still selects another one.
+
+---
+
 ## 2027-01-02 (later) — LTC and the music start together (#970, #983)
 
 **On branch `issues/970`, macOS only:**
