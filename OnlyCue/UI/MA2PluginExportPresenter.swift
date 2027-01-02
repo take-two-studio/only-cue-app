@@ -7,7 +7,8 @@ import SwiftUI
 /// sheet.
 struct MA2PluginExportPresenter: ViewModifier {
 
-    let document: CueListDocument
+    /// Observed, because OSC and MIDI can add cues while the sheet is open.
+    @ObservedObject var document: CueListDocument
     let undoManager: UndoManager?
     let isReadOnly: Bool
 

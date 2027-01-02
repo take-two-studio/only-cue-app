@@ -223,14 +223,17 @@ struct MA2PluginExportSheet: View {
     private func export() {
         let target = currentTarget
         guard let preview = bundle(for: target) else { return }
-        source.saveTarget(target)
 
         let panel = NSSavePanel()
         panel.title = String(localized: "Export grandMA2 plugin")
         panel.nameFieldStringValue = preview.manifestFilename
         panel.prompt = String(localized: "Export")
         panel.message = String(localized: "Both the .xml and its _PLUGIN.lua are written next to each other.")
-        guard panel.runModal() == .OK, let url = panel.url else { return }
+        let response = panel.runModal()
+        // Not before the panel: its undo step would stay open and take in all that
+        // happens meanwhile.
+        source.saveTarget(target)
+        guard response == .OK, let url = panel.url else { return }
 
         // Again, because OSC and MIDI reach the document while the panel is open.
         guard let bundle = bundle(for: target) else { return }
