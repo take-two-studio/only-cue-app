@@ -286,10 +286,11 @@ public sealed class Ma2SheetViewModelTests
     [InlineData("number changed")]
     [InlineData("show mode")]
     [InlineData("song replaced")]
+    [InlineData("start timecode changed")]
     [InlineData("song removed")]
     public async Task ASongThatChangesWhileConfirming_IsNotSent(string change)
     {
-        // OSC still reaches the document behind the dialog.
+        // OSC and MIDI still reach the document behind the dialog.
         using var vm = MakeVmWithNumberGaps();
         var sheet = new Ma2PushViewModel(vm, vm.Model.Items[0], Services);
         Assert.True(sheet.Prepare());
@@ -304,6 +305,10 @@ public sealed class Ma2SheetViewModelTests
             case "song replaced": // as undo does for the whole song list
                 vm.Model.Items[0] = vm.Model.Items[0].DeepClone();
                 vm.Model.Items[0].Cues.RemoveAt(0);
+                break;
+            case "start timecode changed":
+                vm.Model.Items[0] = vm.Model.Items[0].DeepClone();
+                vm.Model.Items[0].StartTimecodeFrames += 100;
                 break;
             case "song removed":
                 vm.Model.Items.RemoveAt(0);
