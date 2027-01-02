@@ -4,6 +4,16 @@ Append-only session log. Newer entries on top.
 
 ---
 
+## 2027-01-02 (Windows, Show mode) — Locked controls look locked (#940)
+
+**On branch `issues/940`, Windows only** (macOS has had this since #912):
+
+- **What Show mode refuses is grayed out:** Import Media, and Edit Media, Color Tag and Source Audio in a song's menu. Before, they looked available and did nothing.
+- **Edit Media closes when Show mode starts**, and its draft is dropped. Its LTC controls can no longer change the project.
+- **Clicking another song while one plays** no longer scrolls the list back to the start.
+
+---
+
 ## 2027-01-02 (Windows, exports) — Replacing an exported folder keeps its media (#978)
 
 **On branch `issues/978`, Windows only** (macOS has had this since #907):
