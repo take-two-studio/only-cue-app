@@ -120,7 +120,7 @@ struct DocumentView: View {
             .selectedCueActions(for: self)
             .workspaceHosted(for: self)
             .miniPlayerHosted(for: self)
-            .receivesMenuCommands(for: self)
+            .environment(\.commandDocument, document)
     }
 
     /// The modules, plus everything that has to work whichever of them are on
@@ -192,7 +192,7 @@ struct DocumentView: View {
                 undoManager: undoManager
             )
             .cueTransferMenuReceiver(document: document, undoManager: undoManager)
-            .registeredAsOpenProject(document, directory: documentDirectory, window: documentWindow)
+            .registeredAsOpenProject(document, directory: documentDirectory, window: documentWindow, miniPlayer: miniController)
             .bundleExportMenuReceiver(document: document, documentURL: documentURL)
             .potPlayerExportMenuReceiver(document: document, documentURL: documentURL)
     }
