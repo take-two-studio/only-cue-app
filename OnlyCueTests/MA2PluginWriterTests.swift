@@ -35,6 +35,7 @@ final class MA2PluginWriterTests: XCTestCase {
             luaFilename: "OnlyCue_X 1_PLUGIN.lua", lua: "new", manifestFilename: "OnlyCue_X 1.xml", manifestXML: "new"
         )
         XCTAssertEqual(MA2PluginWriter.filesToReplace(by: bundle, in: dir), [])
+        XCTAssertEqual(MA2PluginWriter.folder(dir, for: bundle) { _ in XCTFail("nothing to ask"); return false }, dir)
 
         try Data("other".utf8).write(to: dir.appendingPathComponent("OnlyCue_X 2.xml"))
         XCTAssertEqual(MA2PluginWriter.filesToReplace(by: bundle, in: dir), [])
@@ -46,5 +47,7 @@ final class MA2PluginWriterTests: XCTestCase {
         XCTAssertEqual(
             MA2PluginWriter.filesToReplace(by: bundle, in: dir), ["OnlyCue_X 1.xml", "OnlyCue_X 1_PLUGIN.lua"]
         )
+        XCTAssertEqual(MA2PluginWriter.folder(dir, for: bundle) { _ in true }, dir)
+        XCTAssertNil(MA2PluginWriter.folder(dir, for: bundle) { _ in false }, "what is there stays")
     }
 }
