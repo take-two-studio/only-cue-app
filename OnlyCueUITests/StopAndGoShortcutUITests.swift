@@ -24,6 +24,17 @@ final class StopAndGoShortcutUITests: OnlyCueUITestCase {
             XCTAssertTrue(isPlaying(app), "closing a sheet must not stop playback")
         }
 
+        XCTContext.runActivity(named: "The playback rate") { _ in
+            app.menuBars.menuBarItems["Playback"].click()
+            app.menuItems["Speed Up"].click()
+            let badge = app.buttons["playbackRateBadge"]
+            XCTAssertTrue(badge.appears(within: 3), "the rate should show")
+            badge.click()
+            Thread.sleep(forTimeInterval: 0.5)
+            app.typeKey(.escape, modifierFlags: [])
+            XCTAssertTrue(isPlaying(app), "closing the rate control must not stop playback")
+        }
+
         XCTContext.runActivity(named: "An inline edit") { _ in
             app.staticTexts["Lights Up"].click()
             XCTAssertTrue(app.focusedField.appears(within: 3), "the name should be editable")
