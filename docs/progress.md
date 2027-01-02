@@ -4,6 +4,19 @@ Append-only session log. Newer entries on top.
 
 ---
 
+## 2027-01-02 (night) — Only names that grandMA2 accepts, on macOS too (#954)
+
+**On branch `issues/954`, macOS, the same rule as Windows (#908):**
+
+- **A song like `Rock & Roll` can be sent.** Before, the console refused the name after the old sequence was already deleted. Chinese in saved names, cue names and notes no longer arrives as blanks. Names in the project never change.
+- **The batch sheet has an editable MA name per song**, which shows what will be sent, and warns about shared names and about names and notes that the console cannot show. It still allows the push.
+- **The exported plugin is named after the sequence and its slot**, so that `夜曲 Live` and `晴天 Live` no longer overwrite each other's files.
+- **Checked against C# for every Unicode character.** The results differ only for symbols new in Unicode 17, by a space, and for U+FFFE. The golden files now cover the rule.
+
+**Not checked on a console in this change:** the rule rests on the tests of 2026-12-29 on onPC (#971).
+
+---
+
 ## 2027-01-02 (Windows, late night) — Playback keys open no menu (#992)
 
 **On branch `issues/992`, Windows only:**
