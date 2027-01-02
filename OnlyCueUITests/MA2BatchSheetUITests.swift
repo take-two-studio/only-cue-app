@@ -42,7 +42,7 @@ final class MA2BatchSheetUITests: OnlyCueUITestCase {
             field.click()
             field.typeKey("a", modifierFlags: .command)
             field.typeText("Rock & Roll\t")
-            XCTAssertTrue(waitUntil(within: 3) { field.value as? String == "Rock Roll" }, "the field should show the name that will be sent")
+            XCTAssertTrue(waitUntil(within: 3) { field.value as? String == "Rock Roll" }, "the field should show what will be sent")
         }
 
         let toggles = app.checkBoxes.matching(NSPredicate(format: "identifier BEGINSWITH 'ma2BatchRowToggle.'"))
