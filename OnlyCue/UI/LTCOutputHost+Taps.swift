@@ -105,6 +105,7 @@ extension LTCOutputHost {
         engine.prepareItem = nil
         engine.willPlay = nil
         engine.didSeek = nil
+        waitID = nil
         output.onDeviceChange = nil
         engine.timecodeStart = .withPlayback
         preparedTap?.detach()

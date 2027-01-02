@@ -45,11 +45,16 @@ struct LTCOutputHost: ViewModifier {
     /// What LTC was last started for with Track channels, so that hearing of it again
     /// does not start it again.
     @State var session: LTCSession?
-    /// The start that LTC waits with, so that news from an older one is ignored.
+    /// The start or the tap that LTC goes by, so that news from an older one is ignored.
     @State var waitID: UUID?
-    /// Where LTC was in the song at a host time, since it last started or moved.
-    @State var ltcClock: PlayerEngine.Clock?
-    /// The last jump whose sound has not come yet.
+    /// The last attempt to go by the player's clock.
+    @State var followID: UUID?
+    /// Where LTC last started or moved to: a position in the song at a host time.
+    @State var ltcStart: PlayerEngine.Clock?
+    /// The last first sound that the tap reported after a start or a jump: when, and its
+    /// position in the song.
+    @State var lastSound = PlayerEngine.Clock(position: 0, hostTime: 0)
+    /// The last jump, so that the timer of an older one is ignored.
     @State var jumpID: UUID?
 
     var currentSession: LTCSession? {
@@ -157,7 +162,7 @@ struct LTCOutputHost: ViewModifier {
             // A pause right after Play, or a song that cannot play, never shows in `isPlaying`.
             Task { @MainActor in if !engine.isPlaying { start(playing: false) } }
         }
-        engine.didSeek = { jumped() }
+        engine.didSeek = { jumped(since: $0) }
         output.onDeviceChange = { start(playing: engine.isPlaying) }
     }
 
@@ -186,8 +191,7 @@ struct LTCOutputHost: ViewModifier {
     func start(playing: Bool) {
         session = nil
         waitID = nil
-        jumpID = nil
-        ltcClock = nil
+        ltcStart = nil
         adoptPreparedTap()
         let item = engine.loadedItem
         let mediaItem = clip

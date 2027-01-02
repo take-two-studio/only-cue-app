@@ -161,6 +161,14 @@ final class LTCAudioOutput: ObservableObject {
         isWaitingForMusic = false
     }
 
+    /// How long LTC has played since `begin`, and when that was, both in seconds. Counted
+    /// by the device, whose clock drifts away from the host's over a long song.
+    var elapsed: (seconds: TimeInterval, hostTime: TimeInterval)? {
+        guard isRunning, !isWaitingForMusic, let node = playerNode.lastRenderTime, node.isHostTimeValid,
+              let played = playerNode.playerTime(forNodeTime: node), played.sampleRate > 0 else { return nil }
+        return (Double(played.sampleTime) / played.sampleRate, AVAudioTime.seconds(forHostTime: node.hostTime))
+    }
+
     /// Lets the music go on at `time` without moving LTC.
     func playMusic(at time: TimeInterval) {
         programRing?.release(at: time)

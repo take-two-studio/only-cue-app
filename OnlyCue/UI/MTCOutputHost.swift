@@ -19,8 +19,8 @@ import SwiftUI
 ///
 /// Two behaviours differ from the LTC path on purpose:
 ///
-/// - **Any** seek re-cues, not only one over 1.0 s (`MTCLocateGate`) — re-cueing
-///   MTC costs a single Full Frame, where LTC costs a buffer re-prime.
+/// - Without LTC output, a seek re-cues at once (`MTCLocateGate`): that costs a single
+///   Full Frame. While LTC runs, MTC moves when LTC does.
 /// - The playhead is followed **while paused** too, so a console parked on a cue
 ///   shows the right time before the operator hits go. Only a Full Frame goes
 ///   out then; the quarter-frame stream stays stopped, because a stalled stream
