@@ -16,6 +16,7 @@ OnlyCue runs a **receive-only** OSC server. Enable it in **Settings → OSC**, s
 | `/onlycue/cue/add` | — | Add a cue at the playhead |
 | `/onlycue/cue/next` | — | Move the playhead to the next cue |
 | `/onlycue/cue/prev` | — | Move the playhead to the previous cue |
+| `/onlycue/cue/go` | — | Move the playhead to the next cue and start or continue playback |
 
 Unrecognised addresses are ignored — but they still show up in the OSC monitor (**Tools → OSC Monitor…**), so you can see whether a controller is reaching OnlyCue at all and whether it's spelling the address the way OnlyCue expects.
 
@@ -46,21 +47,26 @@ Example button set for a show-caller deck:
 
 grandMA3 sends OSC via the `SendOSC` macro line keyword (Setup → Network → OSC must have an output configured pointing at this Mac's IP and OnlyCue port).
 
+The [grandMA3 SendOSC reference](https://help.malighting.com/grandMA3/2.1/HTML/keyword_sendosc.html) uses a single quoted argument containing the address, type tag and value, separated by commas. Use `i` for an integer and `f` for a float. For commands that take no argument in OnlyCue, send `i,1`; OnlyCue ignores that value.
+
 Macro lines:
 
 ```
-SendOSC 1 "/onlycue/play"
-SendOSC 1 "/onlycue/pause"
-SendOSC 1 "/onlycue/stop"
-SendOSC 1 "/onlycue/skip" Int 5
-SendOSC 1 "/onlycue/skip" Int -5
-SendOSC 1 "/onlycue/locate" Float 30.0
-SendOSC 1 "/onlycue/cue/next"
-SendOSC 1 "/onlycue/cue/prev"
-SendOSC 1 "/onlycue/cue/add"
+SendOSC 1 "/onlycue/play,i,1"
+SendOSC 1 "/onlycue/pause,i,1"
+SendOSC 1 "/onlycue/stop,i,1"
+SendOSC 1 "/onlycue/skip,i,5"
+SendOSC 1 "/onlycue/skip,i,-5"
+SendOSC 1 "/onlycue/locate,f,30.0"
+SendOSC 1 "/onlycue/cue/next,i,1"
+SendOSC 1 "/onlycue/cue/prev,i,1"
+SendOSC 1 "/onlycue/cue/add,i,1"
+SendOSC 1 "/onlycue/cue/go,i,1"
 ```
 
 (The leading `1` is the OSC output index configured under Setup → Network → OSC; adjust to match yours.)
+
+These examples follow the documented syntax and OnlyCue's receiver mappings, but have not been tested on grandMA3 or onPC. Verify them, including the negative skip, before using them in a show.
 
 Bind these macros to executor buttons or command keys to call OnlyCue from the desk.
 
