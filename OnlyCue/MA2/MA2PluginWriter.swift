@@ -1,8 +1,16 @@
 import Foundation
 
 /// Writes an `MA2PluginBundle`'s two files into a user-chosen directory
-/// (#683, Approach C). Pure filesystem — the `NSSavePanel` picks the directory.
+/// (#683, Approach C). Pure filesystem — the open panel picks the directory.
 enum MA2PluginWriter {
+
+    /// The names of the files in `directory` that `write` would replace (#995).
+    static func filesToReplace(by bundle: MA2PluginBundle, in directory: URL) -> [String] {
+        [bundle.manifestFilename, bundle.luaFilename].filter {
+            FileManager.default.fileExists(atPath: directory.appendingPathComponent($0).path)
+        }
+    }
+
     @discardableResult
     static func write(_ bundle: MA2PluginBundle, toDirectory directory: URL) throws -> [URL] {
         let luaURL = directory.appendingPathComponent(bundle.luaFilename)
