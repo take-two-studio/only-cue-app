@@ -233,9 +233,13 @@ public sealed class DocumentViewModelTests : IDisposable
         Assert.True(vm.MediaLibrary.Rows[1].IsActive);
         Assert.Equal("#FF6B6B", vm.MediaLibrary.Rows[1].ColorHex);
 
+        string[] Songs() => [.. vm.MediaLibrary.Rows.Select(row => row.Name)];
+        CueCommands.ReorderItems([0], 2, vm.Document, vm.Undo);
+        Assert.Equal(["b.wav", "a.wav"], Songs());
+        vm.UndoCommand.Execute(null);
+        Assert.Equal(["a.wav", "b.wav"], Songs());
         vm.MediaLibrary.Remove(vm.Model.Items[0].Id);
-
-        Assert.Equal(["b.wav"], vm.MediaLibrary.Rows.Select(row => row.Name));
+        Assert.Equal(["b.wav"], Songs());
     }
 
     // MARK: - The gap between two songs (#941)
