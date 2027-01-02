@@ -12,15 +12,22 @@ struct DocumentWindowAccessor: NSViewRepresentable {
 
     func makeNSView(context: Context) -> NSView {
         let view = NSView(frame: .zero)
-        DispatchQueue.main.async {
-            guard let window = view.window else { return }
-            onResolve(window)
-            context.coordinator.attach(to: window)
-        }
+        resolve(view, context.coordinator)
         return view
     }
 
-    func updateNSView(_ nsView: NSView, context: Context) {}
+    /// The view may have been made before it was in a window.
+    func updateNSView(_ nsView: NSView, context: Context) {
+        if !context.coordinator.isAttached { resolve(nsView, context.coordinator) }
+    }
+
+    private func resolve(_ view: NSView, _ coordinator: Coordinator) {
+        DispatchQueue.main.async {
+            guard !coordinator.isAttached, let window = view.window else { return }
+            onResolve(window)
+            coordinator.attach(to: window)
+        }
+    }
 
     func makeCoordinator() -> Coordinator {
         Coordinator(shouldCollapse: shouldCollapseOnClose, onCollapse: onCollapse)
@@ -34,6 +41,7 @@ struct DocumentWindowAccessor: NSViewRepresentable {
         /// so that unsaved-changes prompts and other AppKit-DocumentGroup callbacks
         /// keep working on the normal-close path.
         weak var previousDelegate: NSWindowDelegate?
+        private(set) var isAttached = false
 
         init(shouldCollapse: @escaping () -> Bool, onCollapse: @escaping () -> Void) {
             self.shouldCollapse = shouldCollapse
@@ -47,6 +55,7 @@ struct DocumentWindowAccessor: NSViewRepresentable {
             // Verified by manual smoke test (dirty doc -> close -> save sheet).
             previousDelegate = window.delegate   // capture BEFORE replacing
             window.delegate = self
+            isAttached = true
         }
 
         func windowShouldClose(_ sender: NSWindow) -> Bool {

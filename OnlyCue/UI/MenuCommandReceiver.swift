@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 private struct CommandDocumentKey: EnvironmentKey {
@@ -12,32 +13,25 @@ extension EnvironmentValues {
     }
 }
 
-extension WindowScope {
+/// A command for one open document. Notifications reach every document, so each command
+/// names the one it is for.
+@MainActor
+enum MenuCommand {
 
     private static let documentKey = "document"
 
-    /// A command from a control inside a window. It names its document, because a
-    /// right-click or an accessibility press does not bring the window to the front.
-    static func command(
-        _ name: Notification.Name,
-        itemID: MediaItem.ID? = nil,
-        from document: CueListDocument?
-    ) -> Notification {
-        Notification(name: name, object: itemID, userInfo: document.map { [documentKey: $0] })
+    /// From the menu bar, a command is for the project in front. It is chosen here, once:
+    /// a command can show a save panel, and another project can be in front after that.
+    /// A control inside a window names its own document, because a right-click or an
+    /// accessibility press does not bring the window to the front.
+    static func send(_ name: Notification.Name, object: Any? = nil, to document: CueListDocument? = OpenProjects.front) {
+        guard let document else { return NSSound.beep() }
+        NotificationCenter.default.post(name: name, object: object, userInfo: [documentKey: document])
     }
 
-    /// Whether a command is for `document`: the one it names, otherwise the one in front.
-    static func shouldHandle(
-        _ command: Notification,
-        in document: CueListDocument?,
-        front: CueListDocument?,
-        openWindowCount: Int
-    ) -> Bool {
-        if let sender = command.userInfo?[documentKey] as? CueListDocument { return sender === document }
-        return shouldHandle(
-            isFrontmost: front != nil && front === document,
-            openWindowCount: openWindowCount
-        )
+    static func isFor(_ document: CueListDocument?, _ command: Notification) -> Bool {
+        guard let document else { return false }
+        return command.userInfo?[documentKey] as? CueListDocument === document
     }
 }
 
@@ -50,20 +44,13 @@ private struct MenuCommandReceiver: ViewModifier {
 
     func body(content: Content) -> some View {
         content.onReceive(NotificationCenter.default.publisher(for: name)) { command in
-            guard WindowScope.shouldHandle(
-                command,
-                in: document,
-                front: OpenProjects.front,
-                openWindowCount: WindowScope.openDocumentCount
-            ) else { return }
-            perform(command)
+            if MenuCommand.isFor(document, command) { perform(command) }
         }
     }
 }
 
 extension View {
-    /// Runs a menu command in the document it is for. Use this and not `onReceive`:
-    /// the notification reaches every open document (#889).
+    /// Runs what `MenuCommand.send` sends to this window's document (#889).
     func onMenuCommand(_ name: Notification.Name, perform: @escaping (Notification) -> Void) -> some View {
         modifier(MenuCommandReceiver(name: name, perform: perform))
     }
