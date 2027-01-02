@@ -296,7 +296,7 @@ public sealed class DocumentWindowTests
         app.Press(VirtualKeyShort.RETURN);
         Assert.True(app.WaitUntil(() => IsPast("00:00:10:00")), Clock());
         Thread.Sleep(500);
-        Assert.True(app.IsGone("manageTypesMenuItem"));
+        Assert.True(app.WaitUntil(() => app.IsGone("manageTypesMenuItem")));
 
         app.Press(VirtualKeyShort.ESCAPE);
         Assert.True(app.WaitUntil(() => !IsPast("00:00:10:00"), TimeSpan.FromSeconds(3)), Clock());
@@ -322,7 +322,7 @@ public sealed class DocumentWindowTests
             var played = Moves();
             app.Press(VirtualKeyShort.SPACE);
             Thread.Sleep(500);
-            Assert.False(MenuIsOpen(), after);
+            Assert.True(app.WaitUntil(() => !MenuIsOpen()), after);
             Assert.True(Moves() != played, after);
         }
 
@@ -332,7 +332,7 @@ public sealed class DocumentWindowTests
             app.Press(VirtualKeyShort.SPACE);
             return Moves();
         }));
-        Assert.False(MenuIsOpen(), "new window");
+        Assert.True(app.WaitUntil(() => !MenuIsOpen()), "new window");
 
         // The breakdown hides the waveform, which has the focus by default.
         foreach (var command in new[] { "showModeMenuItem", "showTimelineBreakdownMenuItem" })
@@ -350,6 +350,32 @@ public sealed class DocumentWindowTests
         app.Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.SHIFT, VirtualKeyShort.KEY_B);
         app.Find("timelineBreakdownArea");
         AssertSpaceOnlyToggles("breakdown shown by its shortcut");
+    }
+
+    [UiFact]
+    public void HidingWhatHasTheFocus_GivesItToTheTimeline()
+    {
+        // WinUI would move it to the next control, such as a menu or a transport button (#992).
+        var workDir = Path.Combine(Path.GetTempPath(), "onlycue-ui-" + Guid.NewGuid().ToString("N")[..8]);
+        Directory.CreateDirectory(workDir);
+        using var app = AppSession.Launch(MakeDocument(workDir, document => document.Model.Items[0].Cues.Add(
+            new Cue { Id = Guid.NewGuid(), TypeId = document.Model.CuePointTypes[0].Id, CueNumber = 1, Name = "Verse", Time = 10 })));
+        void AssertFocus(string id, string after) => Assert.True(
+            app.WaitUntil(() => app.FocusedId() == id, TimeSpan.FromSeconds(3)), $"{after}: '{app.FocusedId()}'");
+        void Toggle(VirtualKeyShort modifier, VirtualKeyShort key) => app.Chord(VirtualKeyShort.CONTROL, modifier, key);
+        app.Find("audioWaveform").Click();
+        AssertFocus("audioWaveform", "click");
+
+        Toggle(VirtualKeyShort.SHIFT, VirtualKeyShort.KEY_B);
+        AssertFocus("timelineBreakdownArea", "breakdown shown");
+        Toggle(VirtualKeyShort.SHIFT, VirtualKeyShort.KEY_B);
+        AssertFocus("audioWaveform", "breakdown hidden");
+
+        Assert.True(app.WaitUntil(() => app.FindAllByIdPrefix("cueRow-").Count == 1));
+        app.FindAllByIdPrefix("cueRow-")[0].Click();
+        Assert.True(app.WaitUntil(() => app.FocusedId() != "audioWaveform"));
+        Toggle(VirtualKeyShort.ALT, VirtualKeyShort.KEY_I);
+        AssertFocus("audioWaveform", "inspector hidden");
     }
 
     [UiFact]
