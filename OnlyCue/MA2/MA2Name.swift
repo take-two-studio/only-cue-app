@@ -42,10 +42,10 @@ enum MA2Name {
     }
 
     /// The typed part of a saved name. For a song without ASCII letters, the single-song
-    /// sheet saved `OnlyCue <slot>` as if it had been typed.
+    /// sheets saved `OnlyCue <slot>` as if it had been typed, and kept it when the slot changed.
     static func saved(_ saved: String?, songName: String, slot: Int) -> String? {
         guard let name = typed(saved, songName: songName, slot: slot),
-              name != fallback(slot) || fromASCII(songName) != nil else { return nil }
+              !isFallback(name) || fromASCII(songName) != nil else { return nil }
         return name
     }
 
@@ -78,6 +78,11 @@ enum MA2Name {
     }
 
     private static func fallback(_ slot: Int) -> String { "OnlyCue \(slot)" }
+
+    /// The default of any slot.
+    private static func isFallback(_ name: String) -> Bool {
+        name.split(separator: " ").last.flatMap { Int($0) }.map { name == fallback($0) } ?? false
+    }
 }
 
 // MARK: - Cleaning

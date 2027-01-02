@@ -77,7 +77,7 @@ struct MA2BatchPushSheet: View {
                         }
                     }
                 }
-                .frame(maxHeight: 220)
+                .frame(minHeight: 110, maxHeight: 220)
                 .onAppear {
                     // Right-click / active entry pre-checks a song — scroll it into view (#765).
                     if let target = model.scrollTarget {
@@ -270,12 +270,14 @@ private struct MA2NameWarnings: View {
 
     var body: some View {
         if !issues.isEmpty {
-            // Many songs can have one each.
-            ViewThatFits(in: .vertical) {
-                list
-                ScrollView { list }
+            Group {
+                // Many songs can have one each.
+                if issues.count > 3 {
+                    ScrollView { list }.frame(height: 110)
+                } else {
+                    list
+                }
             }
-            .frame(maxHeight: 110)
             .dsCard()
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("ma2BatchNameWarnings")

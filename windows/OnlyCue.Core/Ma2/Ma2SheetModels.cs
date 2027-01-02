@@ -8,7 +8,7 @@ namespace OnlyCue.Core.Ma2;
 /// give each a unique sequence slot and an optional executor, apply one global
 /// cue-type filter, pre-flight, push. Mirrors Swift <c>MA2BatchPushModel</c> and
 /// the non-layout helpers of <c>MA2BatchPushSheet</c>
-/// (<c>OnlyCue/UI/MA2BatchPushSheet.swift</c>).
+/// (<c>OnlyCue/UI/MA2BatchPushModel.swift</c> and <c>MA2BatchPushSheet.swift</c>).
 /// </summary>
 public sealed class Ma2BatchPushModel
 {
