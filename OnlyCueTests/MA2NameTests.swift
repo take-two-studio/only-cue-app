@@ -100,6 +100,10 @@ final class MA2NameTests: XCTestCase {
         // The single-song sheet saved the default as if it had been typed.
         XCTAssertNil(MA2Name.saved("OnlyCue 5", songName: "告白氣球", slot: 5))
         XCTAssertNil(MA2Name.saved("OnlyCue 5", songName: "Катюша", slot: 5))
+        // It kept the name when the slot was changed afterwards.
+        XCTAssertNil(MA2Name.saved("OnlyCue 1", songName: "告白氣球", slot: 18))
+        XCTAssertEqual(MA2Name.saved("OnlyCue 1", songName: "Live", slot: 18), "OnlyCue 1")
+        XCTAssertEqual(MA2Name.saved("OnlyCue Live", songName: "告白氣球", slot: 18), "OnlyCue Live")
         XCTAssertNil(MA2Name.saved("Live", songName: "晴天 Live", slot: 5))
         XCTAssertNil(MA2Name.saved("晴天", songName: "Sunny", slot: 5))
         XCTAssertEqual(MA2Name.saved("OnlyCue 5", songName: "Live", slot: 5), "OnlyCue 5")
