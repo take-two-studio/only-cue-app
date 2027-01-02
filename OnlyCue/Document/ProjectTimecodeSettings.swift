@@ -22,6 +22,15 @@ struct ProjectTimecodeSettings: Codable, Equatable, Sendable {
         return Timecode(frameCount: item.startTimecodeFrames + max(0, playbackFrames), rate: framerate)
     }
 
+    /// The first timecode frame that begins at or after `seconds`, and the playback
+    /// position where it begins. LTC starts with a whole frame, the music anywhere.
+    func firstFrame(fromPlaybackSeconds seconds: TimeInterval, forItem item: MediaItem) -> (timecode: Timecode, seconds: TimeInterval) {
+        let rate = Double(framerate.framesPerSecond)
+        // A position that is a hair past a frame still counts as that frame.
+        let begins = max(0, (seconds * rate - 0.01).rounded(.up)) / rate
+        return (timecode(atPlaybackSeconds: begins, forItem: item), begins)
+    }
+
     // Tolerate v9 payloads carrying a `startOffsetFrames` key: ignore it on
     // decode (the v9 → v10 migration has already lifted the value onto items).
     // Explicit CodingKeys prevents synthesized decoding from re-introducing the

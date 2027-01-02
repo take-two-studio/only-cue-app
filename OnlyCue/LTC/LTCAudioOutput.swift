@@ -10,8 +10,8 @@ import CoreAudio
 /// `ProgramAudioRingBuffer` is supplied to `start` (the media's program audio,
 /// captured by `ProgramAudioTap`), an `AVAudioSourceNode` plays it onto
 /// the routing's `trackLeft` / `trackRight` channels so the LTC channel never
-/// sums with program audio. Rebuilds on `AVAudioEngineConfigurationChange`
-/// (device disconnect / sample-rate change) from the timecode it was last told.
+/// sums with program audio. Reports `AVAudioEngineConfigurationChange` (device
+/// disconnect / sample-rate change) through `onDeviceChange`.
 ///
 /// Caller responsibilities (see `LTCAudioOutput` consumers): call `start`/`stop`
 /// alongside transport play/pause, and `update(timecode:)` on seek.
@@ -24,6 +24,9 @@ final class LTCAudioOutput: ObservableObject {
 
     /// Whether the engine is currently producing LTC.
     @Published private(set) var isRunning = false
+    /// The engine runs, but LTC stays silent until `begin`, to start together with the
+    /// music (#970).
+    @Published private(set) var isWaitingForMusic = false
     /// The most recent failure (e.g. the routed device vanished), for UI to surface.
     @Published private(set) var lastError: String?
 
@@ -75,6 +78,12 @@ final class LTCAudioOutput: ObservableObject {
     private var pendingStart: (timecode: Timecode, routing: LTCRoutingSettings)?
     private var configObserver: NSObjectProtocol?
 
+    /// The device has gone away or changed its format, which stopped the engine. The
+    /// caller starts it again: only it knows where the song is by now (#983).
+    var onDeviceChange: (() -> Void)?
+    /// What LTC last started or moved to.
+    var startTimecode: Timecode? { schedule?.startTimecode }
+
     /// The sample rate of the active engine connection (the routed device's
     /// rate), or `nil` when not running — `LTCOutputHost` matches the program tap
     /// to it.
@@ -101,15 +110,34 @@ final class LTCAudioOutput: ObservableObject {
     /// the `routing` specifies. If `programRing` is non-nil and the routing
     /// assigns Track channels, the engine also plays whatever is pushed into it
     /// onto those channels. A no-op with a recorded error if `routing` has no LTC
-    /// channel assigned.
-    func start(at timecode: Timecode, routing: LTCRoutingSettings, programRing: ProgramAudioRingBuffer? = nil) {
+    /// channel assigned. With `waitsForMusic`, LTC and the music stay silent until `begin`.
+    func start(
+        at timecode: Timecode,
+        routing: LTCRoutingSettings,
+        programRing: ProgramAudioRingBuffer? = nil,
+        waitsForMusic: Bool = false
+    ) {
         guard !routing.ltcChannels.isEmpty else {
             lastError = "No output channel is assigned to LTC."
             return
         }
         pendingStart = (timecode, routing)
         self.programRing = programRing
+        isWaitingForMusic = waitsForMusic
+        if waitsForMusic { programRing?.hold() } else { programRing?.release(at: nil) }
         restartEngine()
+    }
+
+    /// Ends the wait: the music plays from `musicTime` and LTC from `timecode` at
+    /// `ltcTime`, both host times in seconds.
+    func begin(at timecode: Timecode, ltcTime: TimeInterval, musicTime: TimeInterval) {
+        guard isRunning, isWaitingForMusic, let pending = pendingStart, let format = renderFormat else { return }
+        isWaitingForMusic = false
+        pendingStart = (timecode, pending.routing)
+        schedule = makeSchedule(at: timecode, amplitude: pending.routing.amplitude, format: format)
+        topUpBuffers()
+        programRing?.release(at: musicTime)
+        playerNode.play(at: AVAudioTime(hostTime: AVAudioTime.hostTime(forSeconds: ltcTime)))
     }
 
     /// Stop LTC output and release the device.
@@ -127,34 +155,38 @@ final class LTCAudioOutput: ObservableObject {
         programRing = nil
         ltcChannels = []
         isRunning = false
+        isWaitingForMusic = false
     }
 
     /// Move the LTC stream to `timecode` (e.g. after a seek). Re-cues on the
     /// existing engine/connection — no device reconfigure or reconnect — so a
     /// scrub is a short re-prime, not a full restart. No-op if not running.
     func update(at timecode: Timecode) {
-        guard isRunning, let pending = pendingStart, let format = renderFormat else { return }
+        guard isRunning, !isWaitingForMusic, let pending = pendingStart, let format = renderFormat else { return }
         pumpGeneration += 1
         outstandingBuffers = 0
         pendingStart = (timecode, pending.routing)
         playerNode.stop()
         programRing?.flush()
-        let framesPerBuffer = LTCSchedule.framesPerBuffer(forTargetSeconds: bufferTargetSeconds, rate: timecode.rate)
-        schedule = LTCSchedule(
-            startTimecode: timecode,
-            sampleRate: format.sampleRate,
-            framesPerBuffer: framesPerBuffer,
-            amplitude: pending.routing.amplitude
-        )
+        schedule = makeSchedule(at: timecode, amplitude: pending.routing.amplitude, format: format)
         playerNode.play()
         topUpBuffers()
     }
 
+    private func makeSchedule(at timecode: Timecode, amplitude: Float, format: AVAudioFormat) -> LTCSchedule {
+        LTCSchedule(
+            startTimecode: timecode,
+            sampleRate: format.sampleRate,
+            framesPerBuffer: LTCSchedule.framesPerBuffer(forTargetSeconds: bufferTargetSeconds, rate: timecode.rate),
+            amplitude: amplitude
+        )
+    }
+
     // MARK: - Engine lifecycle
 
-    private func handleConfigurationChange() {
+    func handleConfigurationChange() {
         guard isRunning else { return }
-        restartEngine()
+        onDeviceChange?()
     }
 
     private func restartEngine() {
@@ -183,16 +215,9 @@ final class LTCAudioOutput: ObservableObject {
             engine.connect(mixerNode, to: engine.outputNode, format: renderFormat)
             self.renderFormat = renderFormat
             ltcChannels = pending.routing.ltcChannels
-
-            let framesPerBuffer = LTCSchedule.framesPerBuffer(
-                forTargetSeconds: bufferTargetSeconds, rate: pending.timecode.rate
-            )
-            schedule = LTCSchedule(
-                startTimecode: pending.timecode,
-                sampleRate: renderFormat.sampleRate,
-                framesPerBuffer: framesPerBuffer,
-                amplitude: pending.routing.amplitude
-            )
+            schedule = isWaitingForMusic
+                ? nil
+                : makeSchedule(at: pending.timecode, amplitude: pending.routing.amplitude, format: renderFormat)
 
             // What the tap delivers while the device is away and while it opens would
             // stay ahead of everything after it. Flushed before as well, or its first
@@ -200,13 +225,14 @@ final class LTCAudioOutput: ObservableObject {
             programRing?.flush()
             try engine.start()
             programRing?.flush()
-            playerNode.play()
+            if !isWaitingForMusic { playerNode.play() }
             topUpBuffers()
             startRefillTimer()
             isRunning = true
         } catch {
             schedule = nil
             isRunning = false
+            isWaitingForMusic = false
             lastError = (error as? LTCAudioOutputError)?.description ?? error.localizedDescription
         }
     }

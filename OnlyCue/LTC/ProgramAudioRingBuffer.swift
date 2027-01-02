@@ -21,6 +21,8 @@ final class ProgramAudioRingBuffer: @unchecked Sendable {
     private var storage: [Float]          // capacityFrames * 2 samples
     private var head = 0                  // index (in frames) of the next frame to read
     private var count = 0                 // frames currently buffered
+    /// Nothing is handed out before this moment: `.infinity` while held (#970).
+    private var startsAt: TimeInterval?
     private let lock = OSAllocatedUnfairLock()
 
     init(capacityFrames: Int, reserveFrames: Int = 0) {
@@ -63,12 +65,25 @@ final class ProgramAudioRingBuffer: @unchecked Sendable {
 
     /// Hands out exactly `frameCount` frames, oldest first, as frame number, left and
     /// right; silence once nothing is buffered. Allocates nothing, because the audio
-    /// thread calls it.
-    func drain(frameCount: Int, _ deliver: (Int, Float, Float) -> Void) {
+    /// thread calls it. `time` is when the first of them is heard.
+    func drain(
+        frameCount: Int, at time: TimeInterval = 0, sampleRate: Double = 48_000, _ deliver: (Int, Float, Float) -> Void
+    ) {
         guard frameCount > 0 else { return }
         lock.withLock {
-            let heldBack = count >= 1 ? min(reserveLeft, frameCount) : 0
-            reserveLeft -= heldBack
+            var heldBack = count >= 1 ? min(reserveLeft, frameCount) : 0
+            if let startsAt {
+                let wait = max(0, (startsAt - time) * sampleRate).rounded()
+                guard wait < Double(frameCount) else {
+                    for frame in 0..<frameCount { deliver(frame, 0, 0) }
+                    return
+                }
+                self.startsAt = nil
+                // The time between `release` and the start is the reserve.
+                reserveLeft = 0
+                heldBack = Int(wait)
+            }
+            reserveLeft = max(0, reserveLeft - heldBack)
             let take = min(frameCount - heldBack, count)
             if heldBack + take < frameCount { reserveLeft = reserveFrames }
             for frame in 0..<heldBack { deliver(frame, 0, 0) }
@@ -80,6 +95,16 @@ final class ProgramAudioRingBuffer: @unchecked Sendable {
             head = (head + take) % capacityFrames
             count -= take
         }
+    }
+
+    /// Keeps back what is pushed from now on, until the moment given to `release`.
+    func hold() {
+        lock.withLock { startsAt = .infinity }
+    }
+
+    /// `time` is on the clock of `drain`; `nil` hands out at once.
+    func release(at time: TimeInterval?) {
+        lock.withLock { startsAt = time }
     }
 
     func flush() {
