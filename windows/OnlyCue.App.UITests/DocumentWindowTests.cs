@@ -33,6 +33,23 @@ public sealed class DocumentWindowTests
         return path;
     }
 
+    private static string Clock(AppSession app) => app.Find("playheadClock").Name;
+
+    private static bool MovesOn(AppSession app, string from) =>
+        app.WaitUntil(() => string.CompareOrdinal(Clock(app), from) > 0, TimeSpan.FromSeconds(2));
+
+    /// <summary>Play does nothing until the clip has loaded. Returns the clock from before.</summary>
+    private static string StartPlaying(AppSession app)
+    {
+        var start = Clock(app);
+        Assert.True(app.WaitUntil(() =>
+        {
+            app.Find("playPauseButton").AsButton().Invoke();
+            return MovesOn(app, start);
+        }));
+        return start;
+    }
+
     [UiFact]
     public void Escape_ClosesWhatIsOpen_BeforeItStopsPlayback()
     {
@@ -40,24 +57,16 @@ public sealed class DocumentWindowTests
         var workDir = Path.Combine(Path.GetTempPath(), "onlycue-ui-" + Guid.NewGuid().ToString("N")[..8]);
         Directory.CreateDirectory(workDir);
         using var app = AppSession.Launch(MakeDocument(workDir));
-        string Clock() => app.Find("playheadClock").Name;
-        bool MovesOn(string from) => app.WaitUntil(() => string.CompareOrdinal(Clock(), from) > 0, TimeSpan.FromSeconds(2));
-        var start = Clock();
-        // Play does nothing until the clip has loaded.
-        Assert.True(app.WaitUntil(() =>
-        {
-            app.Find("playPauseButton").AsButton().Invoke();
-            return MovesOn(start);
-        }));
+        var start = StartPlaying(app);
 
         app.Find("menuFile").Click();
         app.FindAnywhere("settingsMenuItem");
         app.Press(VirtualKeyShort.ESCAPE);
         Assert.True(app.WaitUntil(() => app.IsGone("settingsMenuItem")));
-        Assert.True(MovesOn(Clock()), Clock());
+        Assert.True(MovesOn(app, Clock(app)), Clock(app));
 
         app.Press(VirtualKeyShort.ESCAPE);
-        Assert.True(app.WaitUntil(() => Clock() == start), Clock());
+        Assert.True(app.WaitUntil(() => Clock(app) == start), Clock(app));
     }
 
     [UiFact]
@@ -76,27 +85,20 @@ public sealed class DocumentWindowTests
             item.Cues.Add(new Cue { Id = Guid.NewGuid(), TypeId = type, CueNumber = 1, Name = "Verse", Time = 10 });
             item.Cues.Add(new Cue { Id = Guid.NewGuid(), TypeId = type, CueNumber = 2, Name = "Last", Time = 89 });
         }));
-        string Clock() => app.Find("playheadClock").Name;
-        // Play does nothing until the clip has loaded.
-        var start = Clock();
-        Assert.True(app.WaitUntil(() =>
-        {
-            app.Find("playPauseButton").AsButton().Invoke();
-            return app.WaitUntil(() => string.CompareOrdinal(Clock(), start) > 0, TimeSpan.FromSeconds(2));
-        }));
+        StartPlaying(app);
         app.Press(VirtualKeyShort.DOWN);
-        Assert.True(app.WaitUntil(() => string.CompareOrdinal(Clock(), "00:00:10:00") >= 0), Clock());
+        Assert.True(app.WaitUntil(() => string.CompareOrdinal(Clock(app), "00:00:10:00") >= 0), Clock(app));
         app.Press(VirtualKeyShort.DOWN);
-        Assert.True(app.WaitUntil(() => Clock() == "00:01:30:00"), Clock());
+        Assert.True(app.WaitUntil(() => Clock(app) == "00:01:30:00"), Clock(app));
 
         app.Press(VirtualKeyShort.SPACE);
         Thread.Sleep(1000);
-        Assert.Equal("00:01:30:00", Clock());
+        Assert.Equal("00:01:30:00", Clock(app));
 
         app.Press(VirtualKeyShort.UP);
-        Assert.True(app.WaitUntil(() => Clock() == "00:00:10:00"), Clock());
+        Assert.True(app.WaitUntil(() => Clock(app) == "00:00:10:00"), Clock(app));
         app.Press(VirtualKeyShort.SPACE);
-        Assert.True(app.WaitUntil(() => string.CompareOrdinal(Clock(), "00:00:10:00") > 0), Clock());
+        Assert.True(app.WaitUntil(() => string.CompareOrdinal(Clock(app), "00:00:10:00") > 0), Clock(app));
     }
 
     [UiFact]
@@ -537,15 +539,12 @@ public sealed class DocumentWindowTests
     /// <summary>A project with <paramref name="songs"/> songs, all from one file.</summary>
     private static string MakeSetlist(string workDir, int songs) => MakeDocument(workDir, document =>
     {
-        var media = document.Model.Items[0].Media;
         for (var number = 2; number <= songs; number++)
         {
-            document.Model.Items.Add(new MediaItem
-            {
-                Id = Guid.NewGuid(),
-                AlternateName = $"Song {number}",
-                Media = new MediaReference { DisplayName = media.DisplayName, Kind = media.Kind, Duration = media.Duration, BookmarkData = media.BookmarkData }
-            });
+            var song = document.Model.Items[0].DeepClone();
+            song.Id = Guid.NewGuid();
+            song.AlternateName = $"Song {number}";
+            document.Model.Items.Add(song);
         }
     });
 
@@ -553,9 +552,7 @@ public sealed class DocumentWindowTests
     public void ShowMode_GraysOutWhatItRefuses_InTheMediaList()
     {
         // Show mode refused these before, but they still looked available (#940).
-        var workDir = Path.Combine(Path.GetTempPath(), "onlycue-ui-" + Guid.NewGuid().ToString("N")[..8]);
-        Directory.CreateDirectory(workDir);
-        using var app = AppSession.Launch(MakeSetlist(workDir, songs: 2));
+        using var app = AppSession.Launch(MakeSetlist(AppSession.NewWorkDir(), songs: 2));
         string[] editing = ["mediaContextEdit", "mediaContextColor", "mediaContextSourceAudio", "mediaContextRemove"];
         string[] always = ["mediaContextReveal", "mediaContextRelink"];
         void AssertEditing(bool isEnabled)
@@ -583,9 +580,7 @@ public sealed class DocumentWindowTests
     [UiFact]
     public void EditMedia_Closes_WhenShowModeStarts()
     {
-        var workDir = Path.Combine(Path.GetTempPath(), "onlycue-ui-" + Guid.NewGuid().ToString("N")[..8]);
-        Directory.CreateDirectory(workDir);
-        using var app = AppSession.Launch(MakeSetlist(workDir, songs: 2));
+        using var app = AppSession.Launch(MakeSetlist(AppSession.NewWorkDir(), songs: 2));
         Mouse.RightClick(Center(app.FindAllByIdPrefix("mediaRow-")[1]));
         app.FindAnywhere("mediaContextEdit").Click();
         app.FindAnywhere("mediaEditAlternateName").AsTextBox().Text = "Draft";
@@ -601,30 +596,20 @@ public sealed class DocumentWindowTests
     [UiFact]
     public void ShowMode_KeepsThePlayingSongSelected_WhenAnotherOneIsClicked()
     {
-        var workDir = Path.Combine(Path.GetTempPath(), "onlycue-ui-" + Guid.NewGuid().ToString("N")[..8]);
-        Directory.CreateDirectory(workDir);
-        using var app = AppSession.Launch(MakeSetlist(workDir, songs: 40));
-        string Clock() => app.Find("playheadClock").Name;
-        bool MovesOn(string from) => app.WaitUntil(() => string.CompareOrdinal(Clock(), from) > 0, TimeSpan.FromSeconds(2));
+        using var app = AppSession.Launch(MakeSetlist(AppSession.NewWorkDir(), songs: 40));
         var list = app.Find("mediaList");
         double Scrolled() => list.Patterns.Scroll.Pattern.VerticalScrollPercent.Value;
         AutomationElement Song(string name) => app.FindAllByIdPrefix("mediaRow-").Single(row => row.Name == name);
         bool IsSelected(string name) => Song(name).Patterns.SelectionItem.Pattern.IsSelected.Value;
         app.Find("editorModeShow").Click();
-        // Play does nothing until the clip has loaded.
-        var start = Clock();
-        Assert.True(app.WaitUntil(() =>
-        {
-            app.Find("playPauseButton").AsButton().Invoke();
-            return MovesOn(start);
-        }));
+        var start = StartPlaying(app);
         list.Patterns.Scroll.Pattern.SetScrollPercent(-1, 100);
         Assert.True(app.WaitUntil(() => Scrolled() > 99));
 
         Mouse.Click(Center(Song("Song 39")));
         Thread.Sleep(700);
 
-        Assert.True(MovesOn(Clock()), "playback goes on");
+        Assert.True(MovesOn(app, Clock(app)), "playback goes on");
         Assert.True(Scrolled() > 99, $"the list scrolled to {Scrolled()}");
         Assert.False(IsSelected("Song 39"));
         list.Patterns.Scroll.Pattern.SetScrollPercent(-1, 0);
@@ -634,7 +619,7 @@ public sealed class DocumentWindowTests
         Thread.Sleep(300);
         Mouse.Click(Center(Song("Song 2")));
         Assert.True(app.WaitUntil(() => IsSelected("Song 2")));
-        Assert.True(app.WaitUntil(() => Clock() == start), Clock());
+        Assert.True(app.WaitUntil(() => Clock(app) == start), Clock(app));
     }
 
     [UiFact]
