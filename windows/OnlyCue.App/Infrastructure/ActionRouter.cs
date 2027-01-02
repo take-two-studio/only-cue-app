@@ -125,16 +125,12 @@ public sealed class ActionRouter(DocumentWindow window, DocumentViewModel docume
         }
 
         var chord = KeyChord.FromWindowsKey((int)key, (int)modifiers);
-        if (chord is null)
+        if (chord is null || !shell.Keymap.Keymap.Bindings.Any(pair => pair.Value == chord))
         {
-            return false;
+            return HandleUnboundKey(key, ctrl, shift, alt); // no chord: F1 and Delete cannot be bound
         }
 
-        var action = shell.Keymap.Keymap.Bindings.FirstOrDefault(pair => pair.Value == chord).Key;
-        if (!shell.Keymap.Keymap.Bindings.Any(pair => pair.Value == chord))
-        {
-            return HandleUnboundKey(key, ctrl, shift, alt);
-        }
+        var action = shell.Keymap.Keymap.Bindings.First(pair => pair.Value == chord).Key;
 
         // Return is GO only in Show mode; elsewhere it belongs to the focused control.
         if (action == KeymapAction.Go && !document.IsShowMode)
@@ -210,7 +206,7 @@ public sealed class ActionRouter(DocumentWindow window, DocumentViewModel docume
     }
 
     /// <summary>Keys with fixed meaning outside the keymap: Delete removes the
-    /// selected cues; T stamps the next lyric line in Lyric mode.</summary>
+    /// selected cues; F1 shows the shortcuts; T stamps the next lyric line in Lyric mode.</summary>
     private bool HandleUnboundKey(VirtualKey key, bool ctrl, bool shift, bool alt)
     {
         if (ctrl || alt)
