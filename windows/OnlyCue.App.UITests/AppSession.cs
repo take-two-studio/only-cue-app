@@ -38,6 +38,14 @@ public sealed class AppSession : IDisposable
     /// <summary>For finding the app's other top-level windows (Mini Player).</summary>
     public int ProcessId => _app.ProcessId;
 
+    /// <summary>A new folder for the documents of a test.</summary>
+    public static string NewWorkDir()
+    {
+        var workDir = Path.Combine(Path.GetTempPath(), "onlycue-ui-" + Guid.NewGuid().ToString("N")[..8]);
+        Directory.CreateDirectory(workDir);
+        return workDir;
+    }
+
     public static AppSession Launch(params string[] extraArgs)
     {
         var exe = LocateExe(Environment.GetEnvironmentVariable("ONLYCUE_EXE"));

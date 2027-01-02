@@ -33,13 +33,6 @@ public sealed class MiniPlayerTests
         return path;
     }
 
-    private static string NewWorkDir()
-    {
-        var workDir = Path.Combine(Path.GetTempPath(), "onlycue-ui-" + Guid.NewGuid().ToString("N")[..8]);
-        Directory.CreateDirectory(workDir);
-        return workDir;
-    }
-
     /// <summary>The app's visible top-level window holding <paramref name="automationId"/>.</summary>
     private static Window? TopLevelWindowWith(AppSession app, string automationId)
     {
@@ -92,7 +85,7 @@ public sealed class MiniPlayerTests
     [UiFact]
     public void CtrlAltM_OpensTheMiniPlayerWithItsProgressBarAndSongButtons()
     {
-        using var app = AppSession.Launch(MakeDocument(NewWorkDir()));
+        using var app = AppSession.Launch(MakeDocument(AppSession.NewWorkDir()));
 
         var mini = OpenMiniPlayer(app);
 
@@ -110,7 +103,7 @@ public sealed class MiniPlayerTests
     [UiFact]
     public void PlaybackKeys_DriveTheDocumentWhileTheMiniPlayerIsActive()
     {
-        using var app = AppSession.Launch(MakeDocument(NewWorkDir()));
+        using var app = AppSession.Launch(MakeDocument(AppSession.NewWorkDir()));
         var mini = OpenMiniPlayer(app);
         var clock = mini.FindFirstDescendant(cf => cf.ByAutomationId("miniPlayerClock"))!;
         var progress = mini.FindFirstDescendant(cf => cf.ByAutomationId("miniPlayerProgress"))!;
@@ -134,7 +127,7 @@ public sealed class MiniPlayerTests
     [UiFact]
     public void ClosingTheMainWindow_CollapsesIntoTheMiniPlayer_AndClosingItRestores()
     {
-        using var app = AppSession.Launch(MakeDocument(NewWorkDir()));
+        using var app = AppSession.Launch(MakeDocument(AppSession.NewWorkDir()));
         var mini = OpenMiniPlayer(app);
 
         TopLevelWindowWith(app, "audioWaveform")!.Close();
