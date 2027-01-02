@@ -56,4 +56,46 @@ final class ProgramAudioStartTests: XCTestCase {
         XCTAssertEqual(found?.block, 12)
         XCTAssertEqual(found?.frame, 0)
     }
+
+    /// The labels measured for jumps during playback, in seconds; the music must be found
+    /// in the same block and at the same position as it was measured there (#985).
+    func test_find_afterAJump() {
+        // 48 kHz: 1.9470 was playing, and the song went to 4.65.
+        assertJump([1.8617, 1.9470, 4.6500, 4.5433, 4.6287, 4.7140], frames: 4_096, rate: 48_000, block: 4, frame: 0, at: 4.7140)
+        assertJump([5.7380, 5.8233, 4.5500, 4.4433, 4.5287], frames: 4_096, rate: 48_000, block: 4, frame: 0, at: 4.6140)
+        // A jump of 0.3 s looks almost like going on.
+        assertJump([5.6380, 5.7233, 5.7333, 5.6267, 5.7120], frames: 4_096, rate: 48_000, block: 4, frame: 0, at: 5.7973)
+        assertJump([1.8706, 1.9563, 4.6333, 4.5100, 4.5957], frames: 3_779, rate: 44_100, block: 4, frame: 317, at: 4.6958)
+        // The target can come twice.
+        assertJump([5.7241, 5.8098, 4.5167, 4.5167, 4.3934, 4.4791], frames: 3_779, rate: 44_100, block: 5, frame: 317, at: 4.5792)
+        // Two jumps in a row: only the second is heard.
+        assertJump([6.8214, 6.9067, 2.0, 2.0640, 1.0, 0.8933, 0.9787], frames: 4_096, rate: 48_000, block: 6, frame: 0, at: 1.0640)
+    }
+
+    func test_whileTheSongGoesOn_nothingIsFoundAgain() {
+        var start = ProgramAudioStart(sampleRate: 48_000)
+        _ = start.find(position: .nan, frames: 4_096)
+        var founds = 0
+        for block in 0..<500 where start.find(position: Double(block * 4_096 - 8_192) / 48_000, frames: 4_096) != nil { founds += 1 }
+        XCTAssertEqual(founds, 1)
+        XCTAssertTrue(start.isFound)
+    }
+
+    /// As `assertBegins`, for a tap that has already found the music once.
+    private func assertJump(
+        _ labels: [Double], frames: Int, rate: Double, block: Int, frame: Int, at position: Double, line: UInt = #line
+    ) {
+        var start = ProgramAudioStart(sampleRate: rate)
+        let step = Double(frames) / rate
+        let before = [.nan] + (1...4).reversed().map { labels[0] - Double($0) * step }
+        before.forEach { _ = start.find(position: $0, frames: frames) }
+        XCTAssertTrue(start.isFound, line: line)
+        for (index, label) in labels.enumerated() {
+            guard let found = start.find(position: label, frames: frames) else { continue }
+            XCTAssertEqual(index, block, "block", line: line)
+            XCTAssertEqual(found.frame, frame, "frame", line: line)
+            return XCTAssertEqual(found.position, position, accuracy: 0.0005, "position", line: line)
+        }
+        XCTFail("not found", line: line)
+    }
 }

@@ -104,7 +104,9 @@ private struct MTCOutputHost: ViewModifier {
         guard settings.isComplete, let timecode = timecode(at: newValue) else { return }
 
         if engine.isPlaying {
-            guard output.isRunning, MTCLocateGate.isSeekWhilePlaying(from: oldValue, to: newValue) else { return }
+            // While LTC runs, it says when it has found the song again.
+            guard engine.timecodeStart == .withPlayback, output.isRunning,
+                  MTCLocateGate.isSeekWhilePlaying(from: oldValue, to: newValue) else { return }
             output.update(at: timecode)
         } else {
             guard MTCLocateGate.isLocateWhilePaused(from: oldValue, to: newValue) else { return }

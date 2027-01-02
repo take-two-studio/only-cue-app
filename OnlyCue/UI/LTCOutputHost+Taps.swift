@@ -46,7 +46,7 @@ extension LTCOutputHost {
             return
         }
         if programTap != nil {
-            if changed { installTap(on: item, startsLTC: output.isWaitingForMusic) }
+            if changed { installTap(on: item) }
         } else if let filteredChannel {
             // Plain path: mute the source LTC channel when the clip is music-only.
             installMusicOnlyTap(on: item, ltcChannel: filteredChannel)
@@ -55,17 +55,15 @@ extension LTCOutputHost {
         }
     }
 
-    /// With `startsLTC`, LTC is waiting for the first sound this tap brings.
-    func installTap(on item: AVPlayerItem, startsLTC: Bool) {
+    func installTap(on item: AVPlayerItem) {
         removeTap()
         // Music-only mode: exclude the LTC channel from the program audio fed to
         // the routed Track channels — the same decision the plain path makes.
-        let onStart = startsLTC ? startingLTC() : nil
         let tap = ProgramAudioTap(
             ring: programRing,
             renderSampleRate: output.currentRenderSampleRate ?? 48_000,
             ltcChannel: filteredChannel,
-            onStart: onStart
+            onStart: startingLTC()
         )
         programTap = tap
         if let track = ProgramAudioTap.loadedTrack(of: item) { return tap.attach(to: item, track: track) }
@@ -106,6 +104,7 @@ extension LTCOutputHost {
     func teardown() {
         engine.prepareItem = nil
         engine.willPlay = nil
+        engine.didSeek = nil
         output.onDeviceChange = nil
         engine.timecodeStart = .withPlayback
         preparedTap?.detach()

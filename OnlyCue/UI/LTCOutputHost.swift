@@ -3,13 +3,14 @@ import SwiftUI
 
 /// Drives an `LTCAudioOutput` from the document window's transport: starts LTC on
 /// play (at the playhead's timecode, per `ProjectModel.timecodeSettings` and
-/// `LTCRoutingStore`), stops on pause, re-cues on a seek, and restarts when the
+/// `LTCRoutingStore`), stops on pause, moves it after a seek, and restarts when the
 /// routing, the timecode settings or the device change mid-playback. A no-op unless LTC
 /// is enabled and a channel is assigned to it (`LTCRoutingSettings.isComplete`). A change
 /// of the level alone goes to the running output, without a restart.
 ///
 /// With Track channels it starts before the player does, and LTC then waits for the
-/// first sound of the music, so that both leave the device together (#970).
+/// first sound of the music, so that both leave the device together (#970). Without them
+/// LTC follows the player's clock. After a jump it does the same again (#985).
 ///
 /// Normal playback is muted while LTC goes to the same device, or the two would be
 /// mixed on the LTC channel (#915).
@@ -44,10 +45,12 @@ struct LTCOutputHost: ViewModifier {
     /// What LTC was last started for with Track channels, so that hearing of it again
     /// does not start it again.
     @State var session: LTCSession?
-    /// Where the song was then.
-    @State var startPosition: TimeInterval = 0
     /// The start that LTC waits with, so that news from an older one is ignored.
     @State var waitID: UUID?
+    /// Where LTC was in the song at a host time, since it last started or moved.
+    @State var ltcClock: PlayerEngine.Clock?
+    /// The last jump whose sound has not come yet.
+    @State var jumpID: UUID?
 
     var currentSession: LTCSession? {
         guard let item = engine.loadedItem, let clipID = clip?.id else { return nil }
@@ -70,10 +73,6 @@ struct LTCOutputHost: ViewModifier {
     /// still audible and must keep its own filter (#864).
     @State var filteredChannel: Int?
 
-    /// A `currentTime` jump larger than this between observations is treated as a
-    /// seek (normal playback advances ~0.1 s per tick).
-    let seekThreshold: TimeInterval = 1.0
-
     var timecodeSettings: ProjectTimecodeSettings { document.model.timecodeSettings }
 
     /// The channel to keep out of the active clip's playback. The channel count
@@ -92,10 +91,6 @@ struct LTCOutputHost: ViewModifier {
             .environment(\.ltcOutput, output)
             .onChange(of: engine.isPlaying) { _, playing in
                 refresh(playing: playing)
-            }
-            .onChange(of: engine.currentTime) { oldValue, newValue in
-                guard output.isRunning, abs(newValue - oldValue) > seekThreshold else { return }
-                jumped(to: newValue)
             }
             .onChange(of: routingStore.settings) { old, new in
                 routingChanged(from: old, to: new)
@@ -162,6 +157,7 @@ struct LTCOutputHost: ViewModifier {
             // A pause right after Play, or a song that cannot play, never shows in `isPlaying`.
             Task { @MainActor in if !engine.isPlaying { start(playing: false) } }
         }
+        engine.didSeek = { jumped() }
         output.onDeviceChange = { start(playing: engine.isPlaying) }
     }
 
@@ -189,6 +185,9 @@ struct LTCOutputHost: ViewModifier {
     /// the two mutually-exclusive taps is on `item.audioMix`.
     func start(playing: Bool) {
         session = nil
+        waitID = nil
+        jumpID = nil
+        ltcClock = nil
         adoptPreparedTap()
         let item = engine.loadedItem
         let mediaItem = clip
@@ -202,7 +201,7 @@ struct LTCOutputHost: ViewModifier {
                 at: timecodeSettings.timecode(atPlaybackSeconds: engine.currentTime, forItem: mediaItem),
                 routing: routing,
                 programRing: wantsProgramAudio ? programRing : nil,
-                waitsForMusic: musicTrack != nil
+                waitsForMusic: item != nil
             )
             // Honour the active clip's persisted mute on fresh start (handles the
             // case where the clip began muted before play).
@@ -219,48 +218,14 @@ struct LTCOutputHost: ViewModifier {
             removeMusicOnlyTap()
             if engine.loadedClipID == document.model.activeItem?.id { filteredChannel = excludedChannel }
             session = currentSession
-            startPosition = engine.currentTime
-            installTap(on: item, startsLTC: musicTrack != nil)
+            installTap(on: item)
+            if musicTrack == nil { followPlayer() }
         } else {
             removeTap()
             updateFilter()
+            if output.isWaitingForMusic { followPlayer() }
         }
         updateMute()
-    }
-
-    func jumped(to seconds: TimeInterval) {
-        guard let item = clip else { return }
-        guard output.isWaitingForMusic else {
-            output.update(at: timecodeSettings.timecode(atPlaybackSeconds: seconds, forItem: item))
-            return
-        }
-        // The jump that led to this start is heard of only now.
-        if abs(seconds - startPosition) <= seekThreshold { return }
-        start(playing: true)
-    }
-
-    /// What a tap calls with its first sound. LTC does not wait forever: a song may take
-    /// long to load, or bring no sound at all.
-    func startingLTC() -> @MainActor @Sendable (ProgramAudioTap.Start) -> Void {
-        let id = UUID()
-        waitID = id
-        Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(1_500))
-            musicStarted(ProgramAudioTap.Start(position: engine.currentTime, time: 0), for: id)
-        }
-        return { musicStarted($0, for: id) }
-    }
-
-    /// LTC starts with the first whole frame in the music.
-    func musicStarted(_ start: ProgramAudioTap.Start, for id: UUID) {
-        guard id == waitID, output.isWaitingForMusic, let item = clip else { return }
-        let first = timecodeSettings.firstFrame(fromPlaybackSeconds: start.position, forItem: item)
-        // Later than planned if the main thread was busy.
-        let now = AVAudioTime.seconds(forHostTime: mach_absolute_time())
-        let time = max(start.time, now + 0.03)
-        let ltcTime = time + first.seconds - start.position
-        output.begin(at: first.timecode, ltcTime: ltcTime, musicTime: time)
-        engine.timecodeStart = .at(position: first.seconds, hostTime: ltcTime)
     }
 
     func defaultOutputChanged() {

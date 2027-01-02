@@ -45,11 +45,13 @@ final class LTCOutputHostStartTests: XCTestCase {
     }
 
     /// A window with the clip loaded, paused at its start.
-    private func open(_ url: URL, deviceUID: String? = nil) async throws -> PlayerEngine {
+    private func open(
+        _ url: URL, deviceUID: String? = nil, roles: [ChannelRole] = [.ltc, .trackLeft]
+    ) async throws -> PlayerEngine {
         try XCTSkipIf(AudioOutputDeviceList.defaultOutput() == nil, "needs an audio output")
         clipURL = url
         store.update(LTCRoutingSettings(
-            isEnabled: true, deviceUID: deviceUID, channelRoles: [.ltc, .trackLeft], amplitude: 0
+            isEnabled: true, deviceUID: deviceUID, channelRoles: roles, amplitude: 0
         ))
         var item = MediaItem(
             id: UUID(),
@@ -200,12 +202,57 @@ final class LTCOutputHostStartTests: XCTestCase {
         try await waitUntil("back to normal") { engine.timecodeStart == .withPlayback }
     }
 
-    func test_aFileWithoutSound_startsLTCAtOnce() async throws {
+    /// There is no first sound to wait for, so LTC goes by the player's clock.
+    func test_aFileWithoutSound_startsLTCWithThePlayer() async throws {
         let engine = try await open(try await makeVideoWithoutSound())
         engine.play()
-        try await waitUntil("LTC runs") { self.output.isRunning }
-        XCTAssertFalse(output.isWaitingForMusic)
+        try await assertInStep(engine)
         engine.pause()
+    }
+
+    // MARK: - In step with the song (#985)
+
+    /// What goes out right now, compared with the player's clock. With Track channels the
+    /// music itself is later than that clock, and LTC goes with the music.
+    private func assertInStep(
+        _ engine: PlayerEngine, within tolerance: TimeInterval = 0.03, line: UInt = #line
+    ) async throws {
+        try await waitUntil("LTC runs") { self.output.isRunning && !self.output.isWaitingForMusic }
+        try await Task.sleep(for: .milliseconds(500))
+        guard case .at(let position, let hostTime) = engine.timecodeStart else { return XCTFail("no start", line: line) }
+        let clock = try XCTUnwrap(engine.clock, "the song should play", line: line)
+        XCTAssertEqual(position + clock.hostTime - hostTime, clock.position, accuracy: tolerance, line: line)
+        XCTAssertEqual(output.startTimecode?.totalSeconds ?? -1, position, accuracy: 0.001, line: line)
+    }
+
+    func test_withoutTrackChannels_LTCFollowsThePlayer() async throws {
+        let engine = try await open(try makeSilentClip(), roles: [.ltc])
+
+        engine.play()
+        XCTAssertNil(engine.loadedItem?.audioMix, "nothing is tapped")
+        try await assertInStep(engine)
+
+        engine.pause()
+        try await waitUntil("LTC stopped") { !self.output.isRunning }
+        engine.play()
+        try await assertInStep(engine)
+        engine.pause()
+    }
+
+    func test_afterAJumpDuringPlayback_LTCIsInStepAgain() async throws {
+        // The device plays the music of the Track channels a little after the player's clock.
+        for (roles, tolerance) in [([ChannelRole.ltc], 0.03), ([.ltc, .trackLeft], 0.12)] {
+            let engine = try await open(try makeSilentClip(), roles: roles)
+            engine.play()
+            try await assertInStep(engine, within: tolerance)
+            for target in [5, 4.7, 1.0] {
+                await engine.seek(to: target)
+                try await assertInStep(engine, within: tolerance)
+            }
+            engine.pause()
+            try await waitUntil("LTC stopped") { !self.output.isRunning }
+            output = nil
+        }
     }
 
     func test_whenTheDeviceChanges_LTCGoesOnAtTheSongsPosition() async throws {

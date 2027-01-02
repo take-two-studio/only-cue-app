@@ -35,6 +35,33 @@ final class PlayerEngine {
     @ObservationIgnored
     var willPlay: (() -> Void)?
 
+    /// Called after every seek, once the player is there (#985).
+    @ObservationIgnored
+    var didSeek: (() -> Void)?
+
+    /// Where the song is at a host time, both in seconds.
+    struct Clock: Equatable {
+        let position: TimeInterval
+        let hostTime: TimeInterval
+
+        /// Whether the clock ran on from `earlier` without a jump or a pause.
+        func isContinuation(of earlier: Self) -> Bool {
+            abs((position - earlier.position) - (hostTime - earlier.hostTime)) < 0.002
+        }
+    }
+
+    /// The player's own clock, or `nil` while it stands still. It starts some time after
+    /// `play()`, and `currentTime` only hears of it up to a tick later.
+    var clock: Clock? {
+        guard let timebase = player.currentItem?.timebase, CMTimebaseGetRate(timebase) > 0 else { return nil }
+        let host = CMClockGetHostTimeClock()
+        let now = CMClockGetTime(host)
+        return Clock(
+            position: CMTimeGetSeconds(CMSyncConvertTime(now, from: host, to: timebase)),
+            hostTime: CMTimeGetSeconds(now)
+        )
+    }
+
     /// When timecode starts after Play. With the music on Track channels, LTC waits for
     /// its first sound, and MIDI timecode has to start at the same moment (ADR-032).
     enum TimecodeStart: Equatable {
@@ -269,6 +296,7 @@ final class PlayerEngine {
         isAtEnd = false
         currentTime = seconds
         currentTimeObservedAt = CACurrentMediaTime()
+        didSeek?()
     }
 
     // MARK: - Playback rate
