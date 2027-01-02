@@ -565,6 +565,10 @@ public sealed class ExportFolderTests : IDisposable
 
     // MARK: - Interrupted replacements
 
+    /// <summary><see cref="Show"/> as the export moves it: on macOS, the temporary folder is
+    /// reached through a link.</summary>
+    private string Target => ExportFolder.Resolve(Show);
+
     /// <summary>Moves like the system, except that a move for which
     /// <paramref name="failing"/> returns true fails.</summary>
     private static Action<string, string> MoveFailing(Func<string, string, bool> failing) => (from, to) =>
@@ -586,7 +590,7 @@ public sealed class ExportFolderTests : IDisposable
         var before = Contents(Show);
 
         Assert.Throws<IOException>(() => Export(Plan(model), model, Show, move: MoveFailing((from, to) =>
-            atFirst ? from == Show : to == Show && !from.Contains("(previous)"))));
+            atFirst ? from == Target : to == Target && !from.Contains("(previous)"))));
 
         Assert.Equal(before, Contents(Show));
         Assert.Equal(["Show"], Siblings);
@@ -598,9 +602,9 @@ public sealed class ExportFolderTests : IDisposable
         var model = MakeBundle("1.mp4");
         var before = Contents(Show);
 
-        var error = Assert.Throws<OldFolderMovedException>(() => Export(Plan(model), model, Show, move: MoveFailing((_, to) => to == Show)));
+        var error = Assert.Throws<OldFolderMovedException>(() => Export(Plan(model), model, Show, move: MoveFailing((_, to) => to == Target)));
 
-        Assert.Equal(_temp.PathTo("Show (previous)"), error.Location);
+        Assert.Equal(Target + " (previous)", error.Location);
         Assert.Equal(before, Contents(error.Location));
         Assert.Equal(["Show (previous)"], Siblings);
     }
@@ -617,7 +621,7 @@ public sealed class ExportFolderTests : IDisposable
 
         Export(Plan(model), model, Show, move: (from, to) =>
         {
-            if (to == Show)
+            if (to == Target)
             {
                 found = Contents(_temp.PathTo("Show (previous 2)"));
             }
