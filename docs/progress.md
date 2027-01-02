@@ -4,6 +4,12 @@ Append-only session log. Newer entries on top.
 
 ---
 
+## 2027-01-02 (Windows, labels) — Drop-frame is 30 fps, not 29.97 (#921)
+
+**On branch `issues/921`, Windows only:** Timecode Settings now says "30 fps (drop-frame)" and the caption above the clock "30 fps DF", as on macOS. Both said 29.97, although the timecode runs at 30 fps (ADR-019).
+
+---
+
 ## 2027-01-02 (Windows, Show mode) — Locked controls look locked (#940)
 
 **On branch `issues/940`, Windows only** (macOS has had this since #912):
