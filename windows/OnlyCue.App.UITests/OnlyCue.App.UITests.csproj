@@ -26,4 +26,21 @@
     <ProjectReference Include="..\OnlyCue.Core\OnlyCue.Core.csproj" />
   </ItemGroup>
 
+  <!-- Builds the app before these tests, which start its OnlyCue.exe; nothing else
+       in the solution needs the app, so `dotnet test` would skip it (#972). x64 is
+       what the solution builds, so both ways share one output folder. -->
+  <ItemGroup>
+    <ProjectReference Include="..\OnlyCue.App\OnlyCue.App.csproj"
+                      ReferenceOutputAssembly="false"
+                      SkipGetTargetFrameworkProperties="true"
+                      SetPlatform="Platform=x64"
+                      OutputItemType="AppUnderTest" />
+  </ItemGroup>
+
+  <Target Name="RecordAppUnderTest" BeforeTargets="GetAssemblyAttributes" DependsOnTargets="ResolveProjectReferences">
+    <ItemGroup>
+      <AssemblyMetadata Include="AppUnderTest" Value="@(AppUnderTest->'%(RootDir)%(Directory)%(Filename).exe')" />
+    </ItemGroup>
+  </Target>
+
 </Project>
