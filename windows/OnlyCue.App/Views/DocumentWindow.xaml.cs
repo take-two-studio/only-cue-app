@@ -66,9 +66,9 @@ public sealed partial class DocumentWindow : Window
             if (_isActive)
             {
                 _shell.NoteActive(this);
-                if (_timelineFocusDue || (Content?.XamlRoot is { } root && FocusManager.GetFocusedElement(root) is null))
+                if (Content?.XamlRoot is { } root && FocusManager.GetFocusedElement(root) is null)
                 {
-                    FocusTimeline();
+                    Timeline.Focus(FocusState.Programmatic);
                 }
             }
         };
@@ -166,7 +166,6 @@ public sealed partial class DocumentWindow : Window
     }
 
     private bool _isActive;
-    private bool _timelineFocusDue;
 
     private void UpdatePanes()
     {
@@ -186,20 +185,10 @@ public sealed partial class DocumentWindow : Window
         LyricsInspector.Visibility = inspector && lyricMode ? Visibility.Visible : Visibility.Collapsed;
         LyricsInspector.Document = ViewModel;
         Breakdown.Document = ViewModel;
-        if (IsInHiddenPane(focused))
+        if (_isActive && IsInHiddenPane(focused))
         {
-            // WinUI would pick the next control, such as a menu or a transport button (#992).
-            FocusTimeline();
-        }
-    }
-
-    /// <summary>Waits until this window is active: the focus would take the keyboard along, for
-    /// example from Settings when a MIDI pad changes the panes.</summary>
-    private void FocusTimeline()
-    {
-        _timelineFocusDue = !_isActive;
-        if (_isActive)
-        {
+            // WinUI would pick the next control, such as a menu or a transport button (#992). Not in
+            // the background: the focus would take the keyboard from the window that is in use.
             Timeline.Focus(FocusState.Programmatic);
         }
     }
