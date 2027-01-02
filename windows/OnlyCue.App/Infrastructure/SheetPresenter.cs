@@ -580,7 +580,7 @@ public sealed partial class SheetPresenter(Window window, DocumentViewModel docu
             }
             catch (Exception exception) when (exception is not OutOfMemoryException)
             {
-                // Unreadable audio: the status keeps what is remembered.
+                // Unreadable audio has its own status; anything else leaves the line as it was.
             }
         }
 
