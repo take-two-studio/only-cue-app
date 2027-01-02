@@ -57,6 +57,7 @@ public sealed partial class DocumentWindow : Window
         ViewModel.InterlockEngaged += (_, _) => DispatcherQueue.TryEnqueue(ShowInterlockAlert);
         ViewModel.Overlay.PropertyChanged += (_, _) => ApplyOverlay();
         Root.PreviewKeyDown += OnPreviewKeyDown;
+        Menu.GettingFocus += OnMenuGettingFocus;
         AppWindow.Closing += OnClosing;
         Activated += (_, args) =>
         {
@@ -249,6 +250,17 @@ public sealed partial class DocumentWindow : Window
 
     private void OnCountdownTapped(object sender, Microsoft.UI.Xaml.Input.TappedRoutedEventArgs e) =>
         ViewModel.Transport.ToggleCountdownMode();
+
+    /// <summary>WinUI puts the focus on the menu bar in a new window, and when a menu, or a dialog
+    /// that it opened, has closed. There Return and Space open a menu besides being GO and Play,
+    /// and Escape closes it instead of stopping (#992). A click or Tab still gets there.</summary>
+    private void OnMenuGettingFocus(UIElement sender, GettingFocusEventArgs args)
+    {
+        if (args.NewFocusedElement is MenuBarItem && args.OldFocusedElement is null or Microsoft.UI.Xaml.Controls.Primitives.Popup)
+        {
+            args.TrySetNewFocusedElement(Waveform);
+        }
+    }
 
     private void OnPreviewKeyDown(object sender, KeyRoutedEventArgs e)
     {
