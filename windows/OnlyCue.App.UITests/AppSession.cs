@@ -100,6 +100,19 @@ public sealed class AppSession : IDisposable
             .Where(element => SafeId(element).StartsWith(prefix, StringComparison.Ordinal))
             .ToList();
 
+    /// <summary>The automation id of what has the focus, or an empty string.</summary>
+    public string FocusedId()
+    {
+        try
+        {
+            return SafeId(Automation.FocusedElement());
+        }
+        catch (System.Runtime.InteropServices.COMException)
+        {
+            return string.Empty; // it went away meanwhile
+        }
+    }
+
     public void Press(VirtualKeyShort key) => Keyboard.Type(key);
 
     public void Chord(params VirtualKeyShort[] keys)
