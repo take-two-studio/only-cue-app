@@ -114,6 +114,106 @@ public sealed class MediaPlayerVideoBackendTests
     }
 }
 
+/// <summary>The end of a video (#975): the same rules as for an audio file, although
+/// <c>MediaPlayer</c> starts over when it is told to play there.</summary>
+public sealed class VideoEndTests : IAsyncLifetime
+{
+    private readonly MediaPlayerVideoBackend _backend = new();
+    private readonly SemaphoreSlim _ended = new(0);
+    private double _duration;
+
+    public async Task InitializeAsync()
+    {
+        _backend.ReachedEnd += (_, _) => _ended.Release();
+        _duration = await _backend.OpenAsync(new PlayerItem(Fixtures.SilentVideo90s, MediaKind.Video, null), CancellationToken.None);
+    }
+
+    public Task DisposeAsync()
+    {
+        _backend.Dispose();
+        _ended.Dispose();
+        return Task.CompletedTask;
+    }
+
+    private async Task PlayToTheEnd()
+    {
+        await _backend.SeekAsync(_duration - 0.5);
+        _backend.Play();
+        Assert.True(await _ended.WaitAsync(TimeSpan.FromSeconds(10)));
+    }
+
+    /// <summary>Long enough for <c>MediaPlayer</c> to start over or to report its end.</summary>
+    private static Task Settle() => Task.Delay(700);
+
+    [Fact]
+    public async Task PlayAtTheEnd_DoesNothing()
+    {
+        await PlayToTheEnd();
+
+        _backend.Play();
+        await Settle();
+
+        Assert.False(_backend.IsPlaying);
+        Assert.Equal(_duration, _backend.Position, 0.1);
+        Assert.Equal(0, _ended.CurrentCount);
+    }
+
+    [Fact]
+    public async Task PlayAfterSeekingBack_PlaysFromThere()
+    {
+        await PlayToTheEnd();
+
+        await _backend.SeekAsync(10);
+        _backend.Play();
+        await Settle();
+
+        Assert.True(_backend.IsPlaying);
+        Assert.InRange(_backend.Position, 10.01, 12);
+    }
+
+    [Fact]
+    public async Task PlayAfterOpeningAgain_Plays()
+    {
+        await PlayToTheEnd();
+
+        await _backend.OpenAsync(new PlayerItem(Fixtures.SilentVideo90s, MediaKind.Video, null), CancellationToken.None);
+        _backend.Play();
+        await Settle();
+
+        Assert.True(_backend.IsPlaying);
+        Assert.InRange(_backend.Position, 0.01, 2);
+    }
+
+    [Fact]
+    public async Task ASeekToTheEndWhilePaused_DoesNotRaiseReachedEnd()
+    {
+        // Loop and Auto-Next would start playing while the user only drags the playhead.
+        await _backend.SeekAsync(_duration);
+        await Settle();
+
+        Assert.Equal(0, _ended.CurrentCount);
+    }
+
+    [Fact]
+    public async Task PlayAfterASeekToTheEnd_EndsOnce_WithoutStartingOver()
+    {
+        await _backend.SeekAsync(_duration);
+        await Settle();
+        while (_ended.Wait(0))
+        {
+        }
+
+        _backend.Play();
+        await Settle();
+        _backend.Play();
+        await Settle();
+
+        Assert.False(_backend.IsPlaying);
+        Assert.Equal(_duration, _backend.Position, 0.1);
+        Assert.Equal(1, _ended.CurrentCount);
+    }
+}
+
 /// <summary>The kind-routing backend the app hands to <see cref="PlayerEngine"/>.</summary>
 public sealed class WindowsPlaybackBackendTests
 {
