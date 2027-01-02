@@ -4,6 +4,12 @@ Append-only session log. Newer entries on top.
 
 ---
 
+## 2027-01-02 (Windows, media list) — Choosing a song no longer scrolls the list (#1004)
+
+**On branch `issues/1004`, Windows only:** with more songs than fit in the media list, choosing one near the end scrolled the list back to the start, and so did adding a cue. The list is now built again only when songs are added, removed or reordered. Ctrl and a click on the active song no longer takes its highlight away.
+
+---
+
 ## 2027-01-02 (Windows, labels) — Drop-frame is 30 fps, not 29.97 (#921)
 
 **On branch `issues/921`, Windows only:** Timecode Settings now says "30 fps (drop-frame)" and the caption above the clock "30 fps DF", as on macOS. Both said 29.97, although the timecode runs at 30 fps (ADR-019).
