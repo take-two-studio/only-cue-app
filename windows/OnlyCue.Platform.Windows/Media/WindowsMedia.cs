@@ -22,11 +22,15 @@ namespace OnlyCue.Platform.Windows.Media;
 public sealed class MediaPlayerVideoBackend : IPlaybackBackend
 {
     private static readonly TimeSpan OpenTimeout = TimeSpan.FromSeconds(15);
+
+    /// <summary>MediaPlayer reports its end on a thread of its own, which can meet any call.
+    /// Never held while raising <see cref="ReachedEnd"/>.</summary>
+    private readonly object _lock = new();
     private PlayerItem? _item;
     private volatile bool _playing;
 
-    // 1 once ReachedEnd was raised: Play does nothing until a seek or another file.
-    private int _endReported;
+    // ReachedEnd was raised: Play does nothing until a seek or another file.
+    private bool _endReported;
 
     public MediaPlayerVideoBackend()
     {
@@ -70,10 +74,14 @@ public sealed class MediaPlayerVideoBackend : IPlaybackBackend
 
     public async Task<double> OpenAsync(PlayerItem? item, CancellationToken cancellationToken)
     {
-        _playing = false;
-        _endReported = 0;
-        MediaPlayer.Pause();
-        _item = null;
+        lock (_lock)
+        {
+            _playing = false;
+            _endReported = false;
+            MediaPlayer.Pause();
+            _item = null;
+        }
+
         if (item is null)
         {
             MediaPlayer.Source = null;
@@ -112,25 +120,35 @@ public sealed class MediaPlayerVideoBackend : IPlaybackBackend
 
     public void Play()
     {
-        if (_item is null || _endReported != 0)
+        PlayerItem? ended = null;
+        lock (_lock)
         {
-            return;
+            if (_item is null || _endReported)
+            {
+                return;
+            }
+
+            if (IsAtEnd)
+            {
+                ended = End(); // MediaPlayer would start over (#975)
+            }
+            else
+            {
+                _playing = true;
+                MediaPlayer.Play();
+            }
         }
 
-        if (IsAtEnd)
-        {
-            ReportEnd(); // MediaPlayer would start over (#975)
-            return;
-        }
-
-        _playing = true;
-        MediaPlayer.Play();
+        Report(ended);
     }
 
     public void Pause()
     {
-        _playing = false;
-        MediaPlayer.Pause();
+        lock (_lock)
+        {
+            _playing = false;
+            MediaPlayer.Pause();
+        }
     }
 
     public async Task SeekAsync(double seconds)
@@ -140,14 +158,18 @@ public sealed class MediaPlayerVideoBackend : IPlaybackBackend
             return;
         }
 
-        _endReported = 0;
         var session = MediaPlayer.PlaybackSession;
         var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         void OnSeek(MediaPlaybackSession sender, object args) => done.TrySetResult();
         session.SeekCompleted += OnSeek;
         try
         {
-            session.Position = TimeSpan.FromSeconds(Math.Max(0, seconds));
+            lock (_lock)
+            {
+                _endReported = false;
+                session.Position = TimeSpan.FromSeconds(Math.Max(0, seconds));
+            }
+
             await Task.WhenAny(done.Task, Task.Delay(TimeSpan.FromSeconds(1))).ConfigureAwait(true);
         }
         finally
@@ -159,6 +181,11 @@ public sealed class MediaPlayerVideoBackend : IPlaybackBackend
     public void Dispose()
     {
         MediaPlayer.MediaEnded -= OnMediaEnded;
+        lock (_lock)
+        {
+            _playing = false; // a report that is under way leaves MediaPlayer alone
+        }
+
         MediaPlayer.Dispose();
     }
 
@@ -167,27 +194,40 @@ public sealed class MediaPlayerVideoBackend : IPlaybackBackend
     /// <summary>Internal so that tests can report the end late.</summary>
     internal void OnMediaEnded()
     {
-        if (!_playing)
+        PlayerItem? ended = null;
+        lock (_lock)
         {
-            return; // a seek to the end while paused
+            if (!_playing)
+            {
+                return; // a seek to the end while paused
+            }
+
+            if (IsAtEnd || MediaPlayer.PlaybackSession.NaturalDuration == TimeSpan.Zero)
+            {
+                ended = End();
+            }
+            else
+            {
+                MediaPlayer.Play(); // a seek or another file came first: play on from there
+            }
         }
 
-        if (IsAtEnd || MediaPlayer.PlaybackSession.NaturalDuration == TimeSpan.Zero)
-        {
-            ReportEnd();
-        }
-        else
-        {
-            MediaPlayer.Play(); // a seek or another file came first: play on from there
-        }
+        Report(ended);
     }
 
-    private void ReportEnd()
+    /// <summary>Returns the item to report once the lock is released.</summary>
+    private PlayerItem? End()
     {
         _playing = false;
-        if (Interlocked.Exchange(ref _endReported, 1) == 0 && _item is { } item)
+        _endReported = true;
+        return _item;
+    }
+
+    private void Report(PlayerItem? ended)
+    {
+        if (ended is not null)
         {
-            ReachedEnd?.Invoke(this, item);
+            ReachedEnd?.Invoke(this, ended);
         }
     }
 }
