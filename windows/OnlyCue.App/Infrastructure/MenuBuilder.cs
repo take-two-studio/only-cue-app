@@ -98,6 +98,8 @@ public static class MenuBuilder
 
             recent.IsEnabled = recent.Items.Count > 0;
         });
+        var import = ActionItem("Import Media…", KeymapAction.ImportMedia, "importMediaMenuItem");
+        refreshers.Add(() => import.IsEnabled = !document.IsShowMode);
         bar.Items.Add(Menu("File",
             Item("New", shell.NewDocument, "Ctrl+N", "newMenuItem"),
             Item("New from Template…", () => _ = shell.NewFromTemplateAsync(), "Ctrl+Shift+N"),
@@ -107,7 +109,7 @@ public static class MenuBuilder
             Item("Save", () => _ = document.SaveAsync(), "Ctrl+S", "saveMenuItem"),
             Item("Save As…", () => _ = document.SaveAsAsync(), "Ctrl+Shift+S", "saveAsMenuItem"),
             Sep(),
-            ActionItem("Import Media…", KeymapAction.ImportMedia, "importMediaMenuItem"),
+            import,
             ActionItem("Export Cues…", KeymapAction.ExportCues, "exportCuesMenuItem"),
             Item("Export Bundle…", () => _ = ExportActions.ExportBundleAsync(document, shell.OpenDocuments), id: "exportBundleMenuItem"),
             Item("Export PotPlayer Bookmarks…", () => _ = ExportActions.ExportPotPlayerAsync(document, shell.OpenDocuments), id: "exportPotPlayerMenuItem"),

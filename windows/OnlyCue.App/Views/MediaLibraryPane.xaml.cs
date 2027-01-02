@@ -1,6 +1,8 @@
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 using OnlyCue.App.ViewModels.Document;
 using OnlyCue.App.ViewModels.Localization;
 using Windows.ApplicationModel.DataTransfer;
@@ -52,12 +54,13 @@ public sealed partial class MediaLibraryPane : UserControl
         UpdateEditability();
     }
 
-    /// <summary>Show mode is read-only: no drag-reorder of the set list.</summary>
+    /// <summary>Show mode is read-only: no import, and no drag-reorder of the set list.</summary>
     public void UpdateEditability()
     {
         var editable = Document is { IsShowMode: false };
         Items.CanReorderItems = editable;
         Items.CanDragItems = editable;
+        ImportButton.IsEnabled = editable;
     }
 
     private void SyncSelection()
@@ -71,8 +74,8 @@ public sealed partial class MediaLibraryPane : UserControl
     {
         if (args.Item is MediaItemRowViewModel row)
         {
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(args.ItemContainer, RowId(row.Id));
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(args.ItemContainer, row.Name);
+            AutomationProperties.SetAutomationId(args.ItemContainer, RowId(row.Id));
+            AutomationProperties.SetName(args.ItemContainer, row.Name);
         }
     }
 
@@ -88,7 +91,28 @@ public sealed partial class MediaLibraryPane : UserControl
             return;
         }
 
+        var scroller = Scroller(Items);
+        var offset = scroller?.VerticalOffset;
         await Document.MediaLibrary.ActivateAsync(row);
+        if (Document.MediaLibrary.ActiveRow != row)
+        {
+            // Refused. Selecting the playing song again has scrolled to it, away from where the user is.
+            scroller?.ChangeView(null, offset, null, disableAnimation: true);
+        }
+    }
+
+    private static ScrollViewer? Scroller(DependencyObject parent)
+    {
+        for (var index = 0; index < VisualTreeHelper.GetChildrenCount(parent); index++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, index);
+            if ((child as ScrollViewer ?? Scroller(child)) is { } found)
+            {
+                return found;
+            }
+        }
+
+        return null;
     }
 
     private async void OnImport(object sender, RoutedEventArgs e)
@@ -136,13 +160,16 @@ public sealed partial class MediaLibraryPane : UserControl
             return;
         }
 
+        var editable = !document.IsShowMode;
         var menu = new MenuFlyout();
         var edit = new MenuFlyoutItem { Text = L.T("Edit Media…") };
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(edit, "mediaContextEdit");
+        AutomationProperties.SetAutomationId(edit, "mediaContextEdit");
+        edit.IsEnabled = editable;
         edit.Click += (_, _) => document.RequestSheet(SheetKind.EditMedia, row.Id);
         menu.Items.Add(edit);
 
-        var color = new MenuFlyoutSubItem { Text = L.T("Color Tag") };
+        var color = new MenuFlyoutSubItem { Text = L.T("Color Tag"), IsEnabled = editable };
+        AutomationProperties.SetAutomationId(color, "mediaContextColor");
         var none = new MenuFlyoutItem { Text = L.T("None") };
         none.Click += (_, _) => document.MediaLibrary.SetColor(row.Id, null);
         color.Items.Add(none);
@@ -158,7 +185,8 @@ public sealed partial class MediaLibraryPane : UserControl
         }
 
         menu.Items.Add(color);
-        var source = new MenuFlyoutSubItem { Text = L.T("Source Audio") };
+        var source = new MenuFlyoutSubItem { Text = L.T("Source Audio"), IsEnabled = editable };
+        AutomationProperties.SetAutomationId(source, "mediaContextSourceAudio");
         var musicOnly = new ToggleMenuFlyoutItem { Text = L.T("Music Only"), IsChecked = !row.PlaysOriginalSourceAudio };
         musicOnly.Click += (_, _) => document.MediaLibrary.SetPlaysOriginalSourceAudio(row.Id, false);
         var original = new ToggleMenuFlyoutItem { Text = L.T("Original (with timecode)"), IsChecked = row.PlaysOriginalSourceAudio };
@@ -167,6 +195,7 @@ public sealed partial class MediaLibraryPane : UserControl
         source.Items.Add(original);
         menu.Items.Add(source);
         var reveal = new MenuFlyoutItem { Text = L.T("Show in Explorer"), IsEnabled = document.MediaLibrary.ResolvePath(row.Id) is not null };
+        AutomationProperties.SetAutomationId(reveal, "mediaContextReveal");
         reveal.Click += (_, _) =>
         {
             if (document.MediaLibrary.ResolvePath(row.Id) is { } path)
@@ -176,12 +205,14 @@ public sealed partial class MediaLibraryPane : UserControl
         };
         menu.Items.Add(reveal);
         var relink = new MenuFlyoutItem { Text = L.T("Relink media…") };
+        AutomationProperties.SetAutomationId(relink, "mediaContextRelink");
         relink.Click += async (_, _) => await document.MediaLibrary.RelinkAsync(row.Id);
         menu.Items.Add(relink);
         menu.Items.Add(new MenuFlyoutSeparator());
         var remove = new MenuFlyoutItem { Text = L.T("Remove") };
+        AutomationProperties.SetAutomationId(remove, "mediaContextRemove");
         remove.Click += (_, _) => document.MediaLibrary.Remove(row.Id);
-        remove.IsEnabled = !document.IsShowMode;
+        remove.IsEnabled = editable;
         menu.Items.Add(remove);
         menu.ShowAt((FrameworkElement)sender, e.GetPosition((FrameworkElement)sender));
         e.Handled = true;
@@ -196,7 +227,7 @@ public sealed partial class MediaLibraryPane : UserControl
 
     private void OnDragOver(object sender, DragEventArgs e)
     {
-        if (e.DataView.Contains(StandardDataFormats.StorageItems))
+        if (Document is { IsShowMode: false } && e.DataView.Contains(StandardDataFormats.StorageItems))
         {
             e.AcceptedOperation = DataPackageOperation.Copy;
         }

@@ -240,8 +240,15 @@ public sealed partial class TimecodeViewModel : ObservableObject
 
     public string ChannelName(int channel) => L.T(LtcDetectionLabel.ChannelName(channel, ChannelCount ?? 2));
 
+    // Edit Media calls these and closes when Show mode starts, which locks the media list (#940).
+
     public async Task SelectChannelAsync(Guid itemId, LtcChannelSelection selection)
     {
+        if (_owner.IsShowMode)
+        {
+            return;
+        }
+
         CueCommands.SetLtcChannelSelection(selection, itemId, _owner.Document, _owner.Undo);
         if (itemId == _owner.Model.ActiveItemId)
         {
@@ -253,6 +260,11 @@ public sealed partial class TimecodeViewModel : ObservableObject
     /// <summary>Forgets the remembered track and drops the cache, then scans again.</summary>
     public async Task RedetectAsync(Guid itemId)
     {
+        if (_owner.IsShowMode)
+        {
+            return;
+        }
+
         CueCommands.ClearRememberedLtc(itemId, _owner.Document);
         _cache.Invalidate(itemId);
         await RerunIfActiveAsync(itemId);
@@ -261,6 +273,11 @@ public sealed partial class TimecodeViewModel : ObservableObject
     /// <summary>Forgets the remembered track (a later scan may find it again).</summary>
     public async Task ClearAsync(Guid itemId)
     {
+        if (_owner.IsShowMode)
+        {
+            return;
+        }
+
         CueCommands.ClearRememberedLtc(itemId, _owner.Document);
         await RerunIfActiveAsync(itemId);
     }

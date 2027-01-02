@@ -69,9 +69,7 @@ public sealed partial class MediaLibraryViewModel : ObservableObject
 
         if (_owner.IsShowMode && (_owner.Engine.IsPlaying || _owner.IsStartingSong))
         {
-            // The list control already selected the row. Rebuilding the rows makes
-            // the pane select the active one again.
-            Refresh();
+            OnPropertyChanged(nameof(ActiveRow)); // the list control already selected the row: take it back
             return;
         }
 

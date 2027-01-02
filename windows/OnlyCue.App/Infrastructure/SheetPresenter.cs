@@ -627,7 +627,27 @@ public sealed partial class SheetPresenter(Window window, DocumentViewModel docu
                 args.Cancel = true;
             }
         };
-        await dialogs.ShowAsync(dialog);
+
+        // Show mode locks the media list: the sheet closes and its draft is dropped (#940).
+        void CloseInShowMode(object? sender, object e)
+        {
+            if (document.IsShowMode)
+            {
+                dialog.Hide();
+            }
+        }
+
+        document.PropertyChanged += CloseInShowMode;
+        dialog.Opened += CloseInShowMode; // it may have waited for another dialog
+        try
+        {
+            await dialogs.ShowAsync(dialog);
+        }
+        finally
+        {
+            document.PropertyChanged -= CloseInShowMode;
+        }
+
         sheetLifetime.Cancel();
     }
 

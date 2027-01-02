@@ -16,7 +16,7 @@
 
     <Grid Grid.Row="0" Padding="16,14,8,6">
       <TextBlock Style="{StaticResource DSSectionHeader}" Text="{views:Loc Key=MEDIA}" VerticalAlignment="Center" />
-      <Button Style="{StaticResource DSQuietButton}" HorizontalAlignment="Right" Click="OnImport" ToolTipService.ToolTip="{views:Loc Key='Import Media…'}"
+      <Button x:Name="ImportButton" Style="{StaticResource DSQuietButton}" HorizontalAlignment="Right" Click="OnImport" ToolTipService.ToolTip="{views:Loc Key='Import Media…'}"
               AutomationProperties.AutomationId="importMediaButton">
         <FontIcon Glyph="&#xE710;" FontSize="12" />
       </Button>
