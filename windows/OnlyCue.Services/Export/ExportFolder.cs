@@ -98,8 +98,8 @@ public static class ExportFolder
             staging.Attributes |= FileAttributes.Hidden;
             var finished = Path.Combine(staging.FullName, Path.GetFileName(Path.TrimEndingDirectorySeparator(destination)));
             contents(finished);
-            // Copies keep the read-only mark of the original, which would block both the
-            // cleanup here and the next replacement.
+            // Copies keep the read-only mark of the original, which would make the next
+            // replacement refuse.
             ClearReadOnly(finished);
 
             if (!replacing)
@@ -155,6 +155,10 @@ public static class ExportFolder
     private static bool LosesFiles(string old, string finished, BundleLayout layout)
     {
         var mediaNames = layout.Entries.Select(entry => entry.DestName).ToHashSet(PathComparer);
+        // Once, as resolving a path asks the disk about every folder in it.
+        var sources = layout.Entries.Select(entry => Resolve(entry.Source)).ToHashSet(PathComparer);
+        // A clip that plays from outside the folder does not need the old copy.
+        var outside = sources.Where(source => PathInside(old, source) is null).ToList();
         return Files(old).Any(file =>
         {
             if (File.GetAttributes(file).HasFlag(FileAttributes.Hidden) || Path.GetFileName(file).StartsWith('.'))
@@ -165,22 +169,19 @@ public static class ExportFolder
             // The project file and bookmarks.
             var isRewritten = !mediaNames.Contains(Path.GetFileName(file))
                 && File.Exists(Path.Combine(finished, Path.GetRelativePath(old, file)));
-            return !isRewritten && !layout.Entries.Any(entry =>
-                PathComparer.Equals(Resolve(entry.Source), Resolve(file))
-                // A clip that plays from outside the folder does not need the old copy.
-                || (PathInside(old, entry.Source) is null && SameContents(entry.Source, file)));
+            return !isRewritten && !sources.Contains(Resolve(file)) && !outside.Any(source => SameContents(source, file));
         });
     }
 
     private static bool SameContents(string first, string second)
     {
-        using var a = File.OpenRead(first);
-        using var b = File.OpenRead(second);
-        if (a.Length != b.Length)
+        if (new FileInfo(first).Length != new FileInfo(second).Length)
         {
             return false;
         }
 
+        using var a = File.OpenRead(first);
+        using var b = File.OpenRead(second);
         var bufferA = new byte[1 << 16];
         var bufferB = new byte[1 << 16];
         while (true)
@@ -297,11 +298,10 @@ public static class ExportFolder
         }
     }
 
-    /// <summary>Whether the system would refuse to delete something in <paramref name="folder"/>,
-    /// which would leave the old files behind.</summary>
+    /// <summary>Whether a file in <paramref name="folder"/> is read-only. That counts as locked: the
+    /// user protected it.</summary>
     private static bool HoldsReadOnlyItem(string folder) =>
-        Files(folder)
-            .Any(file => (File.GetAttributes(file) & FileAttributes.ReadOnly) != 0);
+        Files(folder).Any(file => File.GetAttributes(file).HasFlag(FileAttributes.ReadOnly));
 
     private static bool IsLink(string folder) => new DirectoryInfo(folder).LinkTarget is not null;
 

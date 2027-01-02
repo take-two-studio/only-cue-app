@@ -176,8 +176,9 @@ public sealed class ExportViewModelTests : IDisposable
 
     /// <summary>A bundle "Show" in <c>out/</c>, with the only copy of its song, and a project that is
     /// saved in it.</summary>
-    private (DocumentViewModel Vm, FakePlaybackEngine Engine, string Bundle) OpenBundle(string project = "Show", string song = "song.wav")
+    private (DocumentViewModel Vm, FakePlaybackEngine Engine, string Bundle) OpenBundle(string project = "Show")
     {
+        const string song = "song.wav";
         var bundle = Path.Combine(_dir, "out", "Show");
         var media = Path.Combine(bundle, "media");
         Directory.CreateDirectory(media);

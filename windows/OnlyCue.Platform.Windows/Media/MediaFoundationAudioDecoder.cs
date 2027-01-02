@@ -71,7 +71,7 @@ public sealed class MediaFoundationAudioDecoder : IAudioDecoder
         {
             // NAudio leaves the file open when it cannot use it, such as a video without sound, until
             // the garbage collector finds it. Its folder could not be moved or deleted (#978).
-            GC.Collect();
+            GC.Collect(1); // it is new; a full collection could interrupt timecode
             GC.WaitForPendingFinalizers();
             throw;
         }

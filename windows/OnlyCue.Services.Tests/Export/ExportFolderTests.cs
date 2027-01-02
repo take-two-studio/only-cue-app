@@ -472,11 +472,10 @@ public sealed class ExportFolderTests : IDisposable
     {
         var model = MakeBundle("1.mp4");
         File.WriteAllText(InMedia(".DS_Store"), "");
-        File.WriteAllText(InMedia("desktop.ini"), "");
-        File.SetAttributes(InMedia("desktop.ini"), FileAttributes.Hidden | FileAttributes.System);
-        if (!OperatingSystem.IsWindows())
+        if (OperatingSystem.IsWindows())
         {
-            File.Delete(InMedia("desktop.ini")); // has no hidden mark there
+            File.WriteAllText(InMedia("desktop.ini"), "");
+            File.SetAttributes(InMedia("desktop.ini"), FileAttributes.Hidden | FileAttributes.System);
         }
 
         Export(Plan(model), model, Show);
@@ -566,8 +565,8 @@ public sealed class ExportFolderTests : IDisposable
 
     // MARK: - Interrupted replacements
 
-    /// <summary>Moves like the system, except that the moves with a target in
-    /// <paramref name="failing"/> fail.</summary>
+    /// <summary>Moves like the system, except that a move for which
+    /// <paramref name="failing"/> returns true fails.</summary>
     private static Action<string, string> MoveFailing(Func<string, string, bool> failing) => (from, to) =>
     {
         if (failing(from, to))
