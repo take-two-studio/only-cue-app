@@ -534,6 +534,109 @@ public sealed class DocumentWindowTests
         Assert.True(app.WaitUntil(() => app.FindAllByIdPrefix("cueRow-").Count == 0));
     }
 
+    /// <summary>A project with <paramref name="songs"/> songs, all from one file.</summary>
+    private static string MakeSetlist(string workDir, int songs) => MakeDocument(workDir, document =>
+    {
+        var media = document.Model.Items[0].Media;
+        for (var number = 2; number <= songs; number++)
+        {
+            document.Model.Items.Add(new MediaItem
+            {
+                Id = Guid.NewGuid(),
+                AlternateName = $"Song {number}",
+                Media = new MediaReference { DisplayName = media.DisplayName, Kind = media.Kind, Duration = media.Duration, BookmarkData = media.BookmarkData }
+            });
+        }
+    });
+
+    [UiFact]
+    public void ShowMode_GraysOutWhatItRefuses_InTheMediaList()
+    {
+        // Show mode refused these before, but they still looked available (#940).
+        var workDir = Path.Combine(Path.GetTempPath(), "onlycue-ui-" + Guid.NewGuid().ToString("N")[..8]);
+        Directory.CreateDirectory(workDir);
+        using var app = AppSession.Launch(MakeSetlist(workDir, songs: 2));
+        string[] editing = ["mediaContextEdit", "mediaContextColor", "mediaContextSourceAudio", "mediaContextRemove"];
+        string[] always = ["mediaContextReveal", "mediaContextRelink"];
+        void AssertEditing(bool isEnabled)
+        {
+            Assert.True(app.WaitUntil(() => app.Find("importMediaButton").IsEnabled == isEnabled), "import button");
+            app.Find("menuFile").Click();
+            Assert.Equal(isEnabled, app.FindAnywhere("importMediaMenuItem").IsEnabled);
+            app.Press(VirtualKeyShort.ESCAPE);
+            Assert.True(app.WaitUntil(() => app.IsGone("importMediaMenuItem")));
+
+            Mouse.RightClick(Center(app.FindAllByIdPrefix("mediaRow-")[1]));
+            Assert.All(editing, id => Assert.True(app.FindAnywhere(id).IsEnabled == isEnabled, id));
+            Assert.All(always, id => Assert.True(app.FindAnywhere(id).IsEnabled, id));
+            app.Press(VirtualKeyShort.ESCAPE);
+            Assert.True(app.WaitUntil(() => app.IsGone("mediaContextEdit")));
+        }
+
+        AssertEditing(isEnabled: true);
+        app.Find("editorModeShow").Click();
+        AssertEditing(isEnabled: false);
+        app.Find("editorModeCue").Click();
+        AssertEditing(isEnabled: true);
+    }
+
+    [UiFact]
+    public void EditMedia_Closes_WhenShowModeStarts()
+    {
+        var workDir = Path.Combine(Path.GetTempPath(), "onlycue-ui-" + Guid.NewGuid().ToString("N")[..8]);
+        Directory.CreateDirectory(workDir);
+        using var app = AppSession.Launch(MakeSetlist(workDir, songs: 2));
+        Mouse.RightClick(Center(app.FindAllByIdPrefix("mediaRow-")[1]));
+        app.FindAnywhere("mediaContextEdit").Click();
+        app.FindAnywhere("mediaEditAlternateName").AsTextBox().Text = "Draft";
+
+        // Keys and the mouse do not reach the window behind a dialog, but assistive technology does.
+        app.Find("editorModeShow").AsToggleButton().Toggle();
+
+        Assert.True(app.WaitUntil(() => app.IsGone("mediaEditSheet")));
+        Assert.Contains("Show", app.Find("editorModeSubtitle").Name);
+        Assert.Equal("Song 2", app.FindAllByIdPrefix("mediaRow-")[1].Name);
+    }
+
+    [UiFact]
+    public void ShowMode_KeepsThePlayingSongSelected_WhenAnotherOneIsClicked()
+    {
+        var workDir = Path.Combine(Path.GetTempPath(), "onlycue-ui-" + Guid.NewGuid().ToString("N")[..8]);
+        Directory.CreateDirectory(workDir);
+        using var app = AppSession.Launch(MakeSetlist(workDir, songs: 40));
+        string Clock() => app.Find("playheadClock").Name;
+        bool MovesOn(string from) => app.WaitUntil(() => string.CompareOrdinal(Clock(), from) > 0, TimeSpan.FromSeconds(2));
+        var list = app.Find("mediaList");
+        double Scrolled() => list.Patterns.Scroll.Pattern.VerticalScrollPercent.Value;
+        AutomationElement Song(string name) => app.FindAllByIdPrefix("mediaRow-").Single(row => row.Name == name);
+        bool IsSelected(string name) => Song(name).Patterns.SelectionItem.Pattern.IsSelected.Value;
+        app.Find("editorModeShow").Click();
+        // Play does nothing until the clip has loaded.
+        var start = Clock();
+        Assert.True(app.WaitUntil(() =>
+        {
+            app.Find("playPauseButton").AsButton().Invoke();
+            return MovesOn(start);
+        }));
+        list.Patterns.Scroll.Pattern.SetScrollPercent(-1, 100);
+        Assert.True(app.WaitUntil(() => Scrolled() > 99));
+
+        Mouse.Click(Center(Song("Song 39")));
+        Thread.Sleep(700);
+
+        Assert.True(MovesOn(Clock()), "playback goes on");
+        Assert.True(Scrolled() > 99, $"the list scrolled to {Scrolled()}");
+        Assert.False(IsSelected("Song 39"));
+        list.Patterns.Scroll.Pattern.SetScrollPercent(-1, 0);
+        Assert.True(app.WaitUntil(() => IsSelected("tone-stereo-60s.m4a")), "the playing song is selected");
+
+        app.Find("playPauseButton").AsButton().Invoke();
+        Thread.Sleep(300);
+        Mouse.Click(Center(Song("Song 2")));
+        Assert.True(app.WaitUntil(() => IsSelected("Song 2")));
+        Assert.True(app.WaitUntil(() => Clock() == start), Clock());
+    }
+
     [UiFact]
     public void TheFolderItWasStartedFrom_CanBeMoved()
     {
