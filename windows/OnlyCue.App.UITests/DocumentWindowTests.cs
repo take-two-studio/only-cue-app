@@ -448,6 +448,60 @@ public sealed class DocumentWindowTests
     }
 
     [UiFact]
+    public void Delete_KeepsTheSelectedCues_WhenItIsMeantForSomethingElse()
+    {
+        var workDir = Path.Combine(Path.GetTempPath(), "onlycue-ui-" + Guid.NewGuid().ToString("N")[..8]);
+        Directory.CreateDirectory(workDir);
+        using var app = AppSession.Launch(MakeDocument(workDir, document => document.Model.Items[0].Cues.Add(
+            new Cue { Id = Guid.NewGuid(), TypeId = document.Model.CuePointTypes[0].Id, CueNumber = 1, Name = "Verse", Time = 10 })));
+        bool HasCues(int count) => app.WaitUntil(() => app.FindAllByIdPrefix("cueRow-").Count == count, TimeSpan.FromSeconds(3));
+        void AssertKept(string when)
+        {
+            Thread.Sleep(400);
+            Assert.True(HasCues(1), when);
+        }
+
+        System.Drawing.Point Center(AutomationElement element)
+        {
+            var box = element.BoundingRectangle;
+            return new System.Drawing.Point(box.Left + (box.Width / 2), box.Top + (box.Height / 2));
+        }
+
+        app.Find("audioWaveform").Click();
+        Assert.True(HasCues(1));
+        app.Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_A);
+
+        app.Chord(VirtualKeyShort.SHIFT, VirtualKeyShort.DELETE);
+        AssertKept("Shift");
+
+        app.Find("menuEdit").Click();
+        app.FindAnywhere("undoMenuItem");
+        app.Press(VirtualKeyShort.DELETE);
+        app.Press(VirtualKeyShort.ESCAPE);
+        AssertKept("menu open");
+
+        Mouse.MoveTo(Center(app.Find("playheadClock")));
+        Mouse.Down();
+        app.Press(VirtualKeyShort.DELETE);
+        Mouse.Up();
+        AssertKept("mouse button down");
+
+        app.Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_2);
+        app.Press(VirtualKeyShort.DELETE);
+        Thread.Sleep(400);
+        app.Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_1);
+        AssertKept("Lyric mode");
+
+        Mouse.Click(Center(app.FindAllByIdPrefix("mediaRow-")[0])); // a row reports a wrong place to click
+        app.Press(VirtualKeyShort.DELETE);
+        AssertKept("media list");
+
+        app.Find("audioWaveform").Focus();
+        app.Press(VirtualKeyShort.DELETE);
+        Assert.True(HasCues(0), "still selected");
+    }
+
+    [UiFact]
     public void Space_TogglesPlayback()
     {
         var workDir = Path.Combine(Path.GetTempPath(), "onlycue-ui-" + Guid.NewGuid().ToString("N")[..8]);
