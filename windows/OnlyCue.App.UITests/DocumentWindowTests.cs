@@ -303,25 +303,53 @@ public sealed class DocumentWindowTests
     }
 
     [UiFact]
-    public void PlaybackKeys_OpenNoMenu_WhenNobodyPutTheFocusThere()
+    public void PlaybackKeys_OpenNoMenu_WhereverTheFocusWasLeft()
     {
         // A new window and a finished menu command used to leave the focus on the menu bar (#992).
         var workDir = Path.Combine(Path.GetTempPath(), "onlycue-ui-" + Guid.NewGuid().ToString("N")[..8]);
         Directory.CreateDirectory(workDir);
         using var app = AppSession.Launch(MakeDocument(workDir));
         bool MenuIsOpen() => !app.IsGone("newMenuItem") || !app.IsGone("miniPlayerMenuItem");
+        string Clock() => app.Find("playheadClock").Name;
+        bool Moves()
+        {
+            var from = Clock();
+            return app.WaitUntil(() => Clock() != from, TimeSpan.FromSeconds(1));
+        }
+
+        void AssertSpaceOnlyToggles(string after)
+        {
+            var played = Moves();
+            app.Press(VirtualKeyShort.SPACE);
+            Thread.Sleep(500);
+            Assert.False(MenuIsOpen(), after);
+            Assert.True(Moves() != played, after);
+        }
+
+        // No click, which would move the focus. Space does nothing until the clip has loaded.
+        Assert.True(app.WaitUntil(() =>
+        {
+            app.Press(VirtualKeyShort.SPACE);
+            return Moves();
+        }));
+        Assert.False(MenuIsOpen(), "new window");
+
+        // The breakdown hides the waveform, which has the focus by default.
+        foreach (var command in new[] { "showModeMenuItem", "showTimelineBreakdownMenuItem" })
+        {
+            app.Find("menuView").Click();
+            app.FindAnywhere(command).Patterns.Toggle.Pattern.Toggle();
+            Assert.True(app.WaitUntil(() => !MenuIsOpen()));
+            AssertSpaceOnlyToggles(command);
+        }
+
+        app.Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.SHIFT, VirtualKeyShort.KEY_B);
         app.Find("audioWaveform");
+        AssertSpaceOnlyToggles("breakdown hidden by its shortcut");
 
-        app.Press(VirtualKeyShort.SPACE);
-        Thread.Sleep(700);
-        Assert.False(MenuIsOpen());
-
-        app.Find("menuView").Click();
-        app.FindAnywhere("showModeMenuItem").Patterns.Toggle.Pattern.Toggle();
-        Assert.True(app.WaitUntil(() => !MenuIsOpen()));
-        app.Press(VirtualKeyShort.SPACE);
-        Thread.Sleep(700);
-        Assert.False(MenuIsOpen());
+        app.Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.SHIFT, VirtualKeyShort.KEY_B);
+        app.Find("timelineBreakdownArea");
+        AssertSpaceOnlyToggles("breakdown shown by its shortcut");
     }
 
     [UiFact]
