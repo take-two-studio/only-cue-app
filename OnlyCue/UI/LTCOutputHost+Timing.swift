@@ -12,35 +12,42 @@ extension LTCOutputHost {
     /// The player has moved during playback. LTC goes on until the song is heard from there.
     func jumped(since began: TimeInterval) {
         guard engine.isPlaying, output.isRunning else { return }
-        guard hearsMusic else { return followPlayer() }
-        // The tap reports the first sound, perhaps already. Where there is none, as after
-        // the end of a video's sound, LTC goes by the player.
-        let id = UUID(), wait = waitID, target = engine.currentTime
-        jumpID = id
+        let target = engine.currentTime
+        guard hearsMusic, hasSound(at: target) else { return followPlayer() }
+        // The tap reports the first sound, perhaps already. Should it not, LTC goes by the
+        // player.
+        let wait = waitID, seeks = engine.seeksBegun
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(1_500))
-            guard id == jumpID, wait == waitID else { return }
+            guard wait == waitID, seeks == engine.seeksBegun else { return }
             // Just as a jump begins, the sound of the one before it may still be reported.
             let isHeard = lastSound.hostTime >= began && abs(lastSound.position - target) < 0.5
             if !isHeard { followPlayer() }
         }
     }
 
+    /// The sound of a video can end before its picture.
+    private func hasSound(at seconds: TimeInterval) -> Bool {
+        guard let track = engine.loadedItem.flatMap(ProgramAudioTap.loadedTrack),
+              case .loaded(let range) = track.status(of: .timeRange) else { return true }
+        return seconds < range.end.seconds - 0.1
+    }
+
     /// What a tap calls with its first sound, and with the first one after each jump. LTC
     /// does not wait forever for the start: a song may take long to load, or bring no
     /// sound at all.
     func startingLTC() -> @MainActor @Sendable (ProgramAudioTap.Start) -> Void {
-        let id = UUID()
+        let id = UUID(), began = CACurrentMediaTime()
         waitID = id
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(1_500))
-            if id == waitID, output.isWaitingForMusic { followPlayer() }
+            if id == waitID, lastSound.hostTime < began { followPlayer() }
         }
         return { start in
             guard id == waitID else { return }
             followID = nil   // the music itself is what LTC has to match
             lastSound = PlayerEngine.Clock(position: start.position, hostTime: CACurrentMediaTime())
-            songStarted(start, stayingWithin: -0.02...0.15)
+            songStarted(start, stayingWithin: -0.02...0.06)
         }
     }
 
@@ -63,6 +70,7 @@ extension LTCOutputHost {
                 last = clock
                 try? await Task.sleep(for: .milliseconds(10))
             }
+            guard id == followID, wait == waitID else { return }
             songStarted(ProgramAudioTap.Start(position: engine.currentTime, time: 0), stayingWithin: 0...0)
         }
     }

@@ -54,8 +54,6 @@ struct LTCOutputHost: ViewModifier {
     /// The last first sound that the tap reported after a start or a jump: when, and its
     /// position in the song.
     @State var lastSound = PlayerEngine.Clock(position: 0, hostTime: 0)
-    /// The last jump, so that the timer of an older one is ignored.
-    @State var jumpID: UUID?
 
     var currentSession: LTCSession? {
         guard let item = engine.loadedItem, let clipID = clip?.id else { return nil }
@@ -154,11 +152,17 @@ struct LTCOutputHost: ViewModifier {
         engine.prepareItem = {
             await prepare($0, for: $1)
             // For `start`, which cannot wait for them.
-            _ = try? await $0.asset.load(.tracks)
+            let tracks = try? await $0.asset.load(.tracks)
+            _ = try? await tracks?.first { $0.mediaType == .audio }?.load(.timeRange)
         }
         engine.willPlay = {
-            guard routingStore.settings.hasTrackChannels else { return }
-            start(playing: true)
+            guard routingStore.settings.isComplete else { return }
+            if routingStore.settings.hasTrackChannels {
+                start(playing: true)
+            } else {
+                // LTC starts when this host hears of it. MIDI timecode must not go ahead.
+                engine.timecodeStart = .waiting
+            }
             // A pause right after Play, or a song that cannot play, never shows in `isPlaying`.
             Task { @MainActor in if !engine.isPlaying { start(playing: false) } }
         }

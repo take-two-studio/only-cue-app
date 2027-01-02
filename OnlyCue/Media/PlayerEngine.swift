@@ -35,10 +35,13 @@ final class PlayerEngine {
     @ObservationIgnored
     var willPlay: (() -> Void)?
 
-    /// Called after every seek, once the player is there, with the host time in seconds
-    /// at which the seek began (#985).
+    /// Called after every seek that took the loaded song to its target, with the host time
+    /// in seconds at which it began (#985).
     @ObservationIgnored
     var didSeek: ((TimeInterval) -> Void)?
+    /// How many seeks have begun, so that what waits after one can tell that another came.
+    @ObservationIgnored
+    private(set) var seeksBegun = 0
 
     /// Where the song is at a host time, both in seconds.
     struct Clock: Equatable {
@@ -292,13 +295,16 @@ final class PlayerEngine {
     func seek(to seconds: TimeInterval) async {
         isAtEnd = false
         let began = CACurrentMediaTime()
+        let item = loadedItem
+        seeksBegun += 1
         let target = CMTime(seconds: seconds, preferredTimescale: 600)
-        await player.seek(to: target, toleranceBefore: .zero, toleranceAfter: .zero)
+        let isThere = await player.seek(to: target, toleranceBefore: .zero, toleranceAfter: .zero)
         // Again: the end may have been reported while the seek was on its way.
         isAtEnd = false
         currentTime = seconds
         currentTimeObservedAt = CACurrentMediaTime()
-        didSeek?(began)
+        // Another seek or another song can cut it short.
+        if isThere, item === loadedItem { didSeek?(began) }
     }
 
     // MARK: - Playback rate
