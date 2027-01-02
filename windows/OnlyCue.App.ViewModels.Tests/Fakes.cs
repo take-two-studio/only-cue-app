@@ -78,7 +78,9 @@ internal sealed class FakePlaybackEngine : IPlaybackEngine
     {
         if (LoadGate is { } gate)
         {
-            await gate.Task.WaitAsync(cancellationToken);
+            // Like the real one: opening a file cannot be stopped, only its result ignored.
+            await gate.Task;
+            cancellationToken.ThrowIfCancellationRequested();
         }
 
         LoadedPath = path;
@@ -111,18 +113,11 @@ internal sealed class FakePlaybackEngine : IPlaybackEngine
         StateChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    /// <summary>When set, a seek waits for it, like a video.</summary>
-    public TaskCompletionSource? SeekGate { get; set; }
-
-    public async Task SeekAsync(double seconds)
+    public Task SeekAsync(double seconds)
     {
-        if (SeekGate is { } gate)
-        {
-            await gate.Task;
-        }
-
         CurrentTime = seconds;
         Log.Add($"seek {seconds.ToString(System.Globalization.CultureInfo.InvariantCulture)}");
+        return Task.CompletedTask;
     }
 
     public void RaiseEnded() => MediaEnded?.Invoke(this, EventArgs.Empty);

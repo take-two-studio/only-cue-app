@@ -383,108 +383,68 @@ public sealed class DocumentViewModelTests : IDisposable
 
     // MARK: - Letting go of the media for a moment (#978)
 
-    [Fact]
-    public async Task AReleasedSong_StaysTheStartingSong_UntilItPlays()
+    [Theory]
+    [InlineData(PlaybackMode.PlayOnce, 5)]
+    [InlineData(PlaybackMode.Loop, 120)] // ended just before
+    [InlineData(PlaybackMode.AutoNext, 120)]
+    public async Task AReleasedSong_IsPausedWhereItWas(PlaybackMode mode, double position)
     {
         using var vm = MakeVm(DocumentWithItems("a.wav", "b.wav"));
+        vm.SetPlaybackMode(mode);
         await vm.ReloadActiveAsync();
         _engine.Play();
-        _engine.CurrentTime = 5;
-        var reload = vm.ReleaseMedia(wasPlaying: true);
-        _engine.SeekGate = new TaskCompletionSource();
+        _engine.CurrentTime = position;
 
-        var reloading = reload();
+        await vm.ReleaseMedia()();
 
+        Assert.EndsWith("a.wav", _engine.LoadedPath);
+        Assert.Equal(position, _engine.CurrentTime);
         Assert.False(_engine.IsPlaying);
-        Assert.True(vm.IsStartingSong); // a click in Show mode must not cut it off
-        _engine.SeekGate.SetResult();
-        await reloading;
-        Assert.True(_engine.IsPlaying);
-        Assert.False(vm.IsStartingSong);
     }
 
     [Fact]
-    public async Task AReleasedSong_DoesNotPlay_WhenAnotherOneWasChosenMeanwhile()
+    public async Task AReleasedSong_LeavesASongAlone_ThatWasChosenMeanwhile()
     {
         using var vm = MakeVm(DocumentWithItems("a.wav", "b.wav"));
         await vm.ReloadActiveAsync();
         _engine.CurrentTime = 5;
-        var reload = vm.ReleaseMedia(wasPlaying: true);
-        var gate = _engine.SeekGate = new TaskCompletionSource();
-        var reloading = reload();
-
-        _engine.SeekGate = null;
+        var reload = vm.ReleaseMedia();
         CueCommands.SetActiveItem(vm.Model.Items[1].Id, vm.Document);
-        await vm.ReloadActiveAsync();
-        gate.SetResult();
-        await reloading;
+        _engine.Play();
+        _engine.Log.Clear();
 
+        await reload();
+
+        Assert.Empty(_engine.Log);
         Assert.EndsWith("b.wav", _engine.LoadedPath);
-        Assert.False(_engine.IsPlaying);
+        Assert.True(_engine.IsPlaying);
     }
 
     [Fact]
-    public async Task TheLastSongThatEndedMeanwhile_StaysAtItsEnd()
+    public async Task AReleasedSong_StaysClosed_WhenItsProjectWasClosedMeanwhile()
     {
-        using var vm = MakeVm(DocumentWithItems("a.wav"));
-        vm.SetPlaybackMode(PlaybackMode.AutoNext);
+        var vm = MakeVm(DocumentWithItems("a.wav"));
         await vm.ReloadActiveAsync();
-        _engine.CurrentTime = _engine.Duration;
+        var reload = vm.ReleaseMedia();
+        vm.Dispose();
+        _engine.Log.Clear();
 
-        await vm.ReleaseMedia(wasPlaying: true)();
+        await reload();
 
-        Assert.False(_engine.IsPlaying);
-        Assert.Equal(_engine.Duration, _engine.CurrentTime);
+        Assert.Empty(_engine.Log);
     }
 
     [Fact]
-    public async Task ASongThatEndedMeanwhile_WithTimecodeOn_SaysWhyItStops()
-    {
-        using var vm = MakeVm(DocumentWithItems("a.wav"));
-        vm.SetPlaybackMode(PlaybackMode.Loop);
-        vm.TimecodeOutputEngaged = true;
-        await vm.ReloadActiveAsync();
-        _engine.CurrentTime = _engine.Duration;
-        var flashes = 0;
-        vm.InterlockEngaged += (_, _) => flashes++;
-
-        await vm.ReleaseMedia(wasPlaying: true)();
-
-        Assert.Equal(1, flashes);
-        Assert.False(_engine.IsPlaying);
-    }
-
-    [Fact]
-    public async Task ReleasingASongThatIsStarting_EndsItsStart()
+    public void ReleasingASongThatIsStarting_EndsItsStart()
     {
         using var vm = MakeVm(DocumentWithItems("a.wav"));
         _engine.LoadGate = new TaskCompletionSource();
         _ = vm.ReloadActiveAsync(playWhenLoaded: true);
         Assert.True(vm.IsStartingSong);
 
-        _ = vm.ReleaseMedia(wasPlaying: true);
+        _ = vm.ReleaseMedia();
 
         Assert.False(vm.IsStartingSong); // else Show mode would refuse every other song
-        await Task.CompletedTask;
-    }
-
-    [Theory]
-    [InlineData(PlaybackMode.AutoNext, "b.wav", true)]
-    [InlineData(PlaybackMode.Loop, "a.wav", true)]
-    [InlineData(PlaybackMode.PlayOnce, "a.wav", false)]
-    public async Task ASongThatEndedMeanwhile_IsFollowedAsUsual(PlaybackMode mode, string song, bool isPlaying)
-    {
-        // The export blocks the window, and unloading drops the report of the end.
-        using var vm = MakeVm(DocumentWithItems("a.wav", "b.wav"));
-        vm.SetPlaybackMode(mode);
-        await vm.ReloadActiveAsync();
-        _engine.CurrentTime = _engine.Duration;
-
-        await vm.ReleaseMedia(wasPlaying: true)();
-
-        Assert.EndsWith(song, _engine.LoadedPath);
-        Assert.Equal(isPlaying, _engine.IsPlaying);
-        Assert.Equal(mode == PlaybackMode.PlayOnce ? _engine.Duration : 0, _engine.CurrentTime);
     }
 
     [Fact]
