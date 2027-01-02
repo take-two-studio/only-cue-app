@@ -60,6 +60,43 @@ public sealed class DocumentWindowTests
     }
 
     [UiFact]
+    public void Space_AtTheEndOfAVideo_DoesNotStartItOver()
+    {
+        // A stray key must not start a song over during a show (#975).
+        var workDir = Path.Combine(Path.GetTempPath(), "onlycue-ui-" + Guid.NewGuid().ToString("N")[..8]);
+        Directory.CreateDirectory(workDir);
+        using var app = AppSession.Launch(MakeDocument(workDir, document =>
+        {
+            var video = Path.Combine(workDir, "silent-video-90s.mov");
+            File.Copy(AppSession.FixturePath("silent-video-90s.mov"), video);
+            var item = document.Model.Items[0];
+            item.Media = new MediaReference { DisplayName = "silent-video-90s.mov", Kind = MediaKind.Video, Duration = 90, BookmarkData = WindowsMediaPath.Encode(video) };
+            var type = document.Model.CuePointTypes[0].Id;
+            item.Cues.Add(new Cue { Id = Guid.NewGuid(), TypeId = type, CueNumber = 1, Name = "Verse", Time = 10 });
+            item.Cues.Add(new Cue { Id = Guid.NewGuid(), TypeId = type, CueNumber = 2, Name = "Last", Time = 89 });
+        }));
+        string Clock() => app.Find("playheadClock").Name;
+        bool Shows(string time) => app.WaitUntil(() => Clock() == time, TimeSpan.FromSeconds(1));
+        // The step does nothing until the clip has loaded.
+        Assert.True(app.WaitUntil(() =>
+        {
+            app.Press(VirtualKeyShort.DOWN);
+            return Shows("00:01:29:00");
+        }), Clock());
+        app.Press(VirtualKeyShort.SPACE);
+        Assert.True(app.WaitUntil(() => Clock() == "00:01:30:00"), Clock());
+
+        app.Press(VirtualKeyShort.SPACE);
+        Thread.Sleep(1000);
+        Assert.Equal("00:01:30:00", Clock());
+
+        app.Press(VirtualKeyShort.UP);
+        Assert.True(Shows("00:00:10:00"), Clock());
+        app.Press(VirtualKeyShort.SPACE);
+        Assert.True(app.WaitUntil(() => string.CompareOrdinal(Clock(), "00:00:10:00") > 0), Clock());
+    }
+
+    [UiFact]
     public void Launch_WithoutADocument_ShowsTheStartPage()
     {
         using var app = AppSession.Launch();
