@@ -113,7 +113,7 @@ public sealed class VideoPlaybackBackend : IPlaybackBackend
     public void Play()
     {
         _picture.Play();
-        if (_usesSound)
+        if (_usesSound && _picture.IsPlaying) // not at the end
         {
             StartSound();
         }
