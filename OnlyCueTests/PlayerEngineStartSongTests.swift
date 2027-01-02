@@ -89,19 +89,18 @@ final class PlayerEngineStartSongTests: XCTestCase {
         await engine.load(asset: asset)
         engine.play()
 
-        // Looked at right when the new item goes in, before the engine reads the
-        // player's rate again. Its timer may be first, so more than one try.
+        // Looked at right when the new item is in, before the player's timer fires.
         var seen: (isPlaying: Bool, counts: Bool)?
-        for _ in 0..<20 where seen?.isPlaying != false {
-            withObservationTracking { _ = engine.loadedItem } onChange: {
-                Task { @MainActor in seen = (engine.isPlaying, engine.isPlayingOrStartingSong) }
-            }
-            await engine.load(asset: asset)
-            await Task.yield()
+        withObservationTracking { _ = engine.loadedItem } onChange: {
+            Task { @MainActor in seen = (engine.isPlaying, engine.isPlayingOrStartingSong) }
         }
+        await engine.load(asset: asset)
+        await Task.yield()
 
-        XCTAssertEqual(seen?.isPlaying, false, "the late load should have reset the rate")
+        XCTAssertEqual(seen?.isPlaying, true)
         XCTAssertEqual(seen?.counts, true)
+        XCTAssertGreaterThan(engine.player.rate, 0)
+        engine.pause()
     }
 
     private func makeAsset(duration: TimeInterval = 5) throws -> AVURLAsset {

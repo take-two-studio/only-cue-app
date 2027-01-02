@@ -26,6 +26,35 @@ final class ProgramAudioRingBufferTests: XCTestCase {
         XCTAssertEqual(ring.drain(frameCount: 0), [])
     }
 
+    /// The music waits for LTC, which starts at the same moment (#970).
+    func test_held_playsNothing_andLosesNothing() {
+        let ring = ProgramAudioRingBuffer(capacityFrames: 8, reserveFrames: 2)
+        ring.hold()
+        ring.push(interleavedStereo: [1, 1, 2, 2, 3, 3])
+        XCTAssertEqual(ring.drain(frameCount: 2, at: 0, sampleRate: 1), [0, 0, 0, 0])
+
+        ring.release(at: 11)
+
+        XCTAssertEqual(ring.drain(frameCount: 4, at: 2, sampleRate: 1), [Float](repeating: 0, count: 8), "too early")
+        XCTAssertEqual(ring.drain(frameCount: 4, at: 10, sampleRate: 1), [0, 0, 1, 1, 2, 2, 3, 3], "from the second frame")
+    }
+
+    func test_released_forATimeThatHasPassed_playsAtOnce() {
+        let ring = ProgramAudioRingBuffer(capacityFrames: 8)
+        ring.hold()
+        ring.push(interleavedStereo: [1, 1])
+        ring.release(at: 1)
+        XCTAssertEqual(ring.drain(frameCount: 1, at: 5, sampleRate: 1), [1, 1])
+    }
+
+    func test_flush_keepsHolding() {
+        let ring = ProgramAudioRingBuffer(capacityFrames: 8)
+        ring.hold()
+        ring.flush()
+        ring.push(interleavedStereo: [1, 1])
+        XCTAssertEqual(ring.drain(frameCount: 1, at: 5, sampleRate: 1), [0, 0])
+    }
+
     func test_wrapAround_preservesOrder() {
         let ring = ProgramAudioRingBuffer(capacityFrames: 4)
         ring.push(interleavedStereo: [1, 1, 2, 2, 3, 3])      // 3 frames
@@ -112,9 +141,9 @@ final class ProgramAudioRingBufferTests: XCTestCase {
 private extension ProgramAudioRingBuffer {
 
     /// What `drain` hands out, as interleaved stereo.
-    func drain(frameCount: Int) -> [Float] {
+    func drain(frameCount: Int, at time: TimeInterval = 0, sampleRate: Double = 48_000) -> [Float] {
         var out: [Float] = []
-        drain(frameCount: frameCount) { frame, left, right in
+        drain(frameCount: frameCount, at: time, sampleRate: sampleRate) { frame, left, right in
             XCTAssertEqual(frame, out.count / 2)
             out += [left, right]
         }

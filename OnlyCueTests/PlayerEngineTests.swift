@@ -28,6 +28,44 @@ final class PlayerEngineTests: XCTestCase {
         )
     }
 
+    /// What has to hold from the first sound on cannot wait for `isPlaying` (#970).
+    func test_willPlay_isCalledBeforeThePlayerStarts() async throws {
+        let engine = PlayerEngine()
+        let url = try SilentAudioFixture.makeWAV(duration: 5)
+        defer { try? FileManager.default.removeItem(at: url) }
+        await engine.load(asset: AVURLAsset(url: url))
+        var rates: [Float] = []
+        engine.willPlay = { rates.append(engine.player.rate) }
+
+        engine.play()
+        engine.play()
+        XCTAssertEqual(rates, [0], "once, and not again while it plays")
+
+        engine.pause()
+        engine.play()
+        XCTAssertEqual(rates, [0, 0])
+        engine.pause()
+    }
+
+    func test_loadingWhilePlaying_goesOnWithTheNewSong_andCallsWillPlayForIt() async throws {
+        let engine = PlayerEngine()
+        let url = try SilentAudioFixture.makeWAV(duration: 5)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let asset = AVURLAsset(url: url)
+        await engine.load(asset: asset)
+        engine.play()
+        var heard: [(loaded: AVPlayerItem?, inPlayer: AVPlayerItem?)] = []
+        engine.willPlay = { heard.append((engine.loadedItem, engine.player.currentItem)) }
+
+        await engine.load(asset: asset)
+
+        XCTAssertEqual(heard.count, 1)
+        XCTAssertTrue(heard.first?.loaded === engine.loadedItem)
+        XCTAssertFalse(heard.first?.inPlayer === engine.loadedItem, "before the player has it")
+        XCTAssertGreaterThan(engine.player.rate, 0)
+        engine.pause()
+    }
+
     func test_pause_resetsRateToZero() {
         let engine = PlayerEngine()
         engine.play()
