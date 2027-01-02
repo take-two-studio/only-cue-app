@@ -199,12 +199,12 @@ final class LTCAudioOutputTests: XCTestCase {
         XCTAssertFalse(output.isRunning)
     }
 
-    func test_update_whenNotRunning_isHarmless() {
+    func test_begin_whenNotRunning_isHarmless() {
         let output = LTCAudioOutput()
         guard let timecode = Timecode(hours: 1, minutes: 0, seconds: 0, frames: 0, rate: .fps30) else {
             return XCTFail("invalid timecode")
         }
-        output.update(at: timecode)
+        output.begin(at: timecode, ltcTime: 0, musicTime: 0)
         XCTAssertFalse(output.isRunning)
     }
 

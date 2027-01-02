@@ -14,7 +14,7 @@ import CoreAudio
 /// disconnect / sample-rate change) through `onDeviceChange`.
 ///
 /// Caller responsibilities (see `LTCAudioOutput` consumers): call `start`/`stop`
-/// alongside transport play/pause, and `update(timecode:)` on seek.
+/// alongside transport play/pause, and `begin` once the song plays and after a seek.
 ///
 /// **Not headless-testable** — the engine + device wiring needs real Core Audio
 /// hardware. The pure parts (`LTCSchedule`, `makeBuffer`) are unit-tested; this
@@ -25,7 +25,7 @@ final class LTCAudioOutput: ObservableObject {
     /// Whether the engine runs. LTC goes out unless `isWaitingForMusic`.
     @Published private(set) var isRunning = false
     /// The engine runs, but LTC stays silent until `begin`, to start together with the
-    /// music (#970).
+    /// music on the Track channels (#970) or with the player's clock (#985).
     @Published private(set) var isWaitingForMusic = false
     /// The most recent failure (e.g. the routed device vanished), for UI to surface.
     @Published private(set) var lastError: String?
@@ -65,7 +65,7 @@ final class LTCAudioOutput: ObservableObject {
     /// Buffers handed to `playerNode` that haven't reported completion yet — the
     /// current lead. `topUpBuffers` schedules until this reaches `primeCount`.
     private var outstandingBuffers = 0
-    /// Bumped on every rebuild / `stop` / `update`. Completion handlers capture
+    /// Bumped on every rebuild / `stop` / `begin`. Completion handlers capture
     /// the generation they were scheduled under and ignore themselves once it's
     /// stale, so a superseded schedule's late completions don't skew the count.
     private var pumpGeneration = 0
@@ -128,11 +128,14 @@ final class LTCAudioOutput: ObservableObject {
         restartEngine()
     }
 
-    /// Ends the wait: the music plays from `musicTime` and LTC from `timecode` at
-    /// `ltcTime`, both host times in seconds.
+    /// Ends the wait, or moves LTC after a jump: the music plays from `musicTime` and LTC
+    /// from `timecode` at `ltcTime`, both host times in seconds.
     func begin(at timecode: Timecode, ltcTime: TimeInterval, musicTime: TimeInterval) {
-        guard isRunning, isWaitingForMusic, let pending = pendingStart, let format = renderFormat else { return }
+        guard isRunning, let pending = pendingStart, let format = renderFormat else { return }
         isWaitingForMusic = false
+        pumpGeneration += 1
+        outstandingBuffers = 0
+        playerNode.stop()
         pendingStart = (timecode, pending.routing)
         schedule = makeSchedule(at: timecode, amplitude: pending.routing.amplitude, format: format)
         topUpBuffers()
@@ -158,19 +161,9 @@ final class LTCAudioOutput: ObservableObject {
         isWaitingForMusic = false
     }
 
-    /// Move the LTC stream to `timecode` (e.g. after a seek). Re-cues on the
-    /// existing engine/connection — no device reconfigure or reconnect — so a
-    /// scrub is a short re-prime, not a full restart. No-op if not running.
-    func update(at timecode: Timecode) {
-        guard isRunning, !isWaitingForMusic, let pending = pendingStart, let format = renderFormat else { return }
-        pumpGeneration += 1
-        outstandingBuffers = 0
-        pendingStart = (timecode, pending.routing)
-        playerNode.stop()
-        programRing?.flush()
-        schedule = makeSchedule(at: timecode, amplitude: pending.routing.amplitude, format: format)
-        playerNode.play()
-        topUpBuffers()
+    /// Lets the music go on at `time` without moving LTC.
+    func playMusic(at time: TimeInterval) {
+        programRing?.release(at: time)
     }
 
     private func makeSchedule(at timecode: Timecode, amplitude: Float, format: AVAudioFormat) -> LTCSchedule {

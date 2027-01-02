@@ -11,8 +11,8 @@ private final class ProgramTapContext {
     /// LTC channel to exclude (music-only mode). `nil` = no exclusion, so the
     /// source buffer feeds the downmix untouched — byte-identical to the original.
     let ltcChannel: Int?
-    /// Told once about the first sound. `nil` after that.
-    var onStart: (@MainActor @Sendable (ProgramAudioTap.Start) -> Void)?
+    /// Told about the first sound, and about the first one after each jump.
+    let onStart: (@MainActor @Sendable (ProgramAudioTap.Start) -> Void)?
     var start: ProgramAudioStart?
     var converter: AVAudioConverter?
     var sourceFormat: AVAudioFormat?
@@ -22,6 +22,16 @@ private final class ProgramTapContext {
     /// After this, nothing more is pushed, though the player may call the tap again.
     func detach() {
         isDetached.withLock { $0 = true }
+    }
+
+    /// For the first sound after a start or a jump: it waits until the host has planned
+    /// it, and what is left from before a jump is not heard any more.
+    func hold() {
+        isDetached.withLock {
+            guard !$0 else { return }
+            ring.hold()
+            ring.flush()
+        }
     }
 
     func push(_ samples: [Float]) {
@@ -75,8 +85,8 @@ final class ProgramAudioTap {
         let time: TimeInterval
     }
 
-    /// `onStart` is for a tap that LTC waits for: everything before the first sound is
-    /// then left out. Called once.
+    /// With `onStart`, everything before the first sound is left out. It is called for
+    /// that sound, and for the first one after each jump during playback (#985).
     init(
         ring: ProgramAudioRingBuffer,
         renderSampleRate: Double,
@@ -195,9 +205,12 @@ private func programTapPrepare(
 
 /// How many of a block's frames come before the music, or all of them.
 private func programTapLeadIn(_ context: ProgramTapContext, position: CMTime, frames: Int) -> (frames: Int, start: TimeInterval?) {
-    guard context.onStart != nil, context.start != nil else { return (0, nil) }
-    guard let found = context.start?.find(position: CMTimeGetSeconds(position), frames: frames) else { return (frames, nil) }
-    return (found.frame, found.position)
+    guard context.start != nil else { return (0, nil) }
+    if let found = context.start?.find(position: CMTimeGetSeconds(position), frames: frames) {
+        context.hold()
+        return (found.frame, found.position)
+    }
+    return (context.start?.isFound == true ? 0 : frames, nil)
 }
 
 /// Blocks come just as the one before is used up, so a first block that is cut short
@@ -206,7 +219,6 @@ private func programTapDidStart(_ context: ProgramTapContext, at position: TimeI
     let now = AVAudioTime.seconds(forHostTime: mach_absolute_time())
     let start = ProgramAudioTap.Start(position: position, time: now + missing + 0.05)
     if let onStart = context.onStart { Task { @MainActor in onStart(start) } }
-    context.onStart = nil
 }
 
 private func programTapUnprepare(_ tap: MTAudioProcessingTap) {
