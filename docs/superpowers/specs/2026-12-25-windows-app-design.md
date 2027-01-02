@@ -105,6 +105,11 @@ macOS chords map `⌘` → `Ctrl`, `⌥` → `Alt`; `⇧` stays. Plain-key bindi
 (Space, digits, `S`, arrows) are unchanged. The customizable keymap keeps the
 macOS action identifiers so presets are portable.
 
+While a dialog is open over a document window, every shortcut of that window is off,
+playback keys included (#961). Return and Space belong to the dialog, and in Show mode
+they would otherwise be GO and Play. Other document windows, the Mini Player, MIDI and
+OSC still work, so a show can go on behind a dialog.
+
 ### W6 — Localization
 
 English and Traditional Chinese, as on macOS. Windows embeds the macOS String
