@@ -4,6 +4,16 @@ Append-only session log. Newer entries on top.
 
 ---
 
+## 2027-01-02 (late night) — Menu commands stay in the document in front (#889)
+
+**On branch `issues/889`, macOS:**
+
+- **With several projects open, a menu command acts only on the one in front.** Before, Export Bundle asked once per open project, and Load Template changed them all. All commands that open a sheet or panel, the playback speed and the waveform zoom now share one check, `onMenuCommand`.
+- **A song's own menu acts on the project it was opened in**, also when that window is behind.
+- **Export Bundle and the PotPlayer export suggest the project's file name**, no longer "Untitled".
+
+---
+
 ## 2027-01-02 (night) — Only names that grandMA2 accepts, on macOS too (#954)
 
 **On branch `issues/954`, macOS, the same rule as Windows (#908):**
