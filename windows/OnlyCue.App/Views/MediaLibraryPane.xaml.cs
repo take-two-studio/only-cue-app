@@ -87,8 +87,16 @@ public sealed partial class MediaLibraryPane : UserControl
 
     private async void OnSelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_syncing || Document is null || Items.SelectedItem is not MediaItemRowViewModel row)
+        if (_syncing || Document is null)
         {
+            return;
+        }
+
+        if (Items.SelectedItem is not MediaItemRowViewModel row)
+        {
+            // Ctrl and a click, or the list is being filled again. Only the selection shows which song
+            // is loaded.
+            DispatcherQueue.TryEnqueue(SyncSelection);
             return;
         }
 
