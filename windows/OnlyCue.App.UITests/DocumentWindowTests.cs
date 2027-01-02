@@ -1,4 +1,5 @@
 using FlaUI.Core.AutomationElements;
+using FlaUI.Core.Input;
 using FlaUI.Core.WindowsAPI;
 using OnlyCue.Core.Document;
 
@@ -189,7 +190,6 @@ public sealed class DocumentWindowTests
 
         app.Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_Z);
         app.Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_3);
-        Thread.Sleep(500);
         app.Press(VirtualKeyShort.ESCAPE);
         Assert.True(app.WaitUntil(() => app.IsGone("typeManagementSheet")));
 
@@ -216,8 +216,7 @@ public sealed class DocumentWindowTests
             app.FindAnywhere("shortcutReferenceSheet");
         }
 
-        Assert.True(app.WaitUntil(() => app.TryFind("audioWaveform", TimeSpan.FromSeconds(1)) is not null));
-        app.Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_3);
+        app.Find("editorModeShow").Click();
         app.Find("showGoButton");
         var start = Clock();
 
@@ -235,6 +234,46 @@ public sealed class DocumentWindowTests
 
         app.Press(VirtualKeyShort.RETURN);
         Assert.True(app.WaitUntil(() => string.CompareOrdinal(Clock(), "00:00:10:00") >= 0), Clock());
+    }
+
+    [UiFact]
+    public void HoldingEscapeInADialog_IsNotStopOnceItCloses()
+    {
+        // The keyboard repeats a held key, and Stop sends a running show back to the start.
+        var workDir = Path.Combine(Path.GetTempPath(), "onlycue-ui-" + Guid.NewGuid().ToString("N")[..8]);
+        Directory.CreateDirectory(workDir);
+        using var app = AppSession.Launch(MakeDocument(workDir, document => document.Model.Items[0].Cues.Add(
+            new Cue { Id = Guid.NewGuid(), TypeId = document.Model.CuePointTypes[0].Id, CueNumber = 1, Name = "Verse", Time = 10 })));
+        string Clock() => app.Find("playheadClock").Name;
+        bool IsPast(string time) => string.CompareOrdinal(Clock(), time) >= 0;
+        app.Find("audioWaveform").Click();
+        Assert.True(app.WaitUntil(() =>
+        {
+            app.Press(VirtualKeyShort.DOWN);
+            return app.WaitUntil(() => IsPast("00:00:10:00"), TimeSpan.FromSeconds(1));
+        }), Clock());
+        app.Find("menuHelp").Click();
+        app.FindAnywhere("keyboardShortcutsMenuItem").Patterns.Invoke.Pattern.Invoke();
+        app.FindAnywhere("shortcutReferenceSheet");
+
+        try
+        {
+            for (var repeat = 0; repeat < 40; repeat++)
+            {
+                Keyboard.Press(VirtualKeyShort.ESCAPE);
+                Thread.Sleep(30);
+            }
+
+            Assert.True(app.WaitUntil(() => app.IsGone("shortcutReferenceSheet")));
+            Assert.True(IsPast("00:00:10:00"), Clock());
+        }
+        finally
+        {
+            Keyboard.Release(VirtualKeyShort.ESCAPE);
+        }
+
+        app.Press(VirtualKeyShort.ESCAPE);
+        Assert.True(app.WaitUntil(() => !IsPast("00:00:10:00")), Clock());
     }
 
     [UiFact]
