@@ -594,6 +594,20 @@ public sealed class DocumentWindowTests
     }
 
     [UiFact]
+    public void EditMedia_RenamesTheSong_InTheMediaList()
+    {
+        // The name is also what assistive technology reads for the row.
+        using var app = AppSession.Launch(MakeSetlist(AppSession.NewWorkDir(), songs: 2));
+        Mouse.RightClick(Center(app.FindAllByIdPrefix("mediaRow-")[1]));
+        app.FindAnywhere("mediaContextEdit").Click();
+        app.FindAnywhere("mediaEditAlternateName").AsTextBox().Text = "Encore";
+        app.FindAnywhere("PrimaryButton").AsButton().Invoke();
+
+        Assert.True(app.WaitUntil(() => app.IsGone("mediaEditSheet")));
+        Assert.Equal("Encore", app.FindAllByIdPrefix("mediaRow-")[1].Name);
+    }
+
+    [UiFact]
     public void ShowMode_KeepsThePlayingSongSelected_WhenAnotherOneIsClicked()
     {
         using var app = AppSession.Launch(MakeSetlist(AppSession.NewWorkDir(), songs: 40));
@@ -601,12 +615,11 @@ public sealed class DocumentWindowTests
         double Scrolled() => list.Patterns.Scroll.Pattern.VerticalScrollPercent.Value;
         AutomationElement Song(string name) => app.FindAllByIdPrefix("mediaRow-").Single(row => row.Name == name);
         bool IsSelected(string name) => Song(name).Patterns.SelectionItem.Pattern.IsSelected.Value;
-        void ScrollToEnd() => Assert.True(app.WaitUntil(() =>
+        void ScrollToEnd()
         {
-            list.Patterns.Scroll.Pattern.SetScrollPercent(-1, 100); // again when the list was built anew meanwhile (#1004)
-            Thread.Sleep(300);
-            return Scrolled() > 99 && app.FindAllByIdPrefix("mediaRow-").Any(row => row.Name == "Song 39");
-        }));
+            list.Patterns.Scroll.Pattern.SetScrollPercent(-1, 100);
+            Assert.True(app.WaitUntil(() => Scrolled() > 99 && app.FindAllByIdPrefix("mediaRow-").Any(row => row.Name == "Song 39")));
+        }
 
         app.Find("editorModeShow").Click();
         var start = StartPlaying(app);
@@ -627,6 +640,13 @@ public sealed class DocumentWindowTests
         Mouse.Click(Center(Song("Song 39"))); // the same one again, which now switches to it
         string Active() => app.Find("activeMediaNameHeader").Name;
         Assert.True(app.WaitUntil(() => Active() == "Song 39" && Clock(app) == start), $"{Active()} at {Clock(app)}");
+        Assert.True(IsSelected("Song 39"));
+        Assert.True(Scrolled() > 99, $"the list scrolled to {Scrolled()}"); // (#1004)
+
+        app.Find("editorModeCue").Click();
+        app.Press(VirtualKeyShort.KEY_M);
+        Assert.True(app.WaitUntil(() => app.FindAllByIdPrefix("cueRow-").Count == 1));
+        Assert.True(Scrolled() > 99, $"a new cue scrolled the list to {Scrolled()}");
     }
 
     [UiFact]
