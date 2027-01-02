@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Reflection;
 using FlaUI.Core;
 using FlaUI.Core.AutomationElements;
 using FlaUI.Core.Definitions;
@@ -167,34 +168,14 @@ public sealed class AppSession : IDisposable
     private static string Quote(string arg) => arg.Contains(' ') ? $"\"{arg}\"" : arg;
 
     /// <summary>The app that was built together with these tests (#972).</summary>
-    internal static string BuiltExe => string.Empty;
+    internal static string BuiltExe { get; } = typeof(AppSession).Assembly
+        .GetCustomAttributes<AssemblyMetadataAttribute>()
+        .Single(attribute => attribute.Key == "AppUnderTest").Value!;
 
     private static string LocateExe()
     {
         var fromEnv = Environment.GetEnvironmentVariable("ONLYCUE_EXE");
-        if (!string.IsNullOrEmpty(fromEnv) && File.Exists(fromEnv))
-        {
-            return fromEnv;
-        }
-
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null && !Directory.Exists(Path.Combine(dir.FullName, "OnlyCue.App")))
-        {
-            dir = dir.Parent;
-        }
-
-        if (dir is null)
-        {
-            throw new FileNotFoundException("Cannot find the windows/ folder; set ONLYCUE_EXE.");
-        }
-
-        var candidates = Directory.EnumerateFiles(Path.Combine(dir.FullName, "OnlyCue.App", "bin"), "OnlyCue.exe", SearchOption.AllDirectories)
-            .Select(path => new FileInfo(path))
-            .OrderByDescending(file => file.LastWriteTimeUtc)
-            .ToList();
-        return candidates.Count > 0
-            ? candidates[0].FullName
-            : throw new FileNotFoundException("Build OnlyCue.App first, or set ONLYCUE_EXE.");
+        return string.IsNullOrEmpty(fromEnv) ? BuiltExe : fromEnv;
     }
 }
 
