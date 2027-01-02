@@ -24,6 +24,11 @@ public sealed class MediaPlayerVideoBackend : IPlaybackBackend
     private PlayerItem? _item;
     private volatile bool _playing;
 
+    // Told to play at its end, MediaPlayer starts over, so Play must not reach it there (#975).
+    // It reports its end after a seek as well; that counts only once the user presses Play.
+    private volatile bool _atEnd;
+    private volatile bool _endReported;
+
     public MediaPlayerVideoBackend()
     {
         MediaPlayer = new MediaPlayer { AutoPlay = false };
@@ -54,6 +59,7 @@ public sealed class MediaPlayerVideoBackend : IPlaybackBackend
     public async Task<double> OpenAsync(PlayerItem? item, CancellationToken cancellationToken)
     {
         _playing = false;
+        _atEnd = _endReported = false;
         MediaPlayer.Pause();
         _item = null;
         if (item is null)
@@ -94,13 +100,20 @@ public sealed class MediaPlayerVideoBackend : IPlaybackBackend
 
     public void Play()
     {
-        if (_item is null)
+        if (_item is null || _endReported)
         {
             return;
         }
 
         _playing = true;
-        MediaPlayer.Play();
+        if (_atEnd)
+        {
+            ReportEnd();
+        }
+        else
+        {
+            MediaPlayer.Play();
+        }
     }
 
     public void Pause()
@@ -116,6 +129,7 @@ public sealed class MediaPlayerVideoBackend : IPlaybackBackend
             return;
         }
 
+        _atEnd = _endReported = false;
         var session = MediaPlayer.PlaybackSession;
         var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         void OnSeek(MediaPlaybackSession sender, object args) => done.TrySetResult();
@@ -139,7 +153,17 @@ public sealed class MediaPlayerVideoBackend : IPlaybackBackend
 
     private void OnMediaEnded(MediaPlayer sender, object args)
     {
+        _atEnd = true;
+        if (_playing)
+        {
+            ReportEnd();
+        }
+    }
+
+    private void ReportEnd()
+    {
         _playing = false;
+        _endReported = true;
         if (_item is { } item)
         {
             ReachedEnd?.Invoke(this, item);
