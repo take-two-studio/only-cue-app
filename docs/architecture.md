@@ -259,7 +259,7 @@ The cue selection is a `Set<Cue.ID>` (`DocumentView.cueSelection`, not undoable,
 
 ## Custom keyboard shortcuts
 
-User-rebindable shortcuts (epic #40 — complete). The keymap JSON is the source of truth; **every** `.keyboardShortcut(...)` in `AppCommands` (the menu commands) and in `DocumentView` (the `m` "Add Cue", `0`–`9` cue-type hotkeys, Space play/pause, ←→ jump ±1 s, ↑↓ prev/next cue), plus the `DocumentShortcutHints` cheat-sheet text, read it; the Settings → Keyboard editor writes it. Defaults are exactly the old hardcoded literals.
+User-rebindable shortcuts (epic #40 — complete). The keymap JSON is the source of truth; **every** `.keyboardShortcut(...)` in `AppCommands` (the menu commands) and in `DocumentView` (the `m` "Add Cue", `0`–`9` cue-type hotkeys, Space play/pause, ←→ jump ±1 s, ↑↓ prev/next cue, Esc Stop, ↩ GO in Show mode), plus the `DocumentShortcutHints` cheat-sheet text, read it; the Settings → Keyboard editor writes it. Defaults are exactly the old hardcoded literals.
 
 | Piece | API | Where it lives |
 |---|---|---|
