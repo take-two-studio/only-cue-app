@@ -172,6 +172,72 @@ public sealed class DocumentWindowTests
     }
 
     [UiFact]
+    public void ShortcutsBehindADialog_LeaveTheDocumentAlone()
+    {
+        // The dialog has the keyboard (#961).
+        var workDir = Path.Combine(Path.GetTempPath(), "onlycue-ui-" + Guid.NewGuid().ToString("N")[..8]);
+        Directory.CreateDirectory(workDir);
+        using var app = AppSession.Launch(MakeDocument(workDir));
+        int Cues() => app.FindAllByIdPrefix("cueRow-").Count;
+        bool InShowMode() => app.Find("editorModeSubtitle").Name.Contains("Show", StringComparison.Ordinal);
+        app.Find("audioWaveform").Click();
+        app.Press(VirtualKeyShort.KEY_M);
+        Assert.True(app.WaitUntil(() => Cues() == 1));
+        app.Find("menuTools").Click();
+        app.FindAnywhere("manageTypesMenuItem").Click();
+        app.FindAnywhere("typeManagementSheet");
+
+        app.Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_Z);
+        app.Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_3);
+        Thread.Sleep(500);
+        app.Press(VirtualKeyShort.ESCAPE);
+        Assert.True(app.WaitUntil(() => app.IsGone("typeManagementSheet")));
+
+        Assert.Equal(1, Cues());
+        Assert.False(InShowMode());
+
+        app.Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_3);
+        Assert.True(app.WaitUntil(InShowMode));
+    }
+
+    [UiFact]
+    public void ReturnAndSpace_BelongToADialog_InShowMode()
+    {
+        // Return is GO and Space is Play: confirming a dialog must not run the show (#961).
+        var workDir = Path.Combine(Path.GetTempPath(), "onlycue-ui-" + Guid.NewGuid().ToString("N")[..8]);
+        Directory.CreateDirectory(workDir);
+        using var app = AppSession.Launch(MakeDocument(workDir, document => document.Model.Items[0].Cues.Add(
+            new Cue { Id = Guid.NewGuid(), TypeId = document.Model.CuePointTypes[0].Id, CueNumber = 1, Name = "Verse", Time = 10 })));
+        string Clock() => app.Find("playheadClock").Name;
+        void OpenDialog()
+        {
+            app.Find("menuHelp").Click();
+            app.FindAnywhere("keyboardShortcutsMenuItem").Patterns.Invoke.Pattern.Invoke();
+            app.FindAnywhere("shortcutReferenceSheet");
+        }
+
+        Assert.True(app.WaitUntil(() => app.TryFind("audioWaveform", TimeSpan.FromSeconds(1)) is not null));
+        app.Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_3);
+        app.Find("showGoButton");
+        var start = Clock();
+
+        OpenDialog();
+        app.Press(VirtualKeyShort.RETURN);
+        Assert.True(app.WaitUntil(() => app.IsGone("shortcutReferenceSheet")));
+        Assert.Equal(start, Clock());
+
+        OpenDialog();
+        app.Press(VirtualKeyShort.SPACE);
+        Thread.Sleep(700);
+        Assert.Equal(start, Clock());
+        app.Press(VirtualKeyShort.ESCAPE);
+        Assert.True(app.WaitUntil(() => app.IsGone("shortcutReferenceSheet")));
+
+        app.Press(VirtualKeyShort.RETURN);
+        Assert.True(app.WaitUntil(() => string.CompareOrdinal(Clock(), "00:00:10:00") >= 0), Clock());
+    }
+
+    [UiFact]
     public void Space_TogglesPlayback()
     {
         var workDir = Path.Combine(Path.GetTempPath(), "onlycue-ui-" + Guid.NewGuid().ToString("N")[..8]);

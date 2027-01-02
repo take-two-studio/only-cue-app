@@ -215,7 +215,7 @@ public static class MenuBuilder
 
         // Help
         bar.Items.Add(Menu("Help",
-            Item("Keyboard Shortcuts", () => document.RequestSheet(SheetKind.ShortcutReference), "F1"),
+            Item("Keyboard Shortcuts", () => document.RequestSheet(SheetKind.ShortcutReference), "F1", "keyboardShortcutsMenuItem"),
             Item("Check for Updates…", () => _ = shell.CheckForUpdatesAsync(interactive: true), id: "checkForUpdatesMenuItem"),
             Item("About OnlyCue", () => _ = shell.ShowAboutAsync())));
 
