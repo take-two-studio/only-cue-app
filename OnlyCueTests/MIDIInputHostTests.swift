@@ -2,6 +2,18 @@ import XCTest
 @testable import OnlyCue
 
 final class MIDIInputHostTests: XCTestCase {
+    /// Timecode runs at normal speed only, as for the menu and the keyboard (#985). A
+    /// fader never sends exactly 1.0.
+    func test_rateFader_isBlockedWhileTimecodeRuns_exceptAtNormalSpeed() {
+        for rate: Float in [0.5, 0.94, 1.06, 2] {
+            XCTAssertTrue(MIDIInputHost.isRateBlocked(rate, timecodeOutputEnabled: true), "\(rate)")
+            XCTAssertFalse(MIDIInputHost.isRateBlocked(rate, timecodeOutputEnabled: false), "\(rate)")
+        }
+        for rate: Float in [0.97, 0.9906, 1, 1.04] {
+            XCTAssertFalse(MIDIInputHost.isRateBlocked(rate, timecodeOutputEnabled: true), "\(rate)")
+        }
+    }
+
     // Press-edge gating: a CC button release must not fire the discrete action.
     func test_shouldDispatchDiscrete_onlyOnPressEdge() {
         let press = MIDIMessage.controlChange(channel: 1, number: 45, value: 127)

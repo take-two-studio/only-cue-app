@@ -142,12 +142,27 @@ struct MIDIInputHost: ViewModifier {
         case .seek(let time):
             seek(to: time)
         case .setRate(let rate):
-            engine.setPlaybackRate(rate)
+            // As for the menu and the keyboard: timecode runs at normal speed only.
+            setRate(rate)
         case .setLTCLevel(let level):
             LTCRoutingStore.shared.update(LTCRoutingStore.shared.settings.settingAmplitude(level))
         case .keymap(let action):
             applyKeymap(action)
         }
+    }
+
+    private func setRate(_ rate: Float) {
+        // As for the menu and the keyboard: timecode runs at normal speed only. A fader
+        // has no step at exactly 1.0, so what snaps to it counts.
+        let isBlocked = Self.isRateBlocked(rate, timecodeOutputEnabled: TimecodeOutputInterlock.isEngagedNow)
+        guard !isBlocked else {
+            return NotificationCenter.default.post(name: .playbackRateInterlockBlocked, object: nil)
+        }
+        engine.setPlaybackRate(rate)
+    }
+
+    static func isRateBlocked(_ rate: Float, timecodeOutputEnabled: Bool) -> Bool {
+        timecodeOutputEnabled && abs(rate - 1) >= PlayerEngine.playbackRateStep / 2
     }
 
     /// Routes a `KeymapAction` to the same primitives `OSCServerHost` uses.
