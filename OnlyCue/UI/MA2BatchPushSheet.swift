@@ -116,6 +116,8 @@ struct MA2BatchPushSheet: View {
         .padding(.vertical, DS.Space.xs)
         .padding(.horizontal, DS.Space.sm)
         .opacity(row.wrappedValue.isSelected ? 1 : 0.55)
+        // A container, so that its identifier does not replace those of its fields.
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("ma2BatchRow.\(row.wrappedValue.itemID.uuidString)")
     }
 
