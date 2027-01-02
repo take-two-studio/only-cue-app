@@ -131,12 +131,24 @@ final class PlayerEngineEndOfMediaTests: XCTestCase {
         let engine = PlayerEngine()
         await engine.load(asset: try makeAsset())
         let item = try XCTUnwrap(engine.player.currentItem)
-        await engine.seek(to: 0.5)
 
-        let seek = Task { await engine.seek(to: 0) }
-        await Task.yield()
-        NotificationCenter.default.post(name: AVPlayerItem.didPlayToEndTimeNotification, object: item)
-        await seek.value
+        // Now and then the seek is done before the report can go out. Then try again.
+        var isReportedInTime = false
+        for _ in 0..<50 where !isReportedInTime {
+            await engine.seek(to: 0.5)
+            var isSeeking = true
+            let seek = Task {
+                await engine.seek(to: 0)
+                isSeeking = false
+            }
+            await Task.yield()
+            isReportedInTime = isSeeking
+            if isSeeking {
+                NotificationCenter.default.post(name: AVPlayerItem.didPlayToEndTimeNotification, object: item)
+            }
+            await seek.value
+        }
+        XCTAssertTrue(isReportedInTime, "no seek took long enough")
         engine.play()
 
         XCTAssertTrue(engine.isPlaying)
