@@ -70,6 +70,7 @@ internal static class PlatformChromeStrings
         ["No media"] = "沒有媒體",
         ["Click to import audio or video, or drop files here."] = "按一下以匯入音訊或視訊，或將檔案拖放到這裡。",
         ["Remove from Recents"] = "從最近使用的項目中移除",
+        ["Timeline Breakdown"] = "時間軌分解",
         ["Song"] = "歌曲",
         ["MA name"] = "MA 名稱",
         ["%lld cue(s) have no cue number."] = "有 %lld 個 Cue 沒有編號。",
