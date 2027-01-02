@@ -135,16 +135,22 @@ public static class ExportActions
         var model = document.Model;
         var dialogs = document.Services.Dialogs;
         IReadOnlyList<BundleLayout.Source> Sources() => BundleLayout.Sources(model, item => PathOf(document, item));
-        var missing = Sources().Count(source => source.Path is null);
-        if (missing > 0)
+        var accepted = new HashSet<Guid>(); // the user agreed to leave these out
+        bool HasNewGaps(IReadOnlyList<BundleLayout.Source> located) => located.Any(source => source.Path is null && !accepted.Contains(source.Id));
+        Task<bool> AcceptGapsAsync(IReadOnlyList<BundleLayout.Source> located)
         {
-            var title = missing == 1
+            var missing = located.Where(source => source.Path is null).Select(source => source.Id).ToList();
+            accepted.UnionWith(missing);
+            var title = missing.Count == 1
                 ? L.T("1 media file can’t be included")
-                : L.F("%lld media files can’t be included", missing);
-            if (!await dialogs.ConfirmAsync(title, missingMessage, L.T("Continue"), L.T("Cancel")))
-            {
-                return false;
-            }
+                : L.F("%lld media files can’t be included", missing.Count);
+            return dialogs.ConfirmAsync(title, missingMessage, L.T("Continue"), L.T("Cancel"));
+        }
+
+        var sources = Sources();
+        if (HasNewGaps(sources) && !await AcceptGapsAsync(sources))
+        {
+            return false;
         }
 
         var parent = await dialogs.PickFolderAsync(pickerTitle);
@@ -162,9 +168,25 @@ public static class ExportActions
             return false;
         }
 
-        if (Directory.Exists(destination))
+        // A drive can disappear while the user picks the folder. Nothing may change between the last
+        // look and the export.
+        while (true)
         {
-            await WaitForOpeningMediaAsync(openDocuments, destination);
+            if (Directory.Exists(destination))
+            {
+                await WaitForOpeningMediaAsync(openDocuments, destination);
+            }
+
+            sources = Sources();
+            if (!HasNewGaps(sources))
+            {
+                break;
+            }
+
+            if (!await AcceptGapsAsync(sources))
+            {
+                return false;
+            }
         }
 
         var reload = new List<Func<Task>>();
@@ -180,7 +202,7 @@ public static class ExportActions
 
         try
         {
-            var layout = plan(Sources(), destination);
+            var layout = plan(sources, destination);
             Replace(layout, destination, document, openDocuments(), path => write(layout, model, path), reload);
             written?.Invoke(layout, destination);
             return true;
@@ -207,9 +229,9 @@ public static class ExportActions
     {
         var limit = Task.Delay(TimeSpan.FromSeconds(15));
         while (!limit.IsCompleted
-            && openDocuments().FirstOrDefault(other => !other.MediaLoad.IsCompleted && other.HasMediaOpenIn(folder)) is { } opening)
+            && openDocuments().Select(other => other.OpeningIn(folder)).OfType<Task>().FirstOrDefault() is { } opening)
         {
-            await Task.WhenAny(opening.MediaLoad, limit);
+            await Task.WhenAny(opening, limit);
         }
     }
 
@@ -222,7 +244,6 @@ public static class ExportActions
         Action<string> contents,
         List<Func<Task>> reload)
     {
-        var playing = open.Where(other => other.Engine.IsPlaying || other.IsStartingSong).ToHashSet();
         ExportFolder.Write(
             layout,
             destination,
@@ -231,7 +252,7 @@ public static class ExportActions
             contents,
             otherProjectsMedia: () => [.. open.Where(other => other != document).SelectMany(MediaOf)],
             releaseFiles: () => reload.AddRange(open.Where(other => other.HasMediaOpenIn(destination))
-                .Select(other => other.ReleaseMedia(playing.Contains(other)))));
+                .Select(other => other.ReleaseMedia())));
     }
 
     private static string? PathOf(DocumentViewModel document, MediaItem item) =>

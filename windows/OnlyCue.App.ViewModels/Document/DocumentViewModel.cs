@@ -335,8 +335,11 @@ public sealed partial class DocumentViewModel : ObservableObject, IDisposable
         };
     }
 
+    private bool _isDisposed;
+
     public void Dispose()
     {
+        _isDisposed = true;
         _ticker.Dispose();
         Timecode.Stop();
         _waveformCancellation?.Cancel();
@@ -353,8 +356,7 @@ public sealed partial class DocumentViewModel : ObservableObject, IDisposable
     /// <summary>Loads the active item's media into the engine and decodes its
     /// waveform. Mirrors Swift <c>DocumentView.reloadActive()</c>; a missing
     /// file offers relink.</summary>
-    /// <param name="hasEnded">The song had played to its end: goes on as after a normal end.</param>
-    public async Task ReloadActiveAsync(bool playWhenLoaded = false, double position = 0, bool hasEnded = false)
+    public async Task ReloadActiveAsync(bool playWhenLoaded = false, double position = 0)
     {
         _loadCancellation?.Cancel();
         var cancellation = _loadCancellation = new CancellationTokenSource();
@@ -393,31 +395,10 @@ public sealed partial class DocumentViewModel : ObservableObject, IDisposable
             try
             {
                 _loadedPath = path;
-                await (MediaLoad = Engine.LoadAsync(path, item.Media.Kind, options, cancellation.Token));
-                if (position > 0 && !cancellation.IsCancellationRequested)
-                {
-                    await SeekAsync(position);
-                }
-
-                if (cancellation.IsCancellationRequested)
-                {
-                    return;
-                }
-
-                Transport.Refresh();
-                if (hasEnded)
-                {
-                    await HandleMediaEndedAsync();
-                }
-                else if (playWhenLoaded)
-                {
-                    Engine.Play();
-                }
-
-                if (cancellation.IsCancellationRequested)
-                {
-                    return; // the next song took over
-                }
+                var opening = Engine.LoadAsync(path, item.Media.Kind, options, cancellation.Token);
+                _openings.RemoveAll(other => other.Task.IsCompleted);
+                _openings.Add((path, opening));
+                await opening;
             }
             finally
             {
@@ -426,6 +407,26 @@ public sealed partial class DocumentViewModel : ObservableObject, IDisposable
                 {
                     IsStartingSong = false;
                 }
+            }
+
+            if (cancellation.IsCancellationRequested)
+            {
+                return;
+            }
+
+            if (position > 0)
+            {
+                await SeekAsync(position);
+                if (cancellation.IsCancellationRequested)
+                {
+                    return;
+                }
+            }
+
+            Transport.Refresh();
+            if (playWhenLoaded)
+            {
+                Engine.Play();
             }
 
             // Detection started above, so a fast (cached or remembered) answer already
@@ -445,26 +446,31 @@ public sealed partial class DocumentViewModel : ObservableObject, IDisposable
     /// <summary>The file that the player has open or is opening.</summary>
     private string? _loadedPath;
 
-    /// <summary>The load in progress, or the last one.</summary>
-    public Task MediaLoad { get; private set; } = Task.CompletedTask;
+    /// <summary>The files being opened. Choosing another song does not stop that: the file is closed
+    /// only after it.</summary>
+    private readonly List<(string Path, Task Task)> _openings = [];
 
     public bool HasMediaOpenIn(string folder) => _loadedPath is { } path && ExportFolder.PathInside(folder, path) is not null;
 
+    /// <summary>Ends when a file in <paramref name="folder"/> has been opened, or is null when none is
+    /// being opened.</summary>
+    public Task? OpeningIn(string folder) => _openings
+        .FirstOrDefault(opening => !opening.Task.IsCompleted && ExportFolder.PathInside(folder, opening.Path) is not null).Task;
+
     /// <summary>Lets go of the open media file, so that its folder can be moved. Returns what loads
-    /// it again and goes on from the same position.</summary>
-    /// <param name="wasPlaying">Before the window was blocked. If the song has ended since, the player's
-    /// report is lost when it is unloaded.</param>
-    public Func<Task> ReleaseMedia(bool wasPlaying)
+    /// it again, paused at the same position, unless another song was chosen or the project closed
+    /// meanwhile.</summary>
+    public Func<Task> ReleaseMedia()
     {
         var position = Engine.CurrentTime;
-        var hasEnded = wasPlaying && Engine.Duration > 0 && position >= Engine.Duration - 0.05;
-        _loadCancellation?.Cancel();
+        var released = _loadCancellation;
+        released?.Cancel();
         _waveformCancellation?.Cancel();
         Timecode.CancelRun();
         Engine.Unload();
         _loadedPath = null;
         IsStartingSong = false;
-        return () => ReloadActiveAsync(wasPlaying, position, hasEnded);
+        return () => _isDisposed || _loadCancellation != released ? Task.CompletedTask : ReloadActiveAsync(position: position);
     }
 
     /// <summary>Whether the next song is on its way: chosen, but not playing yet.
