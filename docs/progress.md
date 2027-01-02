@@ -8,7 +8,7 @@ Append-only session log. Newer entries on top.
 
 **On branch `issues/946`, Windows only:**
 
-- **F1 opens the shortcut list** and **Delete removes the selected cues**, as the menus say. Only Backspace did so before. In Show mode, neither removes anything.
+- **F1 opens the shortcut list** and **Delete removes the selected cues**, as the menus say. Only Backspace did so before. Both now need Cue mode: in Lyric mode, Backspace removed cues that were not even shown.
 
 ---
 
