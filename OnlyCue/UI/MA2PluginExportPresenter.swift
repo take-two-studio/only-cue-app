@@ -15,7 +15,7 @@ struct MA2PluginExportPresenter: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .onMenuCommand(.exportMA2PluginRequested, in: document) { note in
+            .onMenuCommand(.exportMA2PluginRequested) { note in
                 let requestedID = note.object as? MediaItem.ID
                 let itemID = requestedID ?? document.model.activeItemID
                 presentedItem = document.model.items.first { $0.id == itemID }

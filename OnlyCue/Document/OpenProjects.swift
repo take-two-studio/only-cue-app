@@ -12,6 +12,9 @@ enum OpenProjects {
 
     private static var entries: [ObjectIdentifier: Entry] = [:]
 
+    /// The project that last had the keyboard, in its window or its Mini Player.
+    static weak var front: CueListDocument?
+
     /// - Parameter directory: where the project is saved, if it is. A bundle's media
     ///   is found from there.
     static func add(_ document: CueListDocument, directory: URL?) {
