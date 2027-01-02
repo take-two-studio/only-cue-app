@@ -47,6 +47,7 @@ struct LyricsOffsetControl: View {
                     .strokeBorder(DS.Color.borderStrong, lineWidth: 1)
             )
             .focused($focused)
+            .focusedValue(\.editingCueField, true)
             .onSubmit(commitText)
             .onChange(of: focused) { _, isFocused in if !isFocused { commitText() } }
             .accessibilityIdentifier("lyricsOffsetField")

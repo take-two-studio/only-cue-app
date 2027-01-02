@@ -148,10 +148,7 @@ struct DocumentView: View {
                         timecodeOutputEnabled: TimecodeOutputInterlock.isEngagedNow,
                         shortcutFor: shortcut
                     )
-                    ShowGoShortcut(
-                        onGo: { performGo() },
-                        isEnabled: editorMode == .show && document.model.activeItem != nil
-                    )
+                    stopAndGoShortcuts
                     DocumentWindowAccessor(
                         onResolve: { documentWindow = $0 },
                         shouldCollapseOnClose: {

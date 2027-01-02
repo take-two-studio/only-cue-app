@@ -173,6 +173,7 @@ private struct LyricsInspectorRow: View {
                 .frame(width: LyricsInspectorMetrics.timestampColumnWidth, alignment: .leading)
             TextField("lyric line", text: $text)
                 .focused($focused)
+                .focusedValue(\.editingCueField, true)
                 .font(isCurrent ? DS.Text.body.weight(.semibold) : DS.Text.body)
                 .foregroundStyle(isCurrent ? DS.Color.textPrimary : DS.Color.textPrimary)
                 .disabled(!isEditable)

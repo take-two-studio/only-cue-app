@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 /// Invisible keyboard-shortcut hosts for `DocumentView`. Split into their own
@@ -26,6 +27,30 @@ extension DocumentView {
         // While an inline cue field is being edited, the bare left/right arrows
         // (jumpBack/jumpForward) must move the text caret, not seek (#573).
         .disabled(isEditingCueField)
+    }
+
+    /// Stop, and the Show-mode GO (#645), which walks to the next cue and plays. Outside
+    /// Show mode the key of GO, Return, belongs to the focused control (#919).
+    var stopAndGoShortcuts: some View {
+        ZStack {
+            Button("Stop") { unlessHeld { stopPlayback() } }
+                .keyboardShortcut(shortcut(.stop))
+            Button("Go") { unlessHeld { performGo() } }
+                .keyboardShortcut(shortcut(.go))
+                .disabled(editorMode != .show)
+        }
+        .frame(width: 0, height: 0)
+        .opacity(0)
+        .accessibilityHidden(true)
+        // Escape cancels an inline edit first.
+        .disabled(document.model.activeItem == nil || isEditingCueField)
+    }
+
+    /// A key that is still held after it closed a sheet must not also stop the show or
+    /// start the next cue.
+    private func unlessHeld(_ action: () -> Void) {
+        if let event = NSApp.currentEvent, event.type == .keyDown, event.isARepeat { return }
+        action()
     }
 
     var digitShortcuts: some View {

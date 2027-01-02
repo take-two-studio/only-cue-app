@@ -2,6 +2,13 @@ import SwiftUI
 
 extension DocumentView {
 
+    /// Pauses and goes back to the start, like Stop over MIDI and OSC.
+    func stopPlayback() {
+        engine.pause()
+        seekTask?.cancel()
+        seekTask = Task { await engine.seek(to: 0) }
+    }
+
     /// Seeks the playhead by `seconds` relative to the current position,
     /// clamping at zero. Cancels any in-flight seek before starting a new one.
     func jump(by seconds: TimeInterval) {
