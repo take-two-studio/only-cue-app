@@ -601,10 +601,16 @@ public sealed class DocumentWindowTests
         double Scrolled() => list.Patterns.Scroll.Pattern.VerticalScrollPercent.Value;
         AutomationElement Song(string name) => app.FindAllByIdPrefix("mediaRow-").Single(row => row.Name == name);
         bool IsSelected(string name) => Song(name).Patterns.SelectionItem.Pattern.IsSelected.Value;
+        void ScrollToEnd() => Assert.True(app.WaitUntil(() =>
+        {
+            list.Patterns.Scroll.Pattern.SetScrollPercent(-1, 100); // again when the list was built anew meanwhile
+            Thread.Sleep(200);
+            return Scrolled() > 99;
+        }));
+
         app.Find("editorModeShow").Click();
         var start = StartPlaying(app);
-        list.Patterns.Scroll.Pattern.SetScrollPercent(-1, 100);
-        Assert.True(app.WaitUntil(() => Scrolled() > 99));
+        ScrollToEnd();
 
         Mouse.Click(Center(Song("Song 39")));
         Thread.Sleep(700);
@@ -617,9 +623,11 @@ public sealed class DocumentWindowTests
 
         app.Find("playPauseButton").AsButton().Invoke();
         Thread.Sleep(300);
-        Mouse.Click(Center(Song("Song 2")));
-        Assert.True(app.WaitUntil(() => IsSelected("Song 2")));
+        ScrollToEnd();
+        Mouse.Click(Center(Song("Song 39"))); // the same one again, which now switches to it
         Assert.True(app.WaitUntil(() => Clock(app) == start), Clock(app));
+        ScrollToEnd();
+        Assert.True(IsSelected("Song 39"));
     }
 
     [UiFact]
