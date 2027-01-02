@@ -61,8 +61,21 @@ public sealed class MediaFoundationAudioDecoder : IAudioDecoder
         return Read(path, info.ChannelCount, outputChannels, (int)Math.Round(sampleRate), range, cancellationToken);
     }
 
-    internal static MediaFoundationReader OpenReader(string path) =>
-        new(path, new MediaFoundationReader.MediaFoundationReaderSettings { RequestFloatOutput = true });
+    internal static MediaFoundationReader OpenReader(string path)
+    {
+        try
+        {
+            return new(path, new MediaFoundationReader.MediaFoundationReaderSettings { RequestFloatOutput = true });
+        }
+        catch
+        {
+            // NAudio leaves the file open when it cannot use it, such as a video without sound, until
+            // the garbage collector finds it. Its folder could not be moved or deleted (#978).
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            throw;
+        }
+    }
 
     private static IEnumerable<float[]> Read(
         string path, int sourceChannels, int outputChannels, int targetRate, AudioTimeRange? range, CancellationToken token)
