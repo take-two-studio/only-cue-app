@@ -100,12 +100,13 @@ public sealed class AppSession : IDisposable
             .Where(element => SafeId(element).StartsWith(prefix, StringComparison.Ordinal))
             .ToList();
 
-    /// <summary>The automation id of what has the focus, or an empty string.</summary>
+    /// <summary>The automation id of what has the focus in the app, or an empty string.</summary>
     public string FocusedId()
     {
         try
         {
-            return SafeId(Automation.FocusedElement());
+            var focused = Automation.FocusedElement();
+            return focused.Properties.ProcessId.ValueOrDefault == ProcessId ? SafeId(focused) : string.Empty;
         }
         catch (System.Runtime.InteropServices.COMException)
         {

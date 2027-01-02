@@ -73,7 +73,7 @@ public sealed partial class TimelineBreakdown : UserControl
     }
 
     protected override Microsoft.UI.Xaml.Automation.Peers.AutomationPeer OnCreateAutomationPeer() =>
-        new SurfacePeer(this, ViewModels.Localization.L.T("Show Timeline Breakdown"));
+        new SurfacePeer(this, ViewModels.Localization.L.T("Timeline Breakdown"));
 
     public DocumentViewModel? Document
     {

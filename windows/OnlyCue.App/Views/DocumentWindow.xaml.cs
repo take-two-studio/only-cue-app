@@ -2,6 +2,7 @@ using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 using OnlyCue.App.Infrastructure;
 using OnlyCue.App.ViewModels.Document;
 using OnlyCue.App.ViewModels.Localization;
@@ -165,6 +166,7 @@ public sealed partial class DocumentWindow : Window
 
     private void UpdatePanes()
     {
+        var focused = Content.XamlRoot is { } root ? FocusManager.GetFocusedElement(root) as DependencyObject : null;
         var pane = Workspace.CurrentPaneLayout;
         var sidebar = ViewModel.IsSidebarVisible;
         var inspector = ViewModel.IsInspectorVisible;
@@ -180,6 +182,21 @@ public sealed partial class DocumentWindow : Window
         LyricsInspector.Visibility = inspector && lyricMode ? Visibility.Visible : Visibility.Collapsed;
         LyricsInspector.Document = ViewModel;
         Breakdown.Document = ViewModel;
+        if (IsInHiddenPane(focused))
+        {
+            // WinUI would pick the next control, such as a menu or a transport button (#992).
+            Timeline.Focus(FocusState.Programmatic);
+        }
+    }
+
+    private static bool IsInHiddenPane(DependencyObject? element)
+    {
+        while (element is not null && element is not UIElement { Visibility: Visibility.Collapsed })
+        {
+            element = VisualTreeHelper.GetParent(element);
+        }
+
+        return element is not null;
     }
 
     private MediaPlayer? _attachedPlayer;
@@ -256,7 +273,8 @@ public sealed partial class DocumentWindow : Window
 
     /// <summary>WinUI puts the focus on the menu bar in a new window, and when a menu, or a dialog
     /// that it opened, has closed. There Return and Space open a menu besides being GO and Play,
-    /// and Escape closes it instead of stopping (#992). A click or Tab still gets there.</summary>
+    /// and Escape closes it instead of stopping (#992). A click or Tab still gets
+    /// there, but Escape leaves it again: staying would bring the problem back.</summary>
     private void OnMenuGettingFocus(UIElement sender, GettingFocusEventArgs args)
     {
         if (args.NewFocusedElement is MenuBarItem && args.OldFocusedElement is null or Microsoft.UI.Xaml.Controls.Primitives.Popup)

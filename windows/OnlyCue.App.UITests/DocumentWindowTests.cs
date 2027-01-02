@@ -362,20 +362,20 @@ public sealed class DocumentWindowTests
             new Cue { Id = Guid.NewGuid(), TypeId = document.Model.CuePointTypes[0].Id, CueNumber = 1, Name = "Verse", Time = 10 })));
         void AssertFocus(string id, string after) => Assert.True(
             app.WaitUntil(() => app.FocusedId() == id, TimeSpan.FromSeconds(3)), $"{after}: '{app.FocusedId()}'");
-        void Toggle(VirtualKeyShort modifier, VirtualKeyShort key) => app.Chord(VirtualKeyShort.CONTROL, modifier, key);
+        void ToggleBreakdown() => app.Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.SHIFT, VirtualKeyShort.KEY_B);
         app.Find("audioWaveform").Click();
         AssertFocus("audioWaveform", "click");
 
-        Toggle(VirtualKeyShort.SHIFT, VirtualKeyShort.KEY_B);
+        ToggleBreakdown();
         AssertFocus("timelineBreakdownArea", "breakdown shown");
-        Toggle(VirtualKeyShort.SHIFT, VirtualKeyShort.KEY_B);
+        ToggleBreakdown();
         AssertFocus("audioWaveform", "breakdown hidden");
 
         Assert.True(app.WaitUntil(() => app.FindAllByIdPrefix("cueRow-").Count == 1));
-        app.FindAllByIdPrefix("cueRow-")[0].Click();
-        Assert.True(app.WaitUntil(() => app.FocusedId() != "audioWaveform"));
-        Toggle(VirtualKeyShort.ALT, VirtualKeyShort.KEY_I);
-        AssertFocus("audioWaveform", "inspector hidden");
+        app.FindAllByIdPrefix("cueNumber-")[0].Click(); // a row reports a wrong place to click
+        Assert.True(app.WaitUntil(() => app.FocusedId().StartsWith("cueNumber-", StringComparison.Ordinal)), app.FocusedId());
+        app.Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_2);
+        AssertFocus("audioWaveform", "cue list replaced by the lyrics");
     }
 
     [UiFact]
