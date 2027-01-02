@@ -303,6 +303,28 @@ public sealed class DocumentWindowTests
     }
 
     [UiFact]
+    public void PlaybackKeys_OpenNoMenu_WhenNobodyPutTheFocusThere()
+    {
+        // A new window and a finished menu command used to leave the focus on the menu bar (#992).
+        var workDir = Path.Combine(Path.GetTempPath(), "onlycue-ui-" + Guid.NewGuid().ToString("N")[..8]);
+        Directory.CreateDirectory(workDir);
+        using var app = AppSession.Launch(MakeDocument(workDir));
+        bool MenuIsOpen() => !app.IsGone("newMenuItem") || !app.IsGone("miniPlayerMenuItem");
+        app.Find("audioWaveform");
+
+        app.Press(VirtualKeyShort.SPACE);
+        Thread.Sleep(700);
+        Assert.False(MenuIsOpen());
+
+        app.Find("menuView").Click();
+        app.FindAnywhere("showModeMenuItem").Patterns.Toggle.Pattern.Toggle();
+        Assert.True(app.WaitUntil(() => !MenuIsOpen()));
+        app.Press(VirtualKeyShort.SPACE);
+        Thread.Sleep(700);
+        Assert.False(MenuIsOpen());
+    }
+
+    [UiFact]
     public void Space_WithTheFocusOnThePlayButton_TogglesOnce()
     {
         var workDir = Path.Combine(Path.GetTempPath(), "onlycue-ui-" + Guid.NewGuid().ToString("N")[..8]);
