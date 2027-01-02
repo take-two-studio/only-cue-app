@@ -31,4 +31,26 @@ final class FrontmostWindowGateTests: XCTestCase {
     func test_zeroWindows_doesNotHandle() {
         XCTAssertFalse(WindowScope.shouldHandle(isFrontmost: false, openWindowCount: 0))
     }
+
+    // MARK: - Commands from a window (#889)
+
+    @MainActor
+    func test_commandFromTheMenuBar_goesToTheDocumentInFront() {
+        let note = Notification(name: .sendToMA2Requested)
+        let document = CueListDocument()
+
+        XCTAssertTrue(WindowScope.shouldHandle(note, in: document, isFrontmost: true, openWindowCount: 2))
+        XCTAssertFalse(WindowScope.shouldHandle(note, in: document, isFrontmost: false, openWindowCount: 2))
+    }
+
+    @MainActor
+    func test_commandFromASongsMenu_goesToTheDocumentOfThatSong() {
+        // Right-clicking a song in the window behind does not bring it forward.
+        let clicked = CueListDocument()
+        let inFront = CueListDocument()
+        let note = WindowScope.command(.sendToMA2Requested, itemID: UUID(), from: clicked)
+
+        XCTAssertTrue(WindowScope.shouldHandle(note, in: clicked, isFrontmost: false, openWindowCount: 2))
+        XCTAssertFalse(WindowScope.shouldHandle(note, in: inFront, isFrontmost: true, openWindowCount: 2))
+    }
 }
