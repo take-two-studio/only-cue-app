@@ -68,7 +68,8 @@ public sealed class WindowsMediaProbeTests
 }
 
 /// <summary>The video engine over <c>Windows.Media.Playback.MediaPlayer</c> (spec W2).
-/// Opening needs no output device; playback does, so only open/seek are pinned here.</summary>
+/// Opening and seeking; <see cref="VideoEndTests"/> plays. The fixture has no sound, so
+/// neither needs an output device.</summary>
 public sealed class MediaPlayerVideoBackendTests
 {
     [Fact]
@@ -211,6 +212,51 @@ public sealed class VideoEndTests : IAsyncLifetime
         Assert.False(_backend.IsPlaying);
         Assert.Equal(_duration, _backend.Position, 0.1);
         Assert.Equal(0, _ended.CurrentCount);
+    }
+
+    [Fact]
+    public async Task PlayRightAfterASeekToTheEnd_EndsOnce_WithoutStartingOver()
+    {
+        // GO on a cue at the very end: MediaPlayer may not have reported its end yet.
+        await _backend.SeekAsync(_duration);
+        _backend.Play();
+        await Settle();
+
+        Assert.False(_backend.IsPlaying);
+        Assert.Equal(_duration, _backend.Position, 0.1);
+        Assert.Equal(1, _ended.CurrentCount);
+    }
+
+    [Fact]
+    public async Task DraggingToTheEndAndBack_LeavesPlayWorking()
+    {
+        // The waveform starts a seek for every pointer move and waits for none of them.
+        for (var i = 0; i < 10; i++)
+        {
+            var end = _backend.SeekAsync(_duration);
+            await Task.Delay(i * 3);
+            await Task.WhenAll(end, _backend.SeekAsync(10));
+
+            _backend.Play();
+            Assert.True(_backend.IsPlaying, $"attempt {i}");
+            _backend.Pause();
+        }
+
+        Assert.Equal(0, _ended.CurrentCount);
+    }
+
+    [Fact]
+    public async Task SeekingBackJustAsTheVideoEnds_LeavesPlayWorking()
+    {
+        for (var i = 0; i < 5; i++)
+        {
+            await PlayToTheEnd();
+            await _backend.SeekAsync(10);
+
+            _backend.Play();
+            Assert.True(_backend.IsPlaying, $"attempt {i}");
+            _backend.Pause();
+        }
     }
 }
 

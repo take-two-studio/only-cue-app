@@ -327,6 +327,7 @@ public sealed class VideoPlaybackBackendTests : IDisposable
         public Task<double> OpenAsync(PlayerItem? item, CancellationToken cancellationToken)
         {
             IsPlaying = false;
+            _ended = false;
             Position = 0;
             return Task.FromResult(item is null ? 0.0 : 60);
         }
