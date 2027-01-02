@@ -4,6 +4,18 @@ Append-only session log. Newer entries on top.
 
 ---
 
+## 2027-01-02 (Windows, exports) — Replacing an exported folder keeps its media (#978)
+
+**On branch `issues/978`, Windows only** (macOS has had this since #907):
+
+- **Export Bundle and Export PotPlayer Bookmarks no longer delete the old folder first.** It could hold the only copy of the media. The new folder is completed beside it and then takes its place; a failure leaves the old one as it was.
+- **When replacing could delete files that are still needed**, nothing is replaced and a message asks for another location.
+- **A bundle can replace itself while it plays.** Playback goes on from the same position.
+
+**Not done:** a large bundle is copied before the check, and choosing a folder below a hidden one does nothing (#1000, #999).
+
+---
+
 ## 2027-01-02 (Windows, F1 and Delete) — Two keys that did nothing (#946)
 
 **On branch `issues/946`, Windows only:**
