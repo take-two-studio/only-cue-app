@@ -32,6 +32,7 @@
   <ItemGroup>
     <ProjectReference Include="..\OnlyCue.App\OnlyCue.App.csproj"
                       ReferenceOutputAssembly="false"
+                      Private="false"
                       SkipGetTargetFrameworkProperties="true"
                       SetPlatform="Platform=x64"
                       OutputItemType="AppUnderTest" />

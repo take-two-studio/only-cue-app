@@ -174,7 +174,10 @@ public sealed class AppSession : IDisposable
 
     internal static string LocateExe(string? fromEnv)
     {
-        return string.IsNullOrEmpty(fromEnv) ? BuiltExe : fromEnv;
+        var exe = string.IsNullOrEmpty(fromEnv) ? BuiltExe : fromEnv;
+        return File.Exists(exe)
+            ? exe
+            : throw new FileNotFoundException($"No app to test at '{exe}'. Build the UI tests again, or correct ONLYCUE_EXE if it is set.");
     }
 }
 
