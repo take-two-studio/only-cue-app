@@ -85,6 +85,19 @@ final class ProgramAudioStartTests: XCTestCase {
         XCTAssertEqual(founds.last?.position ?? 0, 4.964, accuracy: 0.0005)
     }
 
+    /// Positions that are off in every block must not keep the music silent.
+    func test_find_withUnevenPositions_takesTheSoundAfterASecond() {
+        var start = ProgramAudioStart(sampleRate: 48_000)
+        _ = start.find(position: .nan, frames: 4_096)
+        var silent = 0
+        for block in 0..<200 {
+            let wobble = block.isMultiple(of: 2) ? 0.02 : 0
+            _ = start.find(position: Double(block * 4_096) / 48_000 + wobble, frames: 4_096)
+            if !start.isFound { silent += 1 }
+        }
+        XCTAssertLessThan(silent, 14)
+    }
+
     func test_whileTheSongGoesOn_nothingIsFoundAgain() {
         var start = ProgramAudioStart(sampleRate: 48_000)
         _ = start.find(position: .nan, frames: 4_096)
