@@ -151,7 +151,9 @@ enum CueNumberingGolden {
         ("a midpoint existing number seeds the used set away from zero", [(1, 0.0025), (2, nil), (3, 0.004)]),
         ("numbers running backwards against time assign nothing", [(1, 5), (2, nil), (3, 2)]),
         ("an integer already used out of time order is skipped", [(1, 1), (2, nil), (3, 5), (4, 2)]),
-        ("equal times are ordered by original index", [(2, nil), (2, 1)])
+        ("equal times are ordered by original index", [(2, nil), (2, 1)]),
+        ("after 9999 the fractions up to the maximum are used", [(1, 9999), (2, nil), (3, nil)]),
+        ("after the maximum nothing is assigned", [(1, 9999.999), (2, nil)])
     ]
 
     private static func autoFillCases() -> [CueNumberingGoldenVector.AutoFillCase] {
