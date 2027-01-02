@@ -166,7 +166,7 @@ public static class MenuBuilder
             Sep(),
             Toggle("Show Notes Overlay", () => document.ShowNotesOverlay, value => document.ShowNotesOverlay = value, Chord(KeymapAction.ToggleNotesOverlay)),
             Toggle("Show Lyrics Overlay", () => document.ShowLyricsOverlay, value => document.ShowLyricsOverlay = value),
-            Toggle("Show Timeline Breakdown", () => document.ShowTimelineBreakdown, value => document.ShowTimelineBreakdown = value, Chord(KeymapAction.ToggleTimelineBreakdown)),
+            Toggle("Show Timeline Breakdown", () => document.ShowTimelineBreakdown, value => document.ShowTimelineBreakdown = value, Chord(KeymapAction.ToggleTimelineBreakdown), "showTimelineBreakdownMenuItem"),
             Toggle("Show Tempo Grid", () => document.Waveform.ShowTempoGrid, value => document.Waveform.ShowTempoGrid = value, Chord(KeymapAction.ToggleTempoGrid)),
             Toggle("Follow Playhead", () => document.Waveform.FollowPlayhead, value => document.Waveform.FollowPlayhead = value),
             Toggle("Split Channels", () => document.Waveform.SplitChannels, value => document.Waveform.SplitChannels = value)));
