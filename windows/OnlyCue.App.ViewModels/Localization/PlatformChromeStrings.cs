@@ -72,16 +72,9 @@ internal static class PlatformChromeStrings
         ["Remove from Recents"] = "從最近使用的項目中移除",
         ["Timeline Breakdown"] = "時間軌分解",
         ["Song"] = "歌曲",
-        ["MA name"] = "MA 名稱",
         ["%lld cue(s) have no cue number."] = "有 %lld 個 Cue 沒有編號。",
         ["Cue number %@ is used by %lld cues."] = "Cue 編號 %@ 有 %lld 個 Cue 重複使用。",
         ["The cues have changed. Nothing was sent. Open the sheet again to check them."] = "Cue 已經改變，沒有送出任何內容。請重新開啟這個視窗確認。",
-        ["%lld cue(s) without a number will be numbered."] = "有 %lld 個沒有編號的 Cue 會自動編號。",
-        ["Slot"] = "編號",
-        ["Executor"] = "Executor",
-        ["%lld songs will be sent with the same name, “%@”."] = "有 %lld 首歌會以相同的名稱「%@」送出。",
-        ["“%@” has no characters that grandMA2 can show. It will be sent as “%@”."] = "「%@」沒有 grandMA2 能顯示的文字，會以「%@」送出。",
-        ["“%@” has cue names that grandMA2 cannot show (%lld). The console will show only their numbers."] = "「%@」有 grandMA2 無法顯示的 Cue 名稱（%lld 個），控台上只會顯示編號。",
-        ["“%@” has notes that grandMA2 cannot show (%lld). They will not be sent."] = "「%@」有 grandMA2 無法顯示的備註（%lld 則），不會送出。"
+        ["%lld cue(s) without a number will be numbered."] = "有 %lld 個沒有編號的 Cue 會自動編號。"
     };
 }

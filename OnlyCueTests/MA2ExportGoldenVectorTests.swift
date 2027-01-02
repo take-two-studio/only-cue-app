@@ -31,6 +31,14 @@ struct MA2ExportGoldenVector: Codable, Equatable {
     let version: Int       // 1
     let note: String
     let cases: [ExportCase]
+    let pluginNames: [PluginNameCase]
+
+    /// The plugin's own name, which is also its file name (#954).
+    struct PluginNameCase: Codable, Equatable {
+        let sequenceName: String
+        let slot: Int
+        let expect: String
+    }
 
     /// Reuses vector 4's cue and target shapes so the two contracts cannot drift
     /// apart in how they describe the same inputs.
@@ -249,6 +257,9 @@ enum MA2ExportGolden {
                     datetime: datetime,
                     expect: artifacts(for: spec)
                 )
+            },
+            pluginNames: ["Rock Roll", "Set * <One>", "It`s Café", "***", "OnlyCue 18", "OnlyCue 6"].map {
+                .init(sequenceName: $0, slot: 18, expect: MA2Name.pluginName(sequenceName: $0, slot: 18))
             }
         )
     }

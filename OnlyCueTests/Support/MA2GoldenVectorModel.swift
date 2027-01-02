@@ -16,6 +16,8 @@ struct MA2TelnetGoldenVector: Codable, Equatable {
     let trigTimes: [TrigTimeCase]
     let cueNumbers: [CueNumberCase]
     let names: [NameCase]
+    let sequenceNames: [SequenceNameCase]
+    let cueTexts: [CueTextCase]
 
     /// Only the fields `MA2CommandPlanner` reads. Cues are identified by
     /// position, so the vector mints no UUIDs.
@@ -70,6 +72,21 @@ struct MA2TelnetGoldenVector: Codable, Equatable {
         let raw: String
         let fallbackSlot: Int
         let expect: String
+    }
+
+    /// The name a push sends for a song with the saved name `typed` (#954).
+    struct SequenceNameCase: Codable, Equatable {
+        let typed: String?
+        let songName: String
+        let slot: Int
+        let expect: String
+    }
+
+    /// One text, sent as a cue name and as a note (#954).
+    struct CueTextCase: Codable, Equatable {
+        let raw: String
+        let expectName: String
+        let expectNote: String
     }
 }
 

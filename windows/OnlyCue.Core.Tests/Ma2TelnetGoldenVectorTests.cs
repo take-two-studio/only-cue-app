@@ -97,6 +97,22 @@ public class Ma2TelnetGoldenVectorTests
         Assert.Equal(golden.Expect, Ma2Name.Sanitize(golden.Raw, golden.FallbackSlot));
     }
 
+    [Fact]
+    public void SequenceNames_ReproduceTheGoldenCases()
+    {
+        Assert.NotEmpty(Vector.SequenceNames);
+        Assert.All(Vector.SequenceNames, golden =>
+            Assert.Equal(golden.Expect, Ma2Name.SequenceName(golden.Typed, golden.SongName, golden.Slot)));
+    }
+
+    [Fact]
+    public void CueTexts_ReproduceTheGoldenCases()
+    {
+        Assert.NotEmpty(Vector.CueTexts);
+        Assert.All(Vector.CueTexts, golden =>
+            Assert.Equal((golden.ExpectName, golden.ExpectNote), (Ma2Name.CueText(golden.Raw), Ma2Name.Note(golden.Raw))));
+    }
+
     /// <summary>
     /// Compares line by line and reports the first divergence with both sides
     /// quoted, because a whole-list <c>Assert.Equal</c> on twenty near-identical

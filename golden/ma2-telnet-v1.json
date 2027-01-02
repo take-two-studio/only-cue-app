@@ -107,6 +107,58 @@
       "value" : "3000000.0"
     }
   ],
+  "cueTexts" : [
+    {
+      "expectName" : "Drop & go! [A], $5; ok? ~{}",
+      "expectNote" : "Drop & go! [A], $5; ok? ~{}",
+      "raw" : "Drop & go! [A], $5; ok? ~{}"
+    },
+    {
+      "expectName" : "say hi a b c d",
+      "expectNote" : "say hi a b c d",
+      "raw" : "say \"hi\" a|b^c\\d"
+    },
+    {
+      "expectName" : "",
+      "expectNote" : "",
+      "raw" : "副歌！"
+    },
+    {
+      "expectName" : "2",
+      "expectNote" : "2",
+      "raw" : "副歌 2"
+    },
+    {
+      "expectName" : "Café Łódź Ω Ґ",
+      "expectNote" : "Café Łódź Ω Ґ",
+      "raw" : "Café Łódź Ω Ґ"
+    },
+    {
+      "expectName" : "Sárka O Се αρχή",
+      "expectNote" : "Sárka O Се αρχή",
+      "raw" : "Šárka Ò Сѐ ἀρχή"
+    },
+    {
+      "expectName" : "8x2 bars, 45° ±3",
+      "expectNote" : "8x2 bars, 45° ±3",
+      "raw" : "8×2 bars, 45° ±3 →"
+    },
+    {
+      "expectName" : "",
+      "expectNote" : "",
+      "raw" : "副歌 × 主歌"
+    },
+    {
+      "expectName" : "Intro Verse Chorus x2",
+      "expectNote" : "Intro Verse Chorus x2",
+      "raw" : "Intro，Verse…Chorus（x2）"
+    },
+    {
+      "expectName" : "wait for band 2 beats",
+      "expectNote" : "wait for band\n2 beats",
+      "raw" : "wait for band\r\n等鼓手\n2 beats 後 🎵"
+    }
+  ],
   "names" : [
     {
       "expect" : "Song One",
@@ -155,6 +207,36 @@
       "fallbackSlot" : 3,
       "name" : "an empty name falls back to the slot",
       "raw" : ""
+    },
+    {
+      "expect" : "Rock Roll (Live)",
+      "fallbackSlot" : 7,
+      "name" : "characters that label refuses become one space",
+      "raw" : "Rock & Roll, (Live)!"
+    },
+    {
+      "expect" : "a b c d",
+      "fallbackSlot" : 7,
+      "name" : "characters that end a command become one space",
+      "raw" : "a\\b^c|d"
+    },
+    {
+      "expect" : "Don't Stop - Live",
+      "fallbackSlot" : 7,
+      "name" : "typographic punctuation becomes ascii",
+      "raw" : "Don’t Stop – “Live”"
+    },
+    {
+      "expect" : "Катюша",
+      "fallbackSlot" : 7,
+      "name" : "a name without ascii letters keeps what is shown",
+      "raw" : "Катюша"
+    },
+    {
+      "expect" : "OnlyCue 12",
+      "fallbackSlot" : 12,
+      "name" : "only punctuation around cjk falls back to the slot",
+      "raw" : "告白氣球 (×)"
     }
   ],
   "note" : "macOS-generated golden vectors for the OnlyCue grandMA2 telnet push (MA2CommandPlanner, MA2TrigTime, MA2CueNumber, MA2Name). The C# OnlyCue.Core re-implementation must reproduce every string byte for byte. Doubles are round-trip-exact decimal strings; compare the parsed IEEE-754 values, not the text — but note that the *expected* strings embed Swift's own Double spelling, which the C# side must reproduce. Cues are identified by index. To regenerate after a deliberate change, delete golden/ma2-telnet-v1.json and re-run the test suite.",
@@ -529,6 +611,43 @@
         "timecodeCommand" : "goto",
         "timecodeSlot" : 3
       }
+    }
+  ],
+  "sequenceNames" : [
+    {
+      "expect" : "Rock Roll",
+      "slot" : 12,
+      "songName" : "Rock & Roll"
+    },
+    {
+      "expect" : "Café Über Co",
+      "slot" : 12,
+      "songName" : "Song",
+      "typed" : "Café Über & Co"
+    },
+    {
+      "expect" : "Sárka O",
+      "slot" : 12,
+      "songName" : "Song",
+      "typed" : "Šárka Ò"
+    },
+    {
+      "expect" : "Sunny Day",
+      "slot" : 12,
+      "songName" : "Sunny Day",
+      "typed" : "晴天"
+    },
+    {
+      "expect" : "OnlyCue 12",
+      "slot" : 12,
+      "songName" : "晴天",
+      "typed" : "晴天"
+    },
+    {
+      "expect" : "OnlyCue 12",
+      "slot" : 12,
+      "songName" : "Song",
+      "typed" : "OnlyCue 12"
     }
   ],
   "trigTimes" : [

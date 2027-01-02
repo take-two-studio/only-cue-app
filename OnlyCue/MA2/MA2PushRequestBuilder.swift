@@ -11,10 +11,21 @@ enum MA2PushRequestBuilder {
         case ready(MA2PushPlan)
     }
 
-    /// The English sequence name for a push (#686): the target's persisted
-    /// `sequenceName` when set, else the clip's resolved name sanitized to ASCII.
+    /// The target's persisted name when usable, else one derived from the clip's resolved
+    /// name (#686).
     static func resolvedSequenceName(item: MediaItem, target: MA2PushTarget) -> String {
-        target.sequenceName ?? MA2Name.sanitize(item.resolvedName, fallbackSlot: target.sequenceSlot)
+        MA2Name.sequenceName(typed: target.sequenceName, songName: item.resolvedName, slot: target.sequenceSlot)
+    }
+
+    /// The cues a push sends: type-filtered copies with names and notes that grandMA2
+    /// accepts and shows (#954).
+    static func sentCues(item: MediaItem, target: MA2PushTarget) -> [Cue] {
+        CueExportFilter.cues(item.cues, onlyTypeIDs: target.includedTypeIDs).map { cue in
+            var sent = cue
+            sent.name = MA2Name.cueText(cue.name)
+            sent.notes = MA2Name.note(cue.notes)
+            return sent
+        }
     }
 
     static func outcome(
@@ -24,7 +35,7 @@ enum MA2PushRequestBuilder {
         showfile: String,
         datetime: String
     ) -> Outcome {
-        let cues = CueExportFilter.cues(item.cues, onlyTypeIDs: target.includedTypeIDs)
+        let cues = sentCues(item: item, target: target)
         let issues = MA2PushPreflight.validate(cues)
         guard issues.isEmpty else { return .blocked(issues) }
 
@@ -59,7 +70,7 @@ enum MA2PushRequestBuilder {
         target: MA2PushTarget,
         framerate: SMPTEFramerate
     ) -> CommandOutcome {
-        let cues = CueExportFilter.cues(item.cues, onlyTypeIDs: target.includedTypeIDs)
+        let cues = sentCues(item: item, target: target)
         let issues = MA2PushPreflight.validate(cues)
         guard issues.isEmpty else { return .blocked(issues) }
         return .ready(MA2CommandPlanner.commands(
@@ -96,7 +107,10 @@ enum MA2PushRequestBuilder {
         case .ready(let plan):
             return .ready(MA2PluginGenerator.bundle(
                 plan: plan,
-                pluginName: item.resolvedName,
+                pluginName: MA2Name.pluginName(
+                    sequenceName: resolvedSequenceName(item: item, target: target),
+                    slot: target.sequenceSlot
+                ),
                 datetime: datetime
             ))
         }

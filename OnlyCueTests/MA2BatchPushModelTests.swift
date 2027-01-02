@@ -7,7 +7,12 @@ final class MA2BatchPushModelTests: XCTestCase {
 
     private func cue(_ name: String = "", notes: String = "", typeID: UUID = UUID()) -> Cue {
         Cue(
-            id: UUID(), typeID: typeID, cueNumber: nil, name: name, time: 0, notes: notes,
+            id: UUID(),
+            typeID: typeID,
+            cueNumber: nil,
+            name: name,
+            time: 0,
+            notes: notes,
             fadeTime: FadeTime(fadeIn: 0, fadeOut: 0)
         )
     }
@@ -17,8 +22,13 @@ final class MA2BatchPushModelTests: XCTestCase {
     ) -> MA2BatchPushModel.SongInput {
         let saved = savedSlot.map {
             MA2PushTarget(
-                sequenceSlot: $0, timecodeSlot: 1, executorPage: nil, executorNumber: nil,
-                timecodeCommand: .goto, includedTypeIDs: [], sequenceName: savedName
+                sequenceSlot: $0,
+                timecodeSlot: 1,
+                executorPage: nil,
+                executorNumber: nil,
+                timecodeCommand: .goto,
+                includedTypeIDs: [],
+                sequenceName: savedName
             )
         }
         return .init(itemID: UUID(), name: name, cues: cues ?? [cue()], saved: saved)
@@ -95,7 +105,9 @@ final class MA2BatchPushModelTests: XCTestCase {
     func test_nameIssues_findSharedFallbackAndUnnamed_amongTheSelectedSongs() {
         let bridge = UUID()
         let model = model(
-            song("晴天 Live"), song("夜曲 Live"), song("告白氣球"),
+            song("晴天 Live"),
+            song("夜曲 Live"),
+            song("告白氣球"),
             song("Named", cues: [cue("副歌"), cue("Verse"), cue(""), cue("橋段", typeID: bridge)])
         )
         XCTAssertEqual(model.nameIssues, [

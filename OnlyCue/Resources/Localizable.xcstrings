@@ -151,6 +151,16 @@
         }
       }
     },
+    "%lld songs will be sent with the same name, “%@”.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有 %lld 首歌會以相同的名稱「%@」送出。"
+          }
+        }
+      }
+    },
     "%lld%%": {
       "localizations": {
         "zh-Hant": {
@@ -1071,6 +1081,16 @@
         }
       }
     },
+    "Executor": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Executor"
+          }
+        }
+      }
+    },
     "Executor (page.exec)": {
       "localizations": {
         "zh-Hant": {
@@ -1717,6 +1737,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "歌詞"
+          }
+        }
+      }
+    },
+    "MA name": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MA 名稱"
           }
         }
       }
@@ -3151,6 +3181,16 @@
         }
       }
     },
+    "Slot": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "編號"
+          }
+        }
+      }
+    },
     "Slow Down": {
       "localizations": {
         "zh-Hant": {
@@ -3847,6 +3887,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "—"
+          }
+        }
+      }
+    },
+    "“%@” has cue names that grandMA2 cannot show (%lld). The console will show only their numbers.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%@」有 grandMA2 無法顯示的 Cue 名稱（%lld 個），控台上只會顯示編號。"
+          }
+        }
+      }
+    },
+    "“%@” has no characters that grandMA2 can show. It will be sent as “%@”.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%@」沒有 grandMA2 能顯示的文字，會以「%@」送出。"
+          }
+        }
+      }
+    },
+    "“%@” has notes that grandMA2 cannot show (%lld). They will not be sent.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%@」有 grandMA2 無法顯示的備註（%lld 則），不會送出。"
           }
         }
       }

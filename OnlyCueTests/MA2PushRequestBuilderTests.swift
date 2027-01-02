@@ -158,7 +158,7 @@ final class MA2PushRequestBuilderTests: XCTestCase {
         guard case .ready(let bundle) = outcome else {
             return XCTFail("expected ready, got \(outcome)")
         }
-        XCTAssertTrue(bundle.manifestXML.contains("name=\"Opening\""))
+        XCTAssertTrue(bundle.manifestXML.contains("name=\"Opening 18\""))
         XCTAssertTrue(bundle.lua.contains("CMD('Label Sequence 18 \"Opening\"')"))
     }
 

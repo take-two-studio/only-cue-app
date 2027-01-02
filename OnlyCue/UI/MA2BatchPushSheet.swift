@@ -22,6 +22,7 @@ struct MA2BatchPushSheet: View {
                 songsSection
                 filterSection
                 preflightBanner
+                MA2NameWarnings(issues: model.nameIssues)
             }
             Spacer(minLength: DS.Space.sm)
             actionRow
@@ -53,10 +54,21 @@ struct MA2BatchPushSheet: View {
 
     // MARK: Songs
 
+    private static let nameWidth: CGFloat = 160
+    private static let slotWidth: CGFloat = 56
+    private static let executorWidth: CGFloat = 72
+
     @ViewBuilder
     private var songsSection: some View {
         VStack(alignment: .leading, spacing: DS.Space.sm) {
-            Text("SONGS").dsSectionHeader()
+            HStack(spacing: DS.Space.md) {
+                Text("SONGS").frame(maxWidth: .infinity, alignment: .leading)
+                Text("MA name").frame(width: Self.nameWidth, alignment: .leading)
+                Text("Slot").frame(width: Self.slotWidth)
+                Text("Executor").frame(width: Self.executorWidth)
+            }
+            .dsSectionHeader()
+            .padding(.horizontal, DS.Space.sm)
             ScrollViewReader { proxy in
                 ScrollView {
                     VStack(spacing: DS.Space.xs) {
@@ -89,12 +101,15 @@ struct MA2BatchPushSheet: View {
                     .foregroundStyle(row.wrappedValue.unnumberedCount > 0 ? .yellow : DS.Color.textTertiary)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            MA2NameField(name: row.maName)
+                .frame(width: Self.nameWidth)
+                .accessibilityIdentifier("ma2BatchName.\(row.wrappedValue.itemID.uuidString)")
             TextField("", text: row.slotText)
-                .frame(width: 56)
+                .frame(width: Self.slotWidth)
                 .multilineTextAlignment(.center)
                 .accessibilityIdentifier("ma2BatchSlot.\(row.wrappedValue.itemID.uuidString)")
             TextField("—", text: row.executorText)
-                .frame(width: 72)
+                .frame(width: Self.executorWidth)
                 .multilineTextAlignment(.center)
                 .accessibilityIdentifier("ma2BatchExecutor.\(row.wrappedValue.itemID.uuidString)")
         }
@@ -246,6 +261,37 @@ struct MA2BatchPushSheet: View {
         }
         undoManager?.setActionName("Set grandMA2 Targets")
         undoManager?.endUndoGrouping()
+    }
+}
+
+/// About the names of the selected songs (#954). They don't block the push.
+private struct MA2NameWarnings: View {
+    let issues: [MA2BatchPushModel.NameIssue]
+
+    var body: some View {
+        if !issues.isEmpty {
+            // Many songs can have one each.
+            ViewThatFits(in: .vertical) {
+                list
+                ScrollView { list }
+            }
+            .frame(maxHeight: 110)
+            .dsCard()
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("ma2BatchNameWarnings")
+        }
+    }
+
+    private var list: some View {
+        VStack(alignment: .leading, spacing: DS.Space.xs) {
+            ForEach(Array(issues.enumerated()), id: \.offset) { _, issue in
+                Label(issue.message, systemImage: "info.circle")
+                    .foregroundStyle(DS.Color.textSecondary)
+                    .font(.callout)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

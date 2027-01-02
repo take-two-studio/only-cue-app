@@ -1131,5 +1131,37 @@
   ],
   "contract" : "ma2-export",
   "note" : "macOS-generated golden vectors for the four OnlyCue grandMA2 export artifacts (MA2PushPlanner's sequence XML, timecode XML and command list, plus MA2PluginGenerator's Lua plugin and manifest XML). The C# OnlyCue.Core re-implementation must reproduce all four byte for byte. Each artifact is an array of lines: join with \\n to recover the file. datetime is a fixed literal, never a live clock. Cues are identified by index. To regenerate after a deliberate change, delete golden/ma2-export-v1.json and re-run the test suite.",
+  "pluginNames" : [
+    {
+      "expect" : "Rock Roll 18",
+      "sequenceName" : "Rock Roll",
+      "slot" : 18
+    },
+    {
+      "expect" : "Set One 18",
+      "sequenceName" : "Set * <One>",
+      "slot" : 18
+    },
+    {
+      "expect" : "It s Caf 18",
+      "sequenceName" : "It`s Café",
+      "slot" : 18
+    },
+    {
+      "expect" : "OnlyCue 18",
+      "sequenceName" : "***",
+      "slot" : 18
+    },
+    {
+      "expect" : "OnlyCue 18",
+      "sequenceName" : "OnlyCue 18",
+      "slot" : 18
+    },
+    {
+      "expect" : "OnlyCue 6 18",
+      "sequenceName" : "OnlyCue 6",
+      "slot" : 18
+    }
+  ],
   "version" : 1
 }

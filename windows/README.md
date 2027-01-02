@@ -95,8 +95,6 @@ tests skip themselves without it. MSIX and code signing wait on a certificate (s
   is collapsed into the Mini Player, its close button or right-click restores them.
 - **OSC** runs one server for the app that drives the frontmost window, rather than
   one per window (ADR-016's "one document responds", made deterministic).
-- **Names sent to grandMA2** (#908): Windows sends only characters that the console accepts
-  and shows, and the batch sheet has an editable MA name per song. macOS follows in #954.
 - **Keyboard**: ⌘ → Ctrl, ⌥ → Alt. Open is Ctrl+Shift+O because Ctrl+O is
   Import Media, as ⌘O is on macOS. All bindings are editable in Settings → Keyboard.
 - **Settings** live in `%APPDATA%\OnlyCue\settings.json`, with the macOS

@@ -23,6 +23,14 @@ public class Ma2ExportGoldenVectorTests
         Assert.NotEmpty(Vector.Cases);
     }
 
+    [Fact]
+    public void PluginNames_ReproduceTheGoldenCases()
+    {
+        Assert.NotEmpty(Vector.PluginNames);
+        Assert.All(Vector.PluginNames, golden =>
+            Assert.Equal(golden.Expect, Ma2Name.PluginName(golden.SequenceName, golden.Slot)));
+    }
+
     [Theory]
     [MemberData(nameof(CaseNames))]
     public void Export_ReproducesGoldenCase(string name)

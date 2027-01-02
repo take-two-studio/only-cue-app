@@ -17,7 +17,9 @@ public sealed record Ma2TelnetVector(
     [property: JsonPropertyName("plans")] IReadOnlyList<Ma2PlanCase> Plans,
     [property: JsonPropertyName("trigTimes")] IReadOnlyList<Ma2TrigTimeCase> TrigTimes,
     [property: JsonPropertyName("cueNumbers")] IReadOnlyList<Ma2CueNumberCase> CueNumbers,
-    [property: JsonPropertyName("names")] IReadOnlyList<Ma2NameCase> Names)
+    [property: JsonPropertyName("names")] IReadOnlyList<Ma2NameCase> Names,
+    [property: JsonPropertyName("sequenceNames")] IReadOnlyList<Ma2SequenceNameCase> SequenceNames,
+    [property: JsonPropertyName("cueTexts")] IReadOnlyList<Ma2CueTextCase> CueTexts)
 {
     public static Ma2TelnetVector Load() => GoldenFiles.Load<Ma2TelnetVector>("golden/ma2-telnet-v1.json");
 }
@@ -26,7 +28,8 @@ public sealed record Ma2ExportVector(
     [property: JsonPropertyName("contract")] string Contract,
     [property: JsonPropertyName("version")] int Version,
     [property: JsonPropertyName("note")] string Note,
-    [property: JsonPropertyName("cases")] IReadOnlyList<Ma2ExportCase> Cases)
+    [property: JsonPropertyName("cases")] IReadOnlyList<Ma2ExportCase> Cases,
+    [property: JsonPropertyName("pluginNames")] IReadOnlyList<Ma2PluginNameCase> PluginNames)
 {
     public static Ma2ExportVector Load() => GoldenFiles.Load<Ma2ExportVector>("golden/ma2-export-v1.json");
 }
@@ -76,6 +79,22 @@ public sealed record Ma2NameCase(
     [property: JsonPropertyName("name")] string Name,
     [property: JsonPropertyName("raw")] string Raw,
     [property: JsonPropertyName("fallbackSlot")] int FallbackSlot,
+    [property: JsonPropertyName("expect")] string Expect);
+
+public sealed record Ma2SequenceNameCase(
+    [property: JsonPropertyName("typed")] string? Typed,
+    [property: JsonPropertyName("songName")] string SongName,
+    [property: JsonPropertyName("slot")] int Slot,
+    [property: JsonPropertyName("expect")] string Expect);
+
+public sealed record Ma2CueTextCase(
+    [property: JsonPropertyName("raw")] string Raw,
+    [property: JsonPropertyName("expectName")] string ExpectName,
+    [property: JsonPropertyName("expectNote")] string ExpectNote);
+
+public sealed record Ma2PluginNameCase(
+    [property: JsonPropertyName("sequenceName")] string SequenceName,
+    [property: JsonPropertyName("slot")] int Slot,
     [property: JsonPropertyName("expect")] string Expect);
 
 public sealed record Ma2ExportCase(
