@@ -407,6 +407,47 @@ public sealed class DocumentWindowTests
     }
 
     [UiFact]
+    public void F1_OpensTheShortcutList()
+    {
+        var workDir = Path.Combine(Path.GetTempPath(), "onlycue-ui-" + Guid.NewGuid().ToString("N")[..8]);
+        Directory.CreateDirectory(workDir);
+        using var app = AppSession.Launch(MakeDocument(workDir));
+        app.Find("audioWaveform").Click();
+
+        app.Press(VirtualKeyShort.F1);
+
+        app.FindAnywhere("shortcutReferenceSheet");
+    }
+
+    [UiFact]
+    public void DeleteAndBackspace_RemoveTheSelectedCues_ButNotInShowMode()
+    {
+        var workDir = Path.Combine(Path.GetTempPath(), "onlycue-ui-" + Guid.NewGuid().ToString("N")[..8]);
+        Directory.CreateDirectory(workDir);
+        using var app = AppSession.Launch(MakeDocument(workDir, document => document.Model.Items[0].Cues.Add(
+            new Cue { Id = Guid.NewGuid(), TypeId = document.Model.CuePointTypes[0].Id, CueNumber = 1, Name = "Verse", Time = 10 })));
+        bool HasCues(int count) => app.WaitUntil(() => app.FindAllByIdPrefix("cueRow-").Count == count, TimeSpan.FromSeconds(3));
+        app.Find("audioWaveform").Click();
+        Assert.True(HasCues(1));
+
+        foreach (var key in new[] { VirtualKeyShort.BACK, VirtualKeyShort.DELETE })
+        {
+            app.Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_A);
+            app.Press(key);
+            Assert.True(HasCues(0), key.ToString());
+            app.Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_Z);
+            Assert.True(HasCues(1), $"undo {key}");
+        }
+
+        app.Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_A);
+        app.Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_3);
+        app.Find("showGoButton");
+        app.Press(VirtualKeyShort.DELETE);
+        Thread.Sleep(500);
+        Assert.True(HasCues(1), "Show mode");
+    }
+
+    [UiFact]
     public void Space_TogglesPlayback()
     {
         var workDir = Path.Combine(Path.GetTempPath(), "onlycue-ui-" + Guid.NewGuid().ToString("N")[..8]);
