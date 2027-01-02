@@ -4,6 +4,14 @@ Append-only session log. Newer entries on top.
 
 ---
 
+## 2027-01-02 (Windows, last) — Media keys leave a video alone (#989)
+
+**On branch `issues/989`, Windows only:**
+
+- **The Play/Pause media key no longer starts or pauses a video**, as with an audio file. Before, it went past OnlyCue and could start a video over after its end.
+
+---
+
 ## 2027-01-02 (Windows, later) — A video stays at its end (#975)
 
 **On branch `issues/975`, Windows only:**
