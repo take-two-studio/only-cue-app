@@ -60,17 +60,17 @@ public sealed partial class MediaLibraryViewModel : ObservableObject
     /// <summary>Makes <paramref name="row"/> the active item and loads it. In Show
     /// mode a click does not cut off the song that is playing (#912), or the next one
     /// while it loads (#941).</summary>
-    public async Task ActivateAsync(MediaItemRowViewModel row)
+    /// <returns>False when the click was refused. The list control has selected the row by then.</returns>
+    public async Task<bool> ActivateAsync(MediaItemRowViewModel row)
     {
         if (row.Id == _owner.Model.ActiveItemId)
         {
-            return;
+            return true;
         }
 
         if (_owner.IsShowMode && (_owner.Engine.IsPlaying || _owner.IsStartingSong))
         {
-            OnPropertyChanged(nameof(ActiveRow)); // the list control already selected the row: take it back
-            return;
+            return false;
         }
 
         var wasPlaying = _owner.Engine.IsPlaying;
@@ -78,6 +78,7 @@ public sealed partial class MediaLibraryViewModel : ObservableObject
         _owner.CueList.ClearSelection();
         await _owner.ReloadActiveAsync(playWhenLoaded: false);
         _ = wasPlaying;
+        return true;
     }
 
     public async Task ImportAsync()

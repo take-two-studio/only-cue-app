@@ -91,12 +91,12 @@ public sealed partial class MediaLibraryPane : UserControl
             return;
         }
 
-        var scroller = Scroller(Items);
-        var offset = scroller?.VerticalOffset;
-        await Document.MediaLibrary.ActivateAsync(row);
-        if (Document.MediaLibrary.ActiveRow != row)
+        if (!await Document.MediaLibrary.ActivateAsync(row))
         {
-            // Refused. Selecting the playing song again has scrolled to it, away from where the user is.
+            // Selecting the playing song again scrolls to it: stay where the user is.
+            var scroller = Scroller(Items);
+            var offset = scroller?.VerticalOffset;
+            SyncSelection();
             scroller?.ChangeView(null, offset, null, disableAnimation: true);
         }
     }
