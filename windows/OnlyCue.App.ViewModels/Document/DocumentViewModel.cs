@@ -352,7 +352,7 @@ public sealed partial class DocumentViewModel : ObservableObject, IDisposable
     /// <summary>Loads the active item's media into the engine and decodes its
     /// waveform. Mirrors Swift <c>DocumentView.reloadActive()</c>; a missing
     /// file offers relink.</summary>
-    public async Task ReloadActiveAsync(bool playWhenLoaded = false)
+    public async Task ReloadActiveAsync(bool playWhenLoaded = false, double position = 0)
     {
         _loadCancellation?.Cancel();
         var cancellation = _loadCancellation = new CancellationTokenSource();
@@ -404,6 +404,11 @@ public sealed partial class DocumentViewModel : ObservableObject, IDisposable
                 return;
             }
 
+            if (position > 0)
+            {
+                await SeekAsync(position);
+            }
+
             Transport.Refresh();
             if (playWhenLoaded)
             {
@@ -422,6 +427,19 @@ public sealed partial class DocumentViewModel : ObservableObject, IDisposable
         {
             await Services.Dialogs.AlertAsync(L.T("Unsupported file"), exception.Message);
         }
+    }
+
+    /// <summary>Lets go of the open media file, so that its folder can be moved. Returns what loads
+    /// it again and goes on from the same position.</summary>
+    public Func<Task> ReleaseMedia()
+    {
+        var position = Engine.CurrentTime;
+        var isPlaying = Engine.IsPlaying;
+        _loadCancellation?.Cancel();
+        _waveformCancellation?.Cancel();
+        Timecode.CancelRun();
+        Engine.Unload();
+        return () => ReloadActiveAsync(isPlaying, position);
     }
 
     /// <summary>Whether the next song is on its way: chosen, but not playing yet.

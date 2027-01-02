@@ -105,7 +105,7 @@ public sealed class ExportViewModelTests : IDisposable
         Directory.CreateDirectory(destination);
         _dialogs.FolderAnswers.Enqueue(destination);
 
-        var written = await ExportActions.ExportBundleAsync(vm);
+        var written = await ExportActions.ExportBundleAsync(vm, () => [vm]);
 
         Assert.True(written);
         var bundle = Directory.EnumerateDirectories(destination).Single();
@@ -124,7 +124,7 @@ public sealed class ExportViewModelTests : IDisposable
         _dialogs.FolderAnswers.Enqueue(destination);
         _dialogs.ConfirmAnswers.Enqueue(false);
 
-        var written = await ExportActions.ExportBundleAsync(vm);
+        var written = await ExportActions.ExportBundleAsync(vm, () => [vm]);
 
         Assert.False(written);
         Assert.Single(_dialogs.Confirms);
@@ -140,7 +140,7 @@ public sealed class ExportViewModelTests : IDisposable
         Directory.CreateDirectory(destination);
         _dialogs.FolderAnswers.Enqueue(destination);
 
-        Assert.True(await ExportActions.ExportPotPlayerAsync(vm));
+        Assert.True(await ExportActions.ExportPotPlayerAsync(vm, () => [vm]));
 
         var files = Directory.EnumerateFiles(destination, "*.pbf", SearchOption.AllDirectories).ToList();
         Assert.Single(files);
@@ -162,7 +162,7 @@ public sealed class ExportViewModelTests : IDisposable
         Directory.CreateDirectory(destination);
         _dialogs.FolderAnswers.Enqueue(destination);
 
-        Assert.True(await ExportActions.ExportPotPlayerAsync(vm));
+        Assert.True(await ExportActions.ExportPotPlayerAsync(vm, () => [vm]));
 
         var folder = Directory.EnumerateDirectories(destination).Single();
         Assert.Equal(
@@ -214,7 +214,7 @@ public sealed class ExportViewModelTests : IDisposable
         engine.Log.Clear();
         ChooseReplace();
 
-        Assert.True(await ExportActions.ExportBundleAsync(vm, [vm]));
+        Assert.True(await ExportActions.ExportBundleAsync(vm, () => [vm]));
 
         Assert.Equal("song.wav", await File.ReadAllTextAsync(Path.Combine(bundle, "media", "song.wav")));
         // Windows cannot move the old folder while the song is open.
@@ -236,7 +236,7 @@ public sealed class ExportViewModelTests : IDisposable
         Directory.CreateDirectory(Path.Combine(_dir, "new"));
         _dialogs.FolderAnswers.Enqueue(Path.Combine(_dir, "new"));
 
-        Assert.True(await ExportActions.ExportBundleAsync(vm, [vm]));
+        Assert.True(await ExportActions.ExportBundleAsync(vm, () => [vm]));
 
         Assert.Empty(engine.Log);
         Assert.Null(vm.Model.Items[0].Media.BundlePath);
@@ -259,7 +259,7 @@ public sealed class ExportViewModelTests : IDisposable
         ChooseReplace();
         var before = Directory.EnumerateFiles(bundle, "*", SearchOption.AllDirectories).ToList();
 
-        Assert.False(isBundle ? await ExportActions.ExportBundleAsync(vm, [vm]) : await ExportActions.ExportPotPlayerAsync(vm, [vm]));
+        Assert.False(isBundle ? await ExportActions.ExportBundleAsync(vm, () => [vm]) : await ExportActions.ExportPotPlayerAsync(vm, () => [vm]));
 
         Assert.Equal(before, Directory.EnumerateFiles(bundle, "*", SearchOption.AllDirectories));
         var alert = Assert.Single(_dialogs.Alerts);
@@ -278,7 +278,7 @@ public sealed class ExportViewModelTests : IDisposable
         using var vm = MakeVm(document);
         ChooseReplace();
 
-        Assert.False(await ExportActions.ExportBundleAsync(vm, [vm, other]));
+        Assert.False(await ExportActions.ExportBundleAsync(vm, () => [vm, other]));
 
         Assert.True(File.Exists(Path.Combine(bundle, "media", "song.wav")));
         Assert.Single(_dialogs.Alerts);

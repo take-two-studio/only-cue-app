@@ -206,6 +206,9 @@ public sealed class AppShell
 
     // MARK: - Documents
 
+    /// <summary>Every open project, also while its window is hidden for the Mini Player.</summary>
+    public IReadOnlyList<DocumentViewModel> OpenDocuments() => [.. _documents.Select(window => window.ViewModel)];
+
     public void NewDocument() => OpenWindow(TemplateStore.NewDocument(), null);
 
     public async Task NewFromTemplateAsync()
