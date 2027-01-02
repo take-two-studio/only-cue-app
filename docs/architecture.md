@@ -163,7 +163,7 @@ Console export (#34) is modelled as a pipeline of two orthogonal pure functions 
 | Format (string output) | `CueCSVExporter.csv(cues:typeNamesByID:) -> String` and `.tsv(...)` | `OnlyCue/Document/CueCSVExporter.swift` |
 | Action (NSSavePanel + disk) | `CueCSVExportAction.run(model:) throws` | `OnlyCue/Document/CueCSVExportAction.swift` |
 | Menu (user entry) | "File > Export Cues to CSV…" `⇧⌘E` | `OnlyCue/App/AppCommands.swift` |
-| Receiver (notification → action) | `.onReceive(.exportCuesToCSVRequested)` | `OnlyCue/UI/DocumentView.swift` |
+| Receiver (notification → action) | `.onMenuCommand(.exportCuesToCSVRequested)` | `OnlyCue/UI/ExportSheetPresenter.swift` |
 
 Schema (one row per cue, plus a header):
 
