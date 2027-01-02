@@ -127,8 +127,7 @@ struct Keymap: Codable, Equatable, Sendable {
         .addCueOfType7: KeyChord(key: "7"),
         .addCueOfType8: KeyChord(key: "8"),
         .addCueOfType9: KeyChord(key: "9"),
-        // External control — bindable from MIDI (#699). Not installed as keyboard
-        // shortcuts in this leaf; present so the map stays total.
+        // Also bindable from MIDI (#699). GO works only in Show mode.
         .go: KeyChord(key: "return"),
         .stop: KeyChord(key: "escape")
     ]
