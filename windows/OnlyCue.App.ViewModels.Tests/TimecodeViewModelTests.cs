@@ -181,6 +181,27 @@ public sealed class TimecodeViewModelTests
     }
 
     [Fact]
+    public async Task ShowMode_KeepsTheLtcOfAClip()
+    {
+        // Edit Media can still be open when Show mode starts (#940).
+        _resolver.Track = Track();
+        using var vm = MakeVm();
+        await vm.ReloadActiveAsync();
+        var item = vm.Model.ActiveItem!.Id;
+        vm.EditorMode = EditorModeKind.Show;
+        var scans = _resolver.DetectCalls;
+        _resolver.Track = null;
+
+        await vm.Timecode.SelectChannelAsync(item, LtcChannelSelection.Denied);
+        await vm.Timecode.RedetectAsync(item);
+        await vm.Timecode.ClearAsync(item);
+
+        Assert.True(vm.Model.ActiveItem!.LtcChannelSelection.IsAuto);
+        Assert.NotNull(vm.Model.ActiveItem!.RememberedLtc);
+        Assert.Equal(scans, _resolver.DetectCalls);
+    }
+
+    [Fact]
     public async Task MediaRows_CarryAnLtcTagWhenTimecodeIsRemembered()
     {
         _resolver.Track = Track();
