@@ -4,6 +4,15 @@ Append-only session log. Newer entries on top.
 
 ---
 
+## 2027-01-02 (late night) — The plugin export asks before it replaces files (#995)
+
+**On branch `issues/995`, macOS:**
+
+- **The grandMA2 plugin export asks for a folder**, as on Windows. The file name that could be typed before was ignored.
+- **It asks before it replaces a plugin that is already in the folder.** Songs with Chinese names get the same plain file names more often since #954.
+
+---
+
 ## 2027-01-02 (last) — Windows 0.32.3 (#1014)
 
 **Released from `dev`** as `windows-v0.32.3`; the macOS release stays 0.33.0. It carries:
