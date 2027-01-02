@@ -1,7 +1,7 @@
 import Foundation
 
 /// The song of an open plugin export sheet, as the document has it now: OSC and MIDI
-/// reach the document while the sheet or its save panel is open (#960).
+/// reach the document while the sheet or its folder picker is open (#960).
 @MainActor
 struct MA2PluginExportSource {
 
