@@ -168,16 +168,15 @@ public static class ExportActions
             return false;
         }
 
-        var replaces = Directory.Exists(destination);
-        if (replaces)
+        if (Directory.Exists(destination))
         {
             await WaitForOpeningMediaAsync(openDocuments, destination);
         }
 
-        // A drive can disappear while the user picks the folder. A folder is not replaced then, whatever
-        // the answer. Nothing may change between the last look and the export.
+        // A drive can disappear while the user picks the folder. An existing folder is not replaced
+        // then, whatever the answer. Nothing may change between the last look and the export.
         sources = Sources();
-        while (!replaces && HasNewGaps(sources))
+        while (HasNewGaps(sources) && !Directory.Exists(destination))
         {
             if (!await AcceptGapsAsync(sources))
             {
