@@ -57,6 +57,7 @@ struct PlaybackRateBadge: View {
                     PlaybackRatePopover(engine: engine, timecodeOutputEnabled: timecodeOutputEnabled)
                         .padding()
                 }
+                .preference(key: IsPopoverOpenKey.self, value: showPopover)
             }
         }
         .onChange(of: engine.playbackRate) { _, _ in
@@ -116,4 +117,11 @@ private struct PlaybackRatePopover: View {
         }
         .disabled(timecodeOutputEnabled)
     }
+}
+
+/// Whether a popover is open in the window. It leaves the keyboard with the window, so
+/// Escape would be Stop and not close it (#919).
+struct IsPopoverOpenKey: PreferenceKey {
+    static let defaultValue = false
+    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
 }
