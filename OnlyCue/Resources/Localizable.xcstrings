@@ -2821,6 +2821,16 @@
         }
       }
     },
+    "Replace the plugin that is already in this folder?": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要取代這個資料夾裡已有的 plugin 嗎？"
+          }
+        }
+      }
+    },
     "Rescan devices": {
       "localizations": {
         "zh-Hant": {

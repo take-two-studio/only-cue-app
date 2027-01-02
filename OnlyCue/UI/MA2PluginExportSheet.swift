@@ -4,7 +4,7 @@ import AppKit
 /// "Export grandMA2 plugin…" config sheet (#688): the full target — sequence
 /// name/slot, executor, **timecode slot + Go/Goto command** (Approach C builds a
 /// real timecode-pool object, so unlike the live push it uses these) — plus the
-/// cue-type filter and pre-flight, then Export → an `NSSavePanel` writing the
+/// cue-type filter and pre-flight, then Export → a folder picker, and writing the
 /// `.lua` + `.xml`. Shares the per-clip `MA2PushTarget` with the live push sheet.
 struct MA2PluginExportSheet: View {
 
@@ -224,27 +224,44 @@ struct MA2PluginExportSheet: View {
         let target = currentTarget
         guard let preview = bundle(for: target) else { return }
 
-        let panel = NSSavePanel()
-        panel.title = String(localized: "Export grandMA2 plugin")
-        panel.nameFieldStringValue = preview.manifestFilename
-        panel.prompt = String(localized: "Export")
-        panel.message = String(localized: "Both the .xml and its _PLUGIN.lua are written next to each other.")
-        let response = panel.runModal()
+        let folder = pickFolder(for: preview)
         // Not before the panel: its undo step would stay open and take in all that
         // happens meanwhile.
         source.saveTarget(target)
-        guard response == .OK, let url = panel.url else { return }
+        guard let folder else { return }
 
         // Again, because OSC and MIDI reach the document while the panel is open.
         guard let bundle = bundle(for: target) else { return }
         do {
-            try MA2PluginWriter.write(bundle, toDirectory: url.deletingLastPathComponent())
+            try MA2PluginWriter.write(bundle, toDirectory: folder)
             source.saveNumbers()
             onDismiss()
         } catch {
             writeErrorMessage = error.localizedDescription
             showingWriteError = true
         }
+    }
+
+    /// A folder and not a file name: the two files refer to each other, and the console has
+    /// to be able to read their names. `nil` if the user cancels, or keeps what is there.
+    private func pickFolder(for bundle: MA2PluginBundle) -> URL? {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.canCreateDirectories = true
+        panel.prompt = String(localized: "Export")
+        panel.message = String(localized: "Both the .xml and its _PLUGIN.lua are written next to each other.")
+        guard panel.runModal() == .OK, let folder = panel.url else { return nil }
+
+        let existing = MA2PluginWriter.filesToReplace(by: bundle, in: folder)
+        guard !existing.isEmpty else { return folder }
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = String(localized: "Replace the plugin that is already in this folder?")
+        alert.informativeText = existing.joined(separator: "\n")
+        alert.addButton(withTitle: String(localized: "Replace"))
+        alert.addButton(withTitle: String(localized: "Cancel"))
+        return alert.runModal() == .alertFirstButtonReturn ? folder : nil
     }
 
     /// The plugin for the song as it is now, or `nil` after showing what blocks it.
