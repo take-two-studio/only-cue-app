@@ -612,6 +612,7 @@ public sealed class DocumentWindowTests
     {
         // The selection is all that shows which song is loaded.
         using var app = AppSession.Launch(MakeSetlist(AppSession.NewWorkDir(), songs: 2));
+        Assert.True(app.WaitUntil(() => app.FindAllByIdPrefix("mediaRow-").Count == 2));
         bool IsSelected() => app.FindAllByIdPrefix("mediaRow-")[0].Patterns.SelectionItem.Pattern.IsSelected.Value;
         Assert.True(app.WaitUntil(IsSelected));
 
@@ -620,11 +621,12 @@ public sealed class DocumentWindowTests
             Mouse.Click(Center(app.FindAllByIdPrefix("mediaRow-")[0]));
         }
 
+        Assert.True(app.WaitUntil(() => app.FocusedId().StartsWith("mediaRow-", StringComparison.Ordinal)), app.FocusedId());
         Thread.Sleep(500);
         Assert.True(IsSelected(), "Ctrl and a click");
         app.Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.SPACE);
         Thread.Sleep(500);
-        Assert.True(IsSelected(), "Ctrl+Space at " + app.FocusedId());
+        Assert.True(IsSelected(), "Ctrl+Space");
     }
 
     [UiFact]
