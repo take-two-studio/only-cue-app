@@ -423,6 +423,51 @@ public sealed class DocumentViewModelTests : IDisposable
         Assert.False(_engine.IsPlaying);
     }
 
+    [Fact]
+    public async Task TheLastSongThatEndedMeanwhile_StaysAtItsEnd()
+    {
+        using var vm = MakeVm(DocumentWithItems("a.wav"));
+        vm.SetPlaybackMode(PlaybackMode.AutoNext);
+        await vm.ReloadActiveAsync();
+        _engine.CurrentTime = _engine.Duration;
+
+        await vm.ReleaseMedia(wasPlaying: true)();
+
+        Assert.False(_engine.IsPlaying);
+        Assert.Equal(_engine.Duration, _engine.CurrentTime);
+    }
+
+    [Fact]
+    public async Task ASongThatEndedMeanwhile_WithTimecodeOn_SaysWhyItStops()
+    {
+        using var vm = MakeVm(DocumentWithItems("a.wav"));
+        vm.SetPlaybackMode(PlaybackMode.Loop);
+        vm.TimecodeOutputEngaged = true;
+        await vm.ReloadActiveAsync();
+        _engine.CurrentTime = _engine.Duration;
+        var flashes = 0;
+        vm.InterlockEngaged += (_, _) => flashes++;
+
+        await vm.ReleaseMedia(wasPlaying: true)();
+
+        Assert.Equal(1, flashes);
+        Assert.False(_engine.IsPlaying);
+    }
+
+    [Fact]
+    public async Task ReleasingASongThatIsStarting_EndsItsStart()
+    {
+        using var vm = MakeVm(DocumentWithItems("a.wav"));
+        _engine.LoadGate = new TaskCompletionSource();
+        _ = vm.ReloadActiveAsync(playWhenLoaded: true);
+        Assert.True(vm.IsStartingSong);
+
+        _ = vm.ReleaseMedia(wasPlaying: true);
+
+        Assert.False(vm.IsStartingSong); // else Show mode would refuse every other song
+        await Task.CompletedTask;
+    }
+
     [Theory]
     [InlineData(PlaybackMode.AutoNext, "b.wav", true)]
     [InlineData(PlaybackMode.Loop, "a.wav", true)]
