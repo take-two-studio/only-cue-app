@@ -44,4 +44,29 @@ final class StopWinsTests: XCTestCase {
         XCTAssertFalse(engine.isPlaying)
         XCTAssertEqual(engine.player.rate, 0)
     }
+
+    /// Play after Pause is what counts.
+    func test_playAfterAPause_letsTheWaitingStartGoAhead() async throws {
+        let (engine, _) = try await makeEngine()
+        let pauses = engine.pauses
+        engine.pause()
+        engine.play(unlessPausedSince: pauses)
+        XCTAssertEqual(engine.player.rate, 0)
+
+        engine.play()
+        engine.pauseWithoutRequest()
+        engine.play(unlessPausedSince: pauses)
+        XCTAssertGreaterThan(engine.player.rate, 0)
+        engine.pause()
+    }
+
+    /// Pause at Each Cue, and the pause while the waveform is dragged.
+    func test_aPauseNobodyAskedFor_doesNotKeepTheNextSongSilent() async throws {
+        let (engine, _) = try await makeEngine()
+        let pauses = engine.pauses
+        engine.pauseWithoutRequest()
+        engine.play(unlessPausedSince: pauses)
+        XCTAssertGreaterThan(engine.player.rate, 0)
+        engine.pause()
+    }
 }
