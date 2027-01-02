@@ -22,8 +22,8 @@
     <ApplicationIcon>Assets\OnlyCue.ico</ApplicationIcon>
     <!-- The Windows version, separate from the macOS one (ADR-038). A release is tagged
          windows-v<Version>. VersionParityTests keeps the two lines in step. -->
-    <Version>0.32.2</Version>
-    <FileVersion>0.32.2.52</FileVersion>
+    <Version>0.32.3</Version>
+    <FileVersion>0.32.3.53</FileVersion>
     <!-- Program.cs is the entry point: one running copy (#933). -->
     <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
