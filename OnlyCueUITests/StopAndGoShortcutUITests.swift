@@ -9,8 +9,7 @@ final class StopAndGoShortcutUITests: OnlyCueUITestCase {
     /// And when Escape is pressed with nothing else to close
     /// Then playback stops and the playhead returns to the start
     func test_escape_stopsPlayback_unlessItClosesSomethingElse() throws {
-        let app = launchApp(seed: .threeCuesAt2And12And24)
-        let window = try waitForSeedWindow(in: app)
+        let app = launchApp(seed: .setListActI)   // its cues have names
         waitForMedia(in: app)
         XCTAssertEqual(readout(app), Self.start)
         app.buttons["transportPlayPause"].click()
@@ -19,16 +18,14 @@ final class StopAndGoShortcutUITests: OnlyCueUITestCase {
         XCTContext.runActivity(named: "A sheet") { _ in
             app.menuBars.menuBarItems["Tools"].click()
             app.menuItems["Timecode Settings…"].click()
-            XCTAssertTrue(window.sheets.firstMatch.appears(within: 5), "the sheet should open")
+            XCTAssertTrue(app.sheets.firstMatch.appears(within: 5), "the sheet should open")
             app.typeKey(.escape, modifierFlags: [])
-            XCTAssertTrue(window.sheets.firstMatch.disappears(within: 5), "Escape should close the sheet")
+            XCTAssertTrue(app.sheets.firstMatch.disappears(within: 5), "Escape should close the sheet")
             XCTAssertTrue(isPlaying(app), "closing a sheet must not stop playback")
         }
 
         XCTContext.runActivity(named: "An inline edit") { _ in
-            let name = window.staticTexts.matching(NSPredicate(format: "identifier BEGINSWITH 'cueName-'")).firstMatch
-            XCTAssertTrue(name.appears(within: 5), "the cue list should show names")
-            name.click()
+            app.staticTexts["Lights Up"].click()
             XCTAssertTrue(app.focusedField.appears(within: 3), "the name should be editable")
             app.typeKey(.escape, modifierFlags: [])
             XCTAssertTrue(app.focusedField.disappears(within: 3), "Escape should cancel the edit")
@@ -46,7 +43,8 @@ final class StopAndGoShortcutUITests: OnlyCueUITestCase {
     /// And Return does nothing any more
     func test_go_usesItsKeyFromTheKeymap() throws {
         let keymap = Data(#"{"go":{"key":"g","modifiers":[]}}"#.utf8).map { String(format: "%02x", $0) }.joined()
-        let app = launchApp(seed: .threeCuesAt2And12And24, extraArguments: ["-keymap.v1", "<\(keymap)>"])
+        // "YES" goes with the seed: AppKit reads dashed arguments in pairs.
+        let app = launchApp(seed: .threeCuesAt2And12And24, extraArguments: ["YES", "-keymap.v1", "<\(keymap)>"])
         _ = try waitForSeedWindow(in: app)
         waitForMedia(in: app)
 
