@@ -48,7 +48,8 @@ final class OpenProjectsFrontTests: XCTestCase {
     }
 
     private static func makeWindow() -> NSWindow {
-        let window = NSWindow(contentRect: .init(x: 0, y: 0, width: 200, height: 100), styleMask: [.titled], backing: .buffered, defer: true)
+        let frame = NSRect(x: 0, y: 0, width: 200, height: 100)
+        let window = NSWindow(contentRect: frame, styleMask: [.titled], backing: .buffered, defer: true)
         window.isReleasedWhenClosed = false
         return window
     }
