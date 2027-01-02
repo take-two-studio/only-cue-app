@@ -98,6 +98,20 @@ final class ProgramAudioStartTests: XCTestCase {
         XCTAssertLessThan(silent, 14)
     }
 
+    /// An arrow key held down: no jump gets to its sound, until the last one does.
+    func test_find_afterManyQuickJumps_findsOnlyTheLast() {
+        var start = ProgramAudioStart(sampleRate: 48_000)
+        for label in [.nan, -0.1707, -0.0853, 0] { _ = start.find(position: label, frames: 4_096) }
+        for second in 1...12 {
+            XCTAssertNil(start.find(position: Double(second), frames: 4_096))
+            XCTAssertNil(start.find(position: Double(second) - 0.1067, frames: 4_096))
+        }
+        let found = start.find(position: 12 - 0.0213, frames: 4_096)
+        XCTAssertEqual(found?.position ?? 0, 12.064, accuracy: 0.001)
+        XCTAssertNil(start.find(position: 20, frames: 4_096), "the next jump counts as well")
+        XCTAssertFalse(start.isFound)
+    }
+
     func test_whileTheSongGoesOn_nothingIsFoundAgain() {
         var start = ProgramAudioStart(sampleRate: 48_000)
         _ = start.find(position: .nan, frames: 4_096)
