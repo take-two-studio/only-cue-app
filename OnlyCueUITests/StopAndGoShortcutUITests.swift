@@ -33,6 +33,7 @@ final class StopAndGoShortcutUITests: OnlyCueUITestCase {
             Thread.sleep(forTimeInterval: 0.5)
             app.typeKey(.escape, modifierFlags: [])
             XCTAssertTrue(isPlaying(app), "closing the rate control must not stop playback")
+            Thread.sleep(forTimeInterval: 0.5)
         }
 
         XCTContext.runActivity(named: "An inline edit") { _ in

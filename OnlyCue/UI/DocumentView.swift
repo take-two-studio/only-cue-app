@@ -33,6 +33,7 @@ struct DocumentView: View {
     /// `FrontmostWindowGate` and used to scope broadcast notifications to the
     /// frontmost document.
     @State var isMainWindowKey = false
+    @State var isPopoverOpen = false
     @AppStorage("onlycue.miniPlayerVisible") var miniPlayerVisible = false
     @State var miniKeyMonitor: Any?
     @State var isMainWindowCollapsed = false
@@ -127,6 +128,7 @@ struct DocumentView: View {
     /// screen: shortcuts, menu commands, file drops and alerts.
     private var mainPane: some View {
         workspace
+            .onPreferenceChange(IsPopoverOpenKey.self) { isPopoverOpen = $0 }
             // Invisible keyboard-shortcut hosts, kept out of the layout (#514).
             .background {
                 ZStack {
