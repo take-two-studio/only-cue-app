@@ -8,7 +8,7 @@ Append-only session log. Newer entries on top.
 
 **On branch `issues/961`, Windows only:**
 
-- **Shortcuts no longer act on the document behind an open dialog**, playback keys included. Before, Return in a dialog was GO in Show mode, and Ctrl+Z changed the document. The Mini Player, MIDI, OSC and other document windows still control playback.
+- **Shortcuts no longer act on the document behind an open dialog**, playback keys included. Before, Return in a dialog was GO in Show mode, and Ctrl+Z changed the document. The Mini Player, MIDI, OSC and other document windows still control playback. An Escape that is held while the dialog closes is not Stop either.
 - **Sending to grandMA2 checks the song that the document has now**, also after undo has replaced it.
 
 ---
