@@ -18,6 +18,8 @@ final class OpenProjectsFrontTests: XCTestCase {
     override func setUp() async throws {
         OpenProjects.add(first, directory: nil, window: firstWindow, miniPlayer: firstMiniPlayer)
         OpenProjects.add(second, directory: nil, window: secondWindow)
+        // Not on screen, so the tests that don't say otherwise have no project used last.
+        OpenProjects.windowBecameKey(firstWindow)
     }
 
     override func tearDown() async throws {
@@ -49,18 +51,23 @@ final class OpenProjectsFrontTests: XCTestCase {
     }
 
     func test_theProjectUsedLast_givesWayToOneOnScreen() {
-        OpenProjects.windowBecameKey(firstWindow)
         secondWindow.orderFront(nil)
         XCTAssertIdentical(OpenProjects.front(key: settings, ordered: [settings, secondWindow]), second)
-        XCTAssertIdentical(OpenProjects.front(key: settings, ordered: [settings]), first, "minimized, like all others")
     }
 
-    func test_aCommandReachesOnlyTheDocumentItNames() {
-        let arrived = expectation(forNotification: .manageTypesRequested, object: nil) { command in
-            MenuCommand.isFor(self.first, command) && !MenuCommand.isFor(self.second, command)
+    func test_withNoProjectOnScreen_onlyASingleOneIsMeant() {
+        XCTAssertNil(OpenProjects.front(key: settings, ordered: [settings]))
+        OpenProjects.remove(ObjectIdentifier(second))
+        XCTAssertIdentical(OpenProjects.front(key: settings, ordered: [settings]), first)
+    }
+
+    func test_aCommandReachesOnlyTheDocumentItNames_withItsSong() {
+        let song = UUID()
+        let arrived = expectation(forNotification: .sendToMA2Requested, object: nil) { command in
+            command.object as? UUID == song && MenuCommand.isFor(self.first, command) && !MenuCommand.isFor(self.second, command)
                 && !MenuCommand.isFor(nil, command)
         }
-        MenuCommand.send(.manageTypesRequested, to: first)
+        MenuCommand.send(.sendToMA2Requested, object: song, to: first)
         wait(for: [arrived], timeout: 1)
     }
 
