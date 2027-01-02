@@ -154,6 +154,18 @@ final class LTCOutputHostStartTests: XCTestCase {
         engine.pause()
     }
 
+    func test_changingTheLevelAndTheFramerateTogether_usesTheNewFramerate() async throws {
+        let engine = try await open(try makeSilentClip())
+        engine.play()
+        try await waitUntil("LTC started") { self.output.isRunning && !self.output.isWaitingForMusic }
+
+        store.update(store.settings.settingAmplitude(0.0001))
+        document.model.timecodeSettings = ProjectTimecodeSettings(framerate: .fps25)
+
+        try await waitUntil("new framerate") { self.output.startTimecode?.rate == .fps25 }
+        engine.pause()
+    }
+
     /// A song is made active before its file is loaded; until then the other one plays.
     func test_whileAnotherSongIsChosen_LTCStaysWithTheOneThatPlays() async throws {
         let engine = try await open(try makeSilentClip())

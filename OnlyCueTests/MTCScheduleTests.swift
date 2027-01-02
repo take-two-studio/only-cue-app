@@ -145,4 +145,16 @@ final class MTCScheduleTests: XCTestCase {
         XCTAssertEqual(first.first?.byte, MTCFrame.quarterFrameByte(piece: 0, timecode: start))
         XCTAssertEqual(first.first?.timestamp, 5_000)
     }
+
+    /// LTC has started a moment ago: the receiver must not be sent back to then.
+    func test_movedOn_startsWithTheNextWholeSequence() throws {
+        let plan = try schedule()   // 25 fps: a sequence takes 80 ms
+        XCTAssertEqual(plan.movedOn(to: anchor - 5).startTimecode, plan.startTimecode, "still ahead")
+        XCTAssertEqual(plan.movedOn(to: anchor).anchorHostTime, anchor)
+
+        let late = plan.movedOn(to: anchor + 100_000_000)
+
+        XCTAssertEqual(late.anchorHostTime, anchor + 160_000_000)
+        XCTAssertEqual(late.startTimecode.frameCount, plan.startTimecode.frameCount + 4)
+    }
 }
