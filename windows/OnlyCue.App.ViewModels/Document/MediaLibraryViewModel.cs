@@ -41,16 +41,17 @@ public sealed partial class MediaLibraryViewModel : ObservableObject
     {
         var items = _owner.Model.Items;
         var existing = Rows.ToDictionary(row => row.Id);
-        Rows.Clear();
-        foreach (var item in items)
+        var rows = items.Select(item => existing.GetValueOrDefault(item.Id) ?? new MediaItemRowViewModel(_owner, item.Id)).ToList();
+        foreach (var (row, item) in rows.Zip(items))
         {
-            if (!existing.TryGetValue(item.Id, out var row))
-            {
-                row = new MediaItemRowViewModel(_owner, item.Id);
-            }
-
             row.Update(item, item.Id == _owner.Model.ActiveItemId);
-            Rows.Add(row);
+        }
+
+        // Filling the list again scrolls it to the start (#1004).
+        if (!Rows.SequenceEqual(rows))
+        {
+            Rows.Clear();
+            rows.ForEach(Rows.Add);
         }
 
         ActiveRow = Rows.FirstOrDefault(row => row.IsActive);
