@@ -221,6 +221,19 @@ public sealed class VideoPlaybackBackendTests : IDisposable
     }
 
     [Fact]
+    public async Task PlayAtTheEnd_LeavesTheSoundOff()
+    {
+        // The audio track can be longer than the picture.
+        var item = await Open(musicOnly: 1);
+        _backend.Play();
+        _picture.End(item);
+
+        _backend.Play();
+
+        Assert.False(_sound.IsPlaying);
+    }
+
+    [Fact]
     public async Task TheSpeed_AppliesToBoth()
     {
         await Open(musicOnly: 1);
@@ -291,6 +304,7 @@ public sealed class VideoPlaybackBackendTests : IDisposable
     {
         private float _volume = 1;
         private bool _disposed;
+        private bool _ended;
 
         public event EventHandler<PlayerItem>? ReachedEnd;
 
@@ -317,12 +331,13 @@ public sealed class VideoPlaybackBackendTests : IDisposable
             return Task.FromResult(item is null ? 0.0 : 60);
         }
 
-        public void Play() => IsPlaying = true;
+        public void Play() => IsPlaying = !_ended;
 
         public void Pause() => IsPlaying = false;
 
         public Task SeekAsync(double seconds)
         {
+            _ended = false;
             Position = seconds;
             return Task.CompletedTask;
         }
@@ -330,6 +345,7 @@ public sealed class VideoPlaybackBackendTests : IDisposable
         public void End(PlayerItem item)
         {
             IsPlaying = false;
+            _ended = true;
             ReachedEnd?.Invoke(this, item);
         }
 
