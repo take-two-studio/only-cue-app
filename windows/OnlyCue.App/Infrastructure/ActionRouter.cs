@@ -70,13 +70,19 @@ public sealed class ActionRouter(DocumentWindow window, DocumentViewModel docume
         return false;
     }
 
-    /// <summary>A menu, dialog or drop-down is open; a tooltip does not count.</summary>
-    private bool HasOpenPopup() =>
-        VisualTreeHelper.GetOpenPopupsForXamlRoot(window.Content.XamlRoot).Any(popup => popup.Child is not ToolTip);
+    private IEnumerable<UIElement> OpenPopups() =>
+        VisualTreeHelper.GetOpenPopupsForXamlRoot(window.Content.XamlRoot).Select(popup => popup.Child);
 
     public bool TryHandle(VirtualKey key, object? originalSource)
     {
         if (key is VirtualKey.Control or VirtualKey.Shift or VirtualKey.Menu or VirtualKey.LeftWindows or VirtualKey.RightWindows)
+        {
+            return false;
+        }
+
+        // A dialog has the keyboard: Return there must not be GO, nor Ctrl+Z change the document
+        // behind it (#961). Another window keeps its shortcuts.
+        if (OpenPopups().Any(popup => popup is ContentDialog))
         {
             return false;
         }
@@ -91,9 +97,9 @@ public sealed class ActionRouter(DocumentWindow window, DocumentViewModel docume
             return false;
         }
 
-        // Escape closes the menu or dialog that is open. It is also Stop, which would send a
-        // running show back to the start (#920).
-        if (key == VirtualKey.Escape && HasOpenPopup())
+        // Escape closes the menu or drop-down that is open; a tooltip does not count. It is also
+        // Stop, which would send a running show back to the start (#920).
+        if (key == VirtualKey.Escape && OpenPopups().Any(popup => popup is not ToolTip))
         {
             return false;
         }
