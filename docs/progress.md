@@ -4,6 +4,20 @@ Append-only session log. Newer entries on top.
 
 ---
 
+## 2027-01-02 (later) — LTC and the music start together (#970, #983)
+
+**On branch `issues/970`, macOS only:**
+
+- **The music on Track L / R starts with its first sample, in step with LTC.** Before, it was usually 0.25 s late, and sometimes lacked its first quarter second. Measured on the running engine with files of 44.1, 48 and 96 kHz: at most 0.7 ms apart, from the start, after a pause and after a seek.
+- **LTC waits for the music**, so with Track channels it now starts about 0.25 s after Play instead of 0.06 s.
+- **After a change of the LTC device**, LTC goes on at the song's position instead of an old one, and the music keeps its speed. When an unplugged device is back, LTC starts again by itself.
+
+**Not done:** without Track channels, and after a jump during playback, LTC is still not in step (#985).
+
+**Still to check** on a real interface: unplugging, and a changed sample rate (#971).
+
+---
+
 ## 2027-01-02 — The song stays off the LTC channel (#915)
 
 **On branch `issues/915`, macOS only** (Windows has had this since 0.32.2):
