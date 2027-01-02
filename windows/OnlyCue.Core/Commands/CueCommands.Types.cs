@@ -133,6 +133,7 @@ public static partial class CueCommands
         public void ApplyTo(ProjectModel model)
         {
             model.CuePointTypes = CuePointTypes;
+            KeepBundlePaths(model.Items, Items);
             model.Items = Items;
         }
     }

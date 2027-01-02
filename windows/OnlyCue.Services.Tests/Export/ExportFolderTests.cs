@@ -13,9 +13,16 @@ namespace OnlyCue.Services.Tests.Export;
 public sealed class ExportFolderTests : IDisposable
 {
     private readonly TempDirectory _temp = new("exportfolder");
+    private readonly List<string> _links = [];
 
     public void Dispose()
     {
+        // Links first: the cleanup must not go through them.
+        foreach (var link in _links)
+        {
+            Directory.Delete(link);
+        }
+
         foreach (var file in Directory.EnumerateFiles(_temp.Root, "*", SearchOption.AllDirectories))
         {
             File.SetAttributes(file, FileAttributes.Normal);
@@ -103,8 +110,9 @@ public sealed class ExportFolderTests : IDisposable
         Assert.Equal(siblings, Siblings);
     }
 
-    private static void LinkFolder(string link, string target)
+    private void LinkFolder(string link, string target)
     {
+        _links.Add(link);
         if (!OperatingSystem.IsWindows())
         {
             Directory.CreateSymbolicLink(link, target);
@@ -363,12 +371,17 @@ public sealed class ExportFolderTests : IDisposable
         Directory.CreateDirectory(_temp.PathTo("Elsewhere"));
         File.WriteAllText(kept, "kept");
         LinkFolder(Path.Combine(Show, "more"), _temp.PathTo("Elsewhere"));
+        _links.Clear(); // goes with the old folder
+        Directory.CreateDirectory(_temp.PathTo("Target"));
+        LinkFolder(_temp.PathTo("Elsewhere", "inner"), _temp.PathTo("Target"));
         var layout = Plan(Show, new BundleLayout.Source(model.Items[0].Id, "1.mp4", Outside("1.mp4")));
 
         Export(layout, model, Show);
 
         Assert.Equal("kept", File.ReadAllText(kept));
+        Assert.True(Directory.Exists(_temp.PathTo("Elsewhere", "inner")));
         Assert.Equal(["Show.cuelist", "media/1.mp4"], Contents(Show).Keys);
+        Assert.Equal(["1.mp4", "Elsewhere", "Show", "Target"], Siblings);
     }
 
     // MARK: - Removed clips
@@ -526,7 +539,6 @@ public sealed class ExportFolderTests : IDisposable
         }
 
         Assert.False(Directory.Exists(Show));
-        Directory.Delete(_temp.PathTo("Link")); // before the fixture is cleaned up through it
     }
 
     [Fact]
