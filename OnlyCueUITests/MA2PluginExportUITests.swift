@@ -17,7 +17,8 @@ final class MA2PluginExportUITests: OnlyCueUITestCase {
         let note = app.staticTexts["3 cue(s) without a number will be numbered."].firstMatch
         XCTAssertTrue(note.appears(within: 5), "the sheet should say that cues get numbers")
 
-        app.buttons["ma2PluginExportButton"].click()
+        // By its title: the sheet's identifier hides those of its buttons.
+        app.sheets.buttons["Export…"].click()
         let panel = app.descendants(matching: .any)["save-panel"].firstMatch
         XCTAssertTrue(panel.appears(within: 10), "missing numbers must not block the export")
         app.typeKey(.escape, modifierFlags: [])
