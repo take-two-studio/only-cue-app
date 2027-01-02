@@ -38,7 +38,12 @@ public abstract partial class Ma2TargetSheetViewModel : ObservableObject
 
     protected DocumentViewModel Document { get; }
 
+    /// <summary>The song as it was when the sheet opened.</summary>
     public MediaItem Item { get; }
+
+    /// <summary>The cues the document has for the song now. Undo can put copies into the song
+    /// list, so <see cref="Item"/> may be out of date (#961). None once the song is gone.</summary>
+    private List<Cue> CurrentCues => Document.Model.Items.FirstOrDefault(item => item.Id == Item.Id)?.Cues ?? [];
 
     [ObservableProperty]
     private string _sequenceName;
@@ -90,7 +95,7 @@ public abstract partial class Ma2TargetSheetViewModel : ObservableObject
     }
 
     /// <summary>Says how many cues get a number (#917); <c>null</c> when none do.</summary>
-    public string? AutoNumberNote => !Document.IsShowMode && CueNumberAutoFill.Assignments(Item.Cues).Count is > 0 and var count
+    public string? AutoNumberNote => !Document.IsShowMode && CueNumberAutoFill.Assignments(CurrentCues).Count is > 0 and var count
         ? L.F("%lld cue(s) without a number will be numbered.", count)
         : null;
 
@@ -99,11 +104,7 @@ public abstract partial class Ma2TargetSheetViewModel : ObservableObject
     protected MediaItem NumberedItem()
     {
         var item = Item.DeepClone();
-        if (!Document.IsShowMode)
-        {
-            item.Cues = CueNumberAutoFill.Filled(Item.Cues);
-        }
-
+        item.Cues = Document.IsShowMode ? CurrentCues : CueNumberAutoFill.Filled(CurrentCues);
         return item;
     }
 
@@ -194,7 +195,7 @@ public sealed partial class Ma2PushViewModel : Ma2TargetSheetViewModel
             return;
         }
 
-        // OSC and shortcuts reach the document while the user confirms.
+        // OSC reaches the document while the user confirms.
         if (Outcome(CurrentTarget()).Ready is not { } current || !current.SequenceEqual(commands))
         {
             ConfirmingCommands = null;
@@ -247,7 +248,7 @@ public sealed class Ma2PluginExportViewModel(DocumentViewModel document, MediaIt
             return false;
         }
 
-        // Again, because OSC and shortcuts reach the document while the picker is open.
+        // Again, because OSC reaches the document while the picker is open.
         if (Build() is not { } bundle)
         {
             return false;

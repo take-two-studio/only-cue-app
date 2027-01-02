@@ -289,7 +289,7 @@ public sealed class Ma2SheetViewModelTests
     [InlineData("song removed")]
     public async Task ASongThatChangesWhileConfirming_IsNotSent(string change)
     {
-        // OSC and shortcuts still reach the document behind the dialog.
+        // OSC still reaches the document behind the dialog.
         using var vm = MakeVmWithNumberGaps();
         var sheet = new Ma2PushViewModel(vm, vm.Model.Items[0], Services);
         Assert.True(sheet.Prepare());
