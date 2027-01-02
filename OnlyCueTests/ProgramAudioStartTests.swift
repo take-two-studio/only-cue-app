@@ -61,15 +61,28 @@ final class ProgramAudioStartTests: XCTestCase {
     /// in the same block and at the same position as it was measured there (#985).
     func test_find_afterAJump() {
         // 48 kHz: 1.9470 was playing, and the song went to 4.65.
-        assertJump([1.8617, 1.9470, 4.6500, 4.5433, 4.6287, 4.7140], frames: 4_096, rate: 48_000, block: 4, frame: 0, at: 4.7140)
-        assertJump([5.7380, 5.8233, 4.5500, 4.4433, 4.5287], frames: 4_096, rate: 48_000, block: 4, frame: 0, at: 4.6140)
+        assertJump([1.8617, 1.9470, 4.6500, 4.5433, 4.6287, 4.7140], at48, finds: Found(block: 4, frame: 0, position: 4.7140))
+        assertJump([5.7380, 5.8233, 4.5500, 4.4433, 4.5287], at48, finds: Found(block: 4, frame: 0, position: 4.6140))
         // A jump of 0.3 s looks almost like going on.
-        assertJump([5.6380, 5.7233, 5.7333, 5.6267, 5.7120], frames: 4_096, rate: 48_000, block: 4, frame: 0, at: 5.7973)
-        assertJump([1.8706, 1.9563, 4.6333, 4.5100, 4.5957], frames: 3_779, rate: 44_100, block: 4, frame: 317, at: 4.6958)
+        assertJump([5.6380, 5.7233, 5.7333, 5.6267, 5.7120], at48, finds: Found(block: 4, frame: 0, position: 5.7973))
+        assertJump([1.8706, 1.9563, 4.6333, 4.5100, 4.5957], at44, finds: Found(block: 4, frame: 317, position: 4.6958))
         // The target can come twice.
-        assertJump([5.7241, 5.8098, 4.5167, 4.5167, 4.3934, 4.4791], frames: 3_779, rate: 44_100, block: 5, frame: 317, at: 4.5792)
+        assertJump([5.7241, 5.8098, 4.5167, 4.5167, 4.3934, 4.4791], at44, finds: Found(block: 5, frame: 317, position: 4.5792))
         // Two jumps in a row: only the second is heard.
-        assertJump([6.8214, 6.9067, 2.0, 2.0640, 1.0, 0.8933, 0.9787], frames: 4_096, rate: 48_000, block: 6, frame: 0, at: 1.0640)
+        assertJump([6.8214, 6.9067, 2.0, 2.0640, 1.0, 0.8933, 0.9787], at48, finds: Found(block: 6, frame: 0, position: 1.0640))
+    }
+
+    /// The target of the jump before must not count any more.
+    func test_find_afterAJumpToJustBeforeTheLastTarget() {
+        var start = ProgramAudioStart(sampleRate: 48_000)
+        var founds: [(block: Int, position: TimeInterval)] = []
+        let first = [5.0, 4.8933, 4.9787, 5.0640, 5.1493]
+        let second = [4.9, 4.7933, 4.8787, 4.9640]
+        for (index, label) in ([.nan, -0.1707, -0.0853, 0] + first + second).enumerated() {
+            if let found = start.find(position: label, frames: 4_096) { founds.append((index, found.position)) }
+        }
+        XCTAssertEqual(founds.map(\.block), [2, 6, 11])
+        XCTAssertEqual(founds.last?.position ?? 0, 4.964, accuracy: 0.0005)
     }
 
     func test_whileTheSongGoesOn_nothingIsFoundAgain() {
@@ -81,10 +94,18 @@ final class ProgramAudioStartTests: XCTestCase {
         XCTAssertTrue(start.isFound)
     }
 
+    /// What the player hands out at a time.
+    private struct Blocks {
+        let frames: Int
+        let rate: Double
+    }
+
+    private let at48 = Blocks(frames: 4_096, rate: 48_000)
+    private let at44 = Blocks(frames: 3_779, rate: 44_100)
+
     /// As `assertBegins`, for a tap that has already found the music once.
-    private func assertJump(
-        _ labels: [Double], frames: Int, rate: Double, block: Int, frame: Int, at position: Double, line: UInt = #line
-    ) {
+    private func assertJump(_ labels: [Double], _ blocks: Blocks, finds expected: Found, line: UInt = #line) {
+        let (frames, rate) = (blocks.frames, blocks.rate)
         var start = ProgramAudioStart(sampleRate: rate)
         let step = Double(frames) / rate
         let before = [.nan] + (1...4).reversed().map { labels[0] - Double($0) * step }
@@ -92,9 +113,9 @@ final class ProgramAudioStartTests: XCTestCase {
         XCTAssertTrue(start.isFound, line: line)
         for (index, label) in labels.enumerated() {
             guard let found = start.find(position: label, frames: frames) else { continue }
-            XCTAssertEqual(index, block, "block", line: line)
-            XCTAssertEqual(found.frame, frame, "frame", line: line)
-            return XCTAssertEqual(found.position, position, accuracy: 0.0005, "position", line: line)
+            XCTAssertEqual(index, expected.block, "block", line: line)
+            XCTAssertEqual(found.frame, expected.frame, "frame", line: line)
+            return XCTAssertEqual(found.position, expected.position, accuracy: 0.0005, "position", line: line)
         }
         XCTFail("not found", line: line)
     }

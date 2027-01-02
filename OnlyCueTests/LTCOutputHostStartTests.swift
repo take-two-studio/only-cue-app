@@ -242,7 +242,9 @@ final class LTCOutputHostStartTests: XCTestCase {
     func test_afterAJumpDuringPlayback_LTCIsInStepAgain() async throws {
         // The device plays the music of the Track channels a little after the player's clock.
         for (roles, tolerance) in [([ChannelRole.ltc], 0.03), ([.ltc, .trackLeft], 0.12)] {
-            let engine = try await open(try makeSilentClip(), roles: roles)
+            let url = try makeSilentClip()
+            defer { try? FileManager.default.removeItem(at: url) }
+            let engine = try await open(url, roles: roles)
             engine.play()
             try await assertInStep(engine, within: tolerance)
             for target in [5, 4.7, 1.0] {
@@ -290,13 +292,17 @@ final class LTCOutputHostStartTests: XCTestCase {
         engine.pause()
     }
 
-    // MARK: - Clips
+}
 
-    private func temporaryURL(_ ending: String) -> URL {
+// MARK: - Clips
+
+private extension LTCOutputHostStartTests {
+
+    func temporaryURL(_ ending: String) -> URL {
         FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ending)
     }
 
-    private func makeSilentClip() throws -> URL {
+    func makeSilentClip() throws -> URL {
         let url = temporaryURL(".wav")
         let format = try XCTUnwrap(AVAudioFormat(standardFormatWithSampleRate: 48_000, channels: 2))
         let buffer = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 480_000))
@@ -305,7 +311,7 @@ final class LTCOutputHostStartTests: XCTestCase {
         return url
     }
 
-    private func makeVideoWithoutSound() async throws -> URL {
+    func makeVideoWithoutSound() async throws -> URL {
         let url = temporaryURL(".mov")
         let writer = try AVAssetWriter(outputURL: url, fileType: .mov)
         let input = AVAssetWriterInput(mediaType: .video, outputSettings: [
