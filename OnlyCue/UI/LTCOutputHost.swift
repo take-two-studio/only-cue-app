@@ -51,6 +51,8 @@ struct LTCOutputHost: ViewModifier {
     @State var followID: UUID?
     /// Where LTC last started or moved to: a position in the song at a host time.
     @State var ltcStart: PlayerEngine.Clock?
+    /// Whether the last jump went to where the song has no more sound.
+    @State var isPastSound = false
     /// The last first sound that the tap reported after a start or a jump: when, and its
     /// position in the song.
     @State var lastSound = PlayerEngine.Clock(position: 0, hostTime: 0)
@@ -200,6 +202,7 @@ struct LTCOutputHost: ViewModifier {
     func start(playing: Bool) {
         session = nil
         waitID = nil
+        isPastSound = false
         ltcStart = nil
         adoptPreparedTap()
         let item = engine.loadedItem
