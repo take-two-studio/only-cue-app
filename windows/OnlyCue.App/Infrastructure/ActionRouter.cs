@@ -57,17 +57,6 @@ public sealed class ActionRouter(DocumentWindow window, DocumentViewModel docume
         return (int)modifiers;
     }
 
-    private static bool IsInside<T>(object? source)
-    {
-        var element = source as DependencyObject;
-        while (element is not null and not T)
-        {
-            element = VisualTreeHelper.GetParent(element);
-        }
-
-        return element is not null;
-    }
-
     private static bool IsInTextField(object? source)
     {
         var element = source as DependencyObject;
@@ -138,7 +127,7 @@ public sealed class ActionRouter(DocumentWindow window, DocumentViewModel docume
         var chord = KeyChord.FromWindowsKey((int)key, (int)modifiers);
         if (chord is null || !shell.Keymap.Keymap.Bindings.Any(pair => pair.Value == chord))
         {
-            return HandleUnboundKey(key, ctrl || shift || alt, isRepeat, originalSource); // no chord: F1 and Delete cannot be bound
+            return HandleUnboundKey(key, ctrl || shift || alt, isRepeat); // no chord: F1 and Delete cannot be bound
         }
 
         var action = shell.Keymap.Keymap.Bindings.First(pair => pair.Value == chord).Key;
@@ -218,7 +207,7 @@ public sealed class ActionRouter(DocumentWindow window, DocumentViewModel docume
 
     /// <summary>Keys with fixed meaning outside the keymap: Delete removes the
     /// selected cues; F1 shows the shortcuts; T stamps the next lyric line in Lyric mode.</summary>
-    private bool HandleUnboundKey(VirtualKey key, bool hasModifier, bool isRepeat, object? originalSource)
+    private bool HandleUnboundKey(VirtualKey key, bool hasModifier, bool isRepeat)
     {
         if (hasModifier || OpenPopupContents().Any(content => content is not ToolTip))
         {
@@ -227,8 +216,7 @@ public sealed class ActionRouter(DocumentWindow window, DocumentViewModel docume
 
         switch (key)
         {
-            // Not for a song that is selected in the media list, nor for a marker that is dragged.
-            case VirtualKey.Delete or VirtualKey.Back when !IsInside<MediaLibraryPane>(originalSource) && !IsDown(VirtualKey.LeftButton):
+            case VirtualKey.Delete or VirtualKey.Back when !IsDown(VirtualKey.LeftButton): // a marker may be dragged
                 document.DeleteSelectedCuesCommand.Execute(null);
                 return true;
             case VirtualKey.F1 when !isRepeat && !WinUiDialogService.IsDialogOpen: // else a second list would wait for the first

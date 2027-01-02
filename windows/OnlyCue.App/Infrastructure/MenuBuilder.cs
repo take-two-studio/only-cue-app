@@ -129,12 +129,14 @@ public static class MenuBuilder
         // Edit
         var undo = Item("Undo", () => document.UndoCommand.Execute(null), "Ctrl+Z", "undoMenuItem");
         var redo = Item("Redo", () => document.RedoCommand.Execute(null), "Ctrl+Y", "redoMenuItem");
+        var delete = Item("Delete", () => document.DeleteSelectedCuesCommand.Execute(null), "Del", "deleteCuesMenuItem");
         refreshers.Add(() =>
         {
             undo.Text = document.UndoMenuTitle;
             undo.IsEnabled = document.Undo.CanUndo;
             redo.Text = document.RedoMenuTitle;
             redo.IsEnabled = document.Undo.CanRedo;
+            delete.IsEnabled = document.IsCueMode;
         });
         bar.Items.Add(Menu("Edit",
             undo,
@@ -145,7 +147,7 @@ public static class MenuBuilder
                 document.CueList.SetSelection(document.CueList.Rows.Select(row => row.Id));
                 document.Waveform.RefreshMarkers();
             }, "Ctrl+A"),
-            Item("Delete", () => document.DeleteSelectedCuesCommand.Execute(null), "Del", "deleteCuesMenuItem")));
+            delete));
 
         // View
         bar.Items.Add(Menu("View",
