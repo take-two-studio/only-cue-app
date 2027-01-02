@@ -63,6 +63,7 @@ struct ProgramAudioStart {
             return nil
         }
         isFound = true
+        target = nil
         return (silence, position + Double(silence + latency) / sampleRate)
     }
 }

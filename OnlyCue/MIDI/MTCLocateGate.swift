@@ -13,9 +13,7 @@ enum MTCLocateGate {
     /// treated as a seek rather than ordinary progress.
     ///
     /// Normal playback advances roughly 0.1 s per observation, so this leaves
-    /// headroom while still being far stricter than the LTC path's 1.0 s — MTC
-    /// costs one message to re-cue, where LTC costs a buffer re-prime, so there
-    /// is no reason to let a half-second jump slide.
+    /// headroom. Only without LTC output: otherwise MTC moves when LTC does.
     static let playingSeekEpsilon: TimeInterval = 0.25
 
     /// Movement below which a paused playhead is considered unchanged — floating
