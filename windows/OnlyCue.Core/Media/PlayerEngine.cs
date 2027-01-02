@@ -71,7 +71,7 @@ public sealed class PlayerItem
 public interface IPlaybackBackend : IDisposable
 {
     /// <summary>Raised when an item plays to its natural end (never for a seek to the
-    /// end). May fire on a backend thread.</summary>
+    /// end). May fire on a backend thread, or inside <see cref="Play"/>.</summary>
     event EventHandler<PlayerItem>? ReachedEnd;
 
     bool IsPlaying { get; }
@@ -90,6 +90,10 @@ public interface IPlaybackBackend : IDisposable
     /// file cannot be opened.</summary>
     Task<double> OpenAsync(PlayerItem? item, CancellationToken cancellationToken);
 
+    /// <summary>Plays from the current position. Does nothing once <see cref="ReachedEnd"/> was
+    /// raised, until a seek or another item. After a seek to the end it raises
+    /// <see cref="ReachedEnd"/> and stays there. Swift keeps this rule in
+    /// <c>PlayerEngine.isAtEnd</c>.</summary>
     void Play();
 
     void Pause();
