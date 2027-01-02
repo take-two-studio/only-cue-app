@@ -161,7 +161,7 @@ public sealed class Ma2SheetViewModelTests
         return vm;
     }
 
-    private static IEnumerable<double?> Numbers(DocumentViewModel vm) => vm.Model.Items[0].Cues.Select(cue => cue.CueNumber);
+    private static IEnumerable<double?> Numbers(DocumentViewModel vm) => vm.Model.Items.SelectMany(item => item.Cues).Select(cue => cue.CueNumber);
 
     [Fact]
     public async Task SingleSong_FillsInMissingNumbers_WhenItIsPushed()
@@ -285,6 +285,8 @@ public sealed class Ma2SheetViewModelTests
     [InlineData("cue added")]
     [InlineData("number changed")]
     [InlineData("show mode")]
+    [InlineData("song replaced")]
+    [InlineData("song removed")]
     public async Task ASongThatChangesWhileConfirming_IsNotSent(string change)
     {
         // OSC and shortcuts still reach the document behind the dialog.
@@ -298,6 +300,13 @@ public sealed class Ma2SheetViewModelTests
                 break;
             case "number changed":
                 vm.Model.Items[0].Cues[0].CueNumber = 7;
+                break;
+            case "song replaced": // as undo does for the whole song list
+                vm.Model.Items[0] = vm.Model.Items[0].DeepClone();
+                vm.Model.Items[0].Cues.RemoveAt(0);
+                break;
+            case "song removed":
+                vm.Model.Items.RemoveAt(0);
                 break;
             default:
                 vm.EditorMode = EditorModeKind.Show;
