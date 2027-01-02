@@ -136,6 +136,20 @@ public sealed class Ma2SheetViewModelTests
     }
 
     [Fact]
+    public void SingleSong_SendsTheNameThatIsShown_AfterUndoReplacesTheSong()
+    {
+        using var vm = MakeVm("Live");
+        var sheet = new Ma2PushViewModel(vm, vm.Model.Items[0], Services);
+        vm.Model.Items[0] = vm.Model.Items[0].DeepClone();
+        vm.Model.Items[0].AlternateName = "Other";
+
+        Assert.True(sheet.Prepare());
+
+        Assert.Equal("Live", sheet.SequenceName);
+        Assert.Contains("Label Sequence 1 \"Live\"", sheet.ConfirmingCommands!);
+    }
+
+    [Fact]
     public void SingleSong_DefaultName_FollowsTheSlot()
     {
         using var vm = MakeVm("告白氣球");
