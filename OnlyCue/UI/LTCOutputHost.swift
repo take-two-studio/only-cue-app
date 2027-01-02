@@ -5,7 +5,8 @@ import SwiftUI
 /// play (at the playhead's timecode, per `ProjectModel.timecodeSettings` and
 /// `LTCRoutingStore`), stops on pause, re-cues on a seek, and restarts when the
 /// routing, the timecode settings or the device change mid-playback. A no-op unless LTC
-/// is enabled and a channel is assigned to it (`LTCRoutingSettings.isComplete`).
+/// is enabled and a channel is assigned to it (`LTCRoutingSettings.isComplete`). A change
+/// of the level alone goes to the running output, without a restart.
 ///
 /// With Track channels it starts before the player does, and LTC then waits for the
 /// first sound of the music, so that both leave the device together (#970).
@@ -103,9 +104,10 @@ struct LTCOutputHost: ViewModifier {
                 defaultOutputChanged()
             }
             .onChange(of: defaultOutput.deviceUIDs) { old, new in
-                // Its device is back (#983).
-                guard ltcFailed, let uid = routingStore.settings.deviceUID else { return }
-                if new.contains(uid), !old.contains(uid) { start(playing: true) }
+                // Its device is back (#983), or the default output may be ready by now.
+                let uid = routingStore.settings.deviceUID
+                let isBack = uid.map { new.contains($0) && !old.contains($0) } ?? true
+                if ltcFailed, isBack { start(playing: true) }
             }
             .onChange(of: output.isRunning) { _, running in
                 if !running { ltcEnded() }
@@ -169,7 +171,7 @@ struct LTCOutputHost: ViewModifier {
         }
         // A restart for each step of the slider would be a dropout at the console.
         output.setAmplitude(new.amplitude)
-        if session != nil { session = currentSession }
+        session?.routing = new
     }
 
     /// The song that plays. The active one may still be loading.

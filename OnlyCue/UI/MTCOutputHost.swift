@@ -88,7 +88,10 @@ private struct MTCOutputHost: ViewModifier {
         if playing {
             let now = AVAudioTime.seconds(forHostTime: mach_absolute_time())
             guard let start = MTCLocateGate.start(engine.timecodeStart, currentTime: engine.currentTime, now: now),
-                  let first = self.timecode(at: start.seconds) else { return }
+                  let first = self.timecode(at: start.seconds) else {
+                output.stop()   // LTC is silent too
+                return
+            }
             output.start(at: first, destinationUID: settings.destinationUID, hostTime: start.hostTime)
         } else {
             output.stop()

@@ -139,10 +139,12 @@ final class MTCOutput: ObservableObject {
         sender.flushScheduled()
         let now = mach_absolute_time()
         let anchorHostTime = hostTime.map { UInt64(max(0, $0) * ticksPerSecond) } ?? now
-        schedule = MTCSchedule(startTimecode: timecode, anchorHostTime: anchorHostTime, ticksPerSecond: ticksPerSecond)
+        let plan = MTCSchedule(startTimecode: timecode, anchorHostTime: anchorHostTime, ticksPerSecond: ticksPerSecond)
+            .movedOn(to: now)
+        schedule = plan
         scheduledUpTo = now
-        currentTimecode = timecode
-        sendFullFrame(timecode)
+        currentTimecode = plan.startTimecode
+        sendFullFrame(plan.startTimecode)
         topUpQuarterFrames()
     }
 

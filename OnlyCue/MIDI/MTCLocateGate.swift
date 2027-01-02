@@ -41,7 +41,8 @@ enum MTCLocateGate {
     }
 
     /// Where and when the stream starts; `nil` while LTC waits for the music. Long after
-    /// LTC has started, as when a setting changes, the playhead counts again.
+    /// LTC has started, as when a setting changes, the playhead counts again. Not in the
+    /// Windows port: there, LTC does not wait.
     static func start(_ start: PlayerEngine.TimecodeStart, currentTime: TimeInterval, now: TimeInterval) -> Start? {
         switch start {
         case .waiting: nil
