@@ -222,6 +222,16 @@ public sealed class Ma2BatchMaNameTests
         Assert.Equal("OnlyCue 9", model.Rows[0].MaName);
     }
 
+    /// <summary>Nothing tells it from a default that an older version saved, so the field says so at once.</summary>
+    [Fact]
+    public void TypingTheDefaultOfAnotherSlot_ShowsTheDefault_IfTheSongHasNoUsableName()
+    {
+        var model = Model(Song("告白氣球"));
+        model.Rows[0].MaName = "OnlyCue 7";
+        Assert.Equal("OnlyCue 1", model.Rows[0].MaName);
+        Assert.Null(model.Target(model.Rows[0]).SequenceName);
+    }
+
     [Fact]
     public void SavedName_IsShown_UnlessNothingOfItCanBe()
     {
