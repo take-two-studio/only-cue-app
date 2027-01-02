@@ -1,5 +1,6 @@
 import AVFoundation
 import MediaToolbox
+import os
 
 /// Mutable state shared between a `ProgramAudioTap` and its C callbacks via the
 /// tap's storage pointer. File-scoped so the callback free functions below can
@@ -10,14 +11,33 @@ private final class ProgramTapContext {
     /// LTC channel to exclude (music-only mode). `nil` = no exclusion, so the
     /// source buffer feeds the downmix untouched — byte-identical to the original.
     let ltcChannel: Int?
+    /// Told once about the first sound. `nil` after that.
+    var onStart: (@MainActor @Sendable (ProgramAudioTap.Start) -> Void)?
+    var start: ProgramAudioStart?
     var converter: AVAudioConverter?
     var sourceFormat: AVAudioFormat?
     var outputFormat: AVAudioFormat?
+    private let isDetached = OSAllocatedUnfairLock(initialState: false)
 
-    init(ring: ProgramAudioRingBuffer, renderSampleRate: Double, ltcChannel: Int?) {
+    /// After this, nothing more is pushed, though the player may call the tap again.
+    func detach() {
+        isDetached.withLock { $0 = true }
+    }
+
+    func push(_ samples: [Float]) {
+        isDetached.withLock { if !$0 { ring.push(interleavedStereo: samples) } }
+    }
+
+    init(
+        ring: ProgramAudioRingBuffer,
+        renderSampleRate: Double,
+        ltcChannel: Int?,
+        onStart: (@MainActor @Sendable (ProgramAudioTap.Start) -> Void)?
+    ) {
         self.ring = ring
         self.renderSampleRate = renderSampleRate
         self.ltcChannel = ltcChannel
+        self.onStart = onStart
     }
 }
 
@@ -38,13 +58,32 @@ final class ProgramAudioTap {
     private let ring: ProgramAudioRingBuffer
     private let renderSampleRate: Double
     private let ltcChannel: Int?
+    private let onStart: (@MainActor @Sendable (Start) -> Void)?
     private weak var item: AVPlayerItem?
     private var tap: MTAudioProcessingTap?
+    private var context: ProgramTapContext?
     /// Bumped by every `detach`, so an `attach` still loading tracks when its tap
     /// is removed does not install a mix that nothing owns (#864).
     private var generation = 0
 
-    init(ring: ProgramAudioRingBuffer, renderSampleRate: Double, ltcChannel: Int? = nil) {
+    /// The first sound of the music, already in the ring buffer.
+    struct Start: Sendable {
+        /// Its position in the song, in seconds.
+        let position: TimeInterval
+        /// The earliest host time, in seconds, at which it can be played without running
+        /// dry before the next block comes.
+        let time: TimeInterval
+    }
+
+    /// `onStart` is for a tap that LTC waits for: everything before the first sound is
+    /// then left out. Called once.
+    init(
+        ring: ProgramAudioRingBuffer,
+        renderSampleRate: Double,
+        ltcChannel: Int? = nil,
+        onStart: (@MainActor @Sendable (Start) -> Void)? = nil
+    ) {
+        self.onStart = onStart
         self.ring = ring
         self.renderSampleRate = renderSampleRate > 0 ? renderSampleRate : 48_000
         self.ltcChannel = ltcChannel
@@ -60,8 +99,21 @@ final class ProgramAudioTap {
         let attachGeneration = generation
         let audioTracks = try? await item.asset.loadTracks(withMediaType: .audio)
         guard attachGeneration == generation, let track = audioTracks?.first else { return }
+        attach(to: item, track: track)
+    }
 
-        let context = ProgramTapContext(ring: ring, renderSampleRate: renderSampleRate, ltcChannel: ltcChannel)
+    /// The audio track to tap, if the item's tracks are loaded and it has one.
+    static func loadedTrack(of item: AVPlayerItem) -> AVAssetTrack? {
+        guard case .loaded(let tracks) = item.asset.status(of: .tracks) else { return nil }
+        return tracks.first { $0.mediaType == .audio }
+    }
+
+    /// As `attach(to:)`, at once: the player may start right after.
+    func attach(to item: AVPlayerItem, track: AVAssetTrack) {
+        detach()
+        let context = ProgramTapContext(
+            ring: ring, renderSampleRate: renderSampleRate, ltcChannel: ltcChannel, onStart: onStart
+        )
         let clientInfo = Unmanaged.passRetained(context).toOpaque()
         var callbacks = MTAudioProcessingTapCallbacks(
             version: kMTAudioProcessingTapCallbacksVersion_0,
@@ -89,6 +141,7 @@ final class ProgramAudioTap {
         item.audioMix = mix
 
         tap = createdTap
+        self.context = context
         self.item = item
     }
 
@@ -96,6 +149,8 @@ final class ProgramAudioTap {
     /// by the tap's `finalize` callback). Flushes the ring buffer.
     func detach() {
         generation += 1
+        context?.detach()
+        context = nil
         item?.audioMix = nil
         item = nil
         tap = nil
@@ -135,6 +190,23 @@ private func programTapPrepare(
     context.sourceFormat = source
     context.outputFormat = output
     context.converter = AVAudioConverter(from: source, to: output)
+    if context.onStart != nil { context.start = ProgramAudioStart(sampleRate: source.sampleRate) }
+}
+
+/// How many of a block's frames come before the music, or all of them.
+private func programTapLeadIn(_ context: ProgramTapContext, position: CMTime, frames: Int) -> (frames: Int, start: TimeInterval?) {
+    guard context.onStart != nil, context.start != nil else { return (0, nil) }
+    guard let found = context.start?.find(position: CMTimeGetSeconds(position), frames: frames) else { return (frames, nil) }
+    return (found.frame, found.position)
+}
+
+/// Blocks come just as the one before is used up, so a first block that is cut short
+/// has to wait for what it lacks, plus some time for the next one to arrive.
+private func programTapDidStart(_ context: ProgramTapContext, at position: TimeInterval, missing: TimeInterval) {
+    let now = AVAudioTime.seconds(forHostTime: mach_absolute_time())
+    let start = ProgramAudioTap.Start(position: position, time: now + missing + 0.05)
+    if let onStart = context.onStart { Task { @MainActor in onStart(start) } }
+    context.onStart = nil
 }
 
 private func programTapUnprepare(_ tap: MTAudioProcessingTap) {
@@ -154,7 +226,8 @@ private func programTapProcess(
     _ flagsOut: UnsafeMutablePointer<MTAudioProcessingTapFlags>
 ) {
     let context = tapContext(tap)
-    let status = MTAudioProcessingTapGetSourceAudio(tap, numberFrames, bufferListInOut, flagsOut, nil, numberFramesOut)
+    var range = CMTimeRange.invalid
+    let status = MTAudioProcessingTapGetSourceAudio(tap, numberFrames, bufferListInOut, flagsOut, &range, numberFramesOut)
     guard status == noErr,
           numberFramesOut.pointee > 0,
           let source = context.sourceFormat,
@@ -186,6 +259,13 @@ private func programTapProcess(
     }
     guard conversionError == nil, outBuffer.frameLength > 0,
           let interleaved = outBuffer.floatChannelData?[0] else { return }
-    let sampleCount = Int(outBuffer.frameLength) * 2   // interleaved stereo
-    context.ring.push(interleavedStereo: Array(UnsafeBufferPointer(start: interleaved, count: sampleCount)))
+    let leadIn = programTapLeadIn(context, position: range.start, frames: Int(inBuffer.frameLength))
+    let skipped = min(
+        Int((Double(leadIn.frames) * output.sampleRate / source.sampleRate).rounded()), Int(outBuffer.frameLength)
+    )
+    let sampleCount = (Int(outBuffer.frameLength) - skipped) * 2   // interleaved stereo
+    context.push(Array(UnsafeBufferPointer(start: interleaved + skipped * 2, count: sampleCount)))
+    if let position = leadIn.start {
+        programTapDidStart(context, at: position, missing: Double(leadIn.frames) / source.sampleRate)
+    }
 }

@@ -1,39 +1,52 @@
 import CoreAudio
 import Foundation
 
-/// The system's default output device, where normal playback goes, and its changes.
+/// The system's default output device, where normal playback goes, the output devices
+/// there are, and their changes.
 @MainActor
 final class DefaultAudioOutput: ObservableObject {
 
     static let shared: DefaultAudioOutput = {
-        let output = DefaultAudioOutput { AudioOutputDeviceList.defaultOutput()?.uid }
+        let output = DefaultAudioOutput(
+            read: { AudioOutputDeviceList.defaultOutput()?.uid },
+            readDevices: { AudioOutputDeviceList.current().map(\.uid) }
+        )
         output.followSystem()
         return output
     }()
 
     @Published private(set) var uid: String?
 
-    private let read: () -> String?
+    @Published private(set) var deviceUIDs: [String]
 
-    init(read: @escaping () -> String?) {
+    private let read: () -> String?
+    private let readDevices: () -> [String]
+
+    init(read: @escaping () -> String?, readDevices: @escaping () -> [String] = { [] }) {
         self.read = read
+        self.readDevices = readDevices
         uid = read()
+        deviceUIDs = readDevices()
     }
 
     func refresh() {
         let current = read()
         if current != uid { uid = current }
+        let devices = readDevices()
+        if devices != deviceUIDs { deviceUIDs = devices }
     }
 
     /// Never removed: only `shared` follows the system, and it lives as long as the app.
     private func followSystem() {
-        var address = AudioObjectPropertyAddress(
-            mSelector: kAudioHardwarePropertyDefaultOutputDevice,
-            mScope: kAudioObjectPropertyScopeGlobal,
-            mElement: kAudioObjectPropertyElementMain
-        )
-        AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &address, .main) { [weak self] _, _ in
-            MainActor.assumeIsolated { self?.refresh() }
+        for selector in [kAudioHardwarePropertyDefaultOutputDevice, kAudioHardwarePropertyDevices] {
+            var address = AudioObjectPropertyAddress(
+                mSelector: selector,
+                mScope: kAudioObjectPropertyScopeGlobal,
+                mElement: kAudioObjectPropertyElementMain
+            )
+            AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &address, .main) { [weak self] _, _ in
+                MainActor.assumeIsolated { self?.refresh() }
+            }
         }
     }
 }

@@ -29,6 +29,12 @@ final class PlayerEngine {
     @ObservationIgnored
     var prepareItem: ((AVPlayerItem, MediaItem.ID?) async -> Void)?
 
+    /// Called just before `player` starts to play `loadedItem`, also when a song that is
+    /// loaded during playback takes over. `isPlaying` is heard of too late to catch the
+    /// first sound (#970).
+    @ObservationIgnored
+    var willPlay: (() -> Void)?
+
     /// Bumped by every `load` and `unload`, so a load still preparing its item
     /// does not replace the one that came after it.
     @ObservationIgnored
@@ -52,8 +58,7 @@ final class PlayerEngine {
     ///
     /// A new song is loaded twice, by `startSong` and by `DocumentView` because the
     /// active item changed. When the other load takes over, `play()` waits for it;
-    /// when it is late, it resets `rate` although `player` goes on, so this asks
-    /// `player` instead.
+    /// when it is late, the song goes on in the item it brings.
     var isPlayingOrStartingSong: Bool {
         songStarts > 0 || playsWhenPrepared || player.rate > 0
     }
@@ -134,13 +139,16 @@ final class PlayerEngine {
         guard generation == loadGeneration else { return }
         isPreparing = false
         isAtEnd = false
-        player.replaceCurrentItem(with: item)
+        let goesOn = player.rate > 0
         loadedClipID = clipID
         loadedItem = item
-        rebindEndOfMediaObserver(to: item)
         rate = 0
         currentTime = 0
-        if playsWhenPrepared {
+        // A playing player starts on the item as soon as it has it.
+        if goesOn { willPlay?() }
+        player.replaceCurrentItem(with: item)
+        rebindEndOfMediaObserver(to: item)
+        if playsWhenPrepared || goesOn {
             playsWhenPrepared = false
             play()
         }
@@ -188,6 +196,7 @@ final class PlayerEngine {
             return
         }
         outputLatency = outputLatencyProvider()
+        if player.rate == 0, loadedItem != nil { willPlay?() }
         player.play()
         // Set after play() so AVPlayer's timeControlStatus flips first; otherwise
         // it can snap rate back to 1.0.

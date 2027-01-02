@@ -89,12 +89,14 @@ extension LTCAudioOutput {
         _ ring: ProgramAudioRingBuffer, format: AVAudioFormat, left: [Int], right: [Int]
     ) -> AVAudioSourceNode {
         // Runs on the audio thread.
-        AVAudioSourceNode(format: format) { _, _, frameCount, bufferList in
+        let sampleRate = format.sampleRate
+        return AVAudioSourceNode(format: format) { _, timestamp, frameCount, bufferList in
             let channels = UnsafeMutableAudioBufferListPointer(bufferList)
             for channel in channels {
                 if let data = channel.mData { memset(data, 0, Int(channel.mDataByteSize)) }
             }
-            ring.drain(frameCount: Int(frameCount)) { frame, leftSample, rightSample in
+            let time = AVAudioTime.seconds(forHostTime: timestamp.pointee.mHostTime)
+            ring.drain(frameCount: Int(frameCount), at: time, sampleRate: sampleRate) { frame, leftSample, rightSample in
                 for index in left { channels[index].mData?.assumingMemoryBound(to: Float.self)[frame] = leftSample }
                 for index in right { channels[index].mData?.assumingMemoryBound(to: Float.self)[frame] = rightSample }
             }
