@@ -1,3 +1,4 @@
+import AVFoundation
 import SwiftUI
 
 /// Drives an `MTCOutput` from the document window's transport: starts MIDI
@@ -13,7 +14,8 @@ import SwiftUI
 /// The timecode it feeds the generator comes from the same
 /// `timecodeSettings.timecode(atPlaybackSeconds:forItem:)` call `LTCOutputHost`
 /// makes, which is what makes "LTC and MTC always agree" structural rather than
-/// aspirational (ADR-032).
+/// aspirational (ADR-032). When LTC waits for the music, MTC waits too, and starts at
+/// the same moment (`PlayerEngine.timecodeStart`).
 ///
 /// Two behaviours differ from the LTC path on purpose:
 ///
@@ -49,6 +51,9 @@ private struct MTCOutputHost: ViewModifier {
             .onChange(of: engine.isPlaying) { _, playing in
                 refresh(playing: playing)
             }
+            .onChange(of: engine.timecodeStart) { _, _ in
+                if engine.isPlaying { refresh(playing: true) }
+            }
             .onChange(of: engine.currentTime) { oldValue, newValue in
                 handlePlayheadMove(from: oldValue, to: newValue)
             }
@@ -81,7 +86,10 @@ private struct MTCOutputHost: ViewModifier {
             return
         }
         if playing {
-            output.start(at: timecode, destinationUID: settings.destinationUID)
+            let now = AVAudioTime.seconds(forHostTime: mach_absolute_time())
+            guard let start = MTCLocateGate.start(engine.timecodeStart, currentTime: engine.currentTime, now: now),
+                  let first = self.timecode(at: start.seconds) else { return }
+            output.start(at: first, destinationUID: settings.destinationUID, hostTime: start.hostTime)
         } else {
             output.stop()
             sendLocate(timecode, destinationUID: settings.destinationUID)

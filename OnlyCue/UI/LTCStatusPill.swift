@@ -31,7 +31,9 @@ private struct LTCStatusPillBody: View {
     let isComplete: Bool
 
     private var state: LTCStatusLabel.State {
-        LTCStatusLabel.state(isComplete: isComplete, isRunning: output.isRunning, lastError: output.lastError)
+        LTCStatusLabel.state(
+            isComplete: isComplete, isRunning: output.isRunning && !output.isWaitingForMusic, lastError: output.lastError
+        )
     }
 
     var body: some View {

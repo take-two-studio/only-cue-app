@@ -71,13 +71,14 @@ final class MTCOutput: ObservableObject {
 
     /// Begin (or restart) MTC output at `timecode`, sending to `destinationUID`.
     /// A no-op with a recorded error if the destination cannot be resolved.
-    func start(at timecode: Timecode, destinationUID: String?) {
+    /// `hostTime`, in seconds, is when the first quarter-frame is due; `nil` is now.
+    func start(at timecode: Timecode, destinationUID: String?, hostTime: TimeInterval? = nil) {
         cancelTestBurst()
         guard resolve(destinationUID) else {
             stopStream()
             return
         }
-        anchor(at: timecode)
+        anchor(at: timecode, hostTime: hostTime)
         startRefillTimer()
         isRunning = true
     }
@@ -131,13 +132,14 @@ final class MTCOutput: ObservableObject {
     /// Point a fresh `MTCSchedule` at `timecode` starting now, and locate the
     /// receiver there. Every entry into a new position goes through here, so the
     /// piece sequence always restarts at 0 on a clean group boundary.
-    private func anchor(at timecode: Timecode) {
+    private func anchor(at timecode: Timecode, hostTime: TimeInterval? = nil) {
         // Drop the previous schedule's still-pending quarter-frames before the
         // new position goes out, or up to `lookAheadSeconds` of pre-seek nibbles
         // would arrive after the Full Frame and drag the receiver backwards.
         sender.flushScheduled()
         let now = mach_absolute_time()
-        schedule = MTCSchedule(startTimecode: timecode, anchorHostTime: now, ticksPerSecond: ticksPerSecond)
+        let anchorHostTime = hostTime.map { UInt64(max(0, $0) * ticksPerSecond) } ?? now
+        schedule = MTCSchedule(startTimecode: timecode, anchorHostTime: anchorHostTime, ticksPerSecond: ticksPerSecond)
         scheduledUpTo = now
         currentTimecode = timecode
         sendFullFrame(timecode)
@@ -206,7 +208,8 @@ final class MTCOutput: ObservableObject {
     /// Update the published readout from how far the anchor has advanced — the
     /// value a receiver is assembling now, not the one furthest scheduled ahead.
     private func refreshCurrentTimecode(plan: MTCSchedule) {
-        let elapsed = Double(mach_absolute_time() &- plan.anchorHostTime)
+        // The anchor can be a moment ahead.
+        let elapsed = max(0, Double(mach_absolute_time()) - Double(plan.anchorHostTime))
         let ticksPerSequence = plan.ticksPerQuarterFrame * Double(MTCFrame.piecesPerTimecode)
         guard ticksPerSequence > 0 else { return }
         currentTimecode = plan.timecode(forSequence: Int(elapsed / ticksPerSequence))

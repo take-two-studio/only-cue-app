@@ -35,6 +35,17 @@ final class PlayerEngine {
     @ObservationIgnored
     var willPlay: (() -> Void)?
 
+    /// When timecode starts after Play. With the music on Track channels, LTC waits for
+    /// its first sound, and MIDI timecode has to start at the same moment (ADR-032).
+    enum TimecodeStart: Equatable {
+        case withPlayback
+        case waiting
+        /// `position` in the song goes out at `hostTime`, both in seconds.
+        case at(position: TimeInterval, hostTime: TimeInterval)
+    }
+    /// Set by `LTCOutputHost`.
+    var timecodeStart: TimecodeStart = .withPlayback
+
     /// Bumped by every `load` and `unload`, so a load still preparing its item
     /// does not replace the one that came after it.
     @ObservationIgnored

@@ -22,7 +22,7 @@ import CoreAudio
 @MainActor
 final class LTCAudioOutput: ObservableObject {
 
-    /// Whether the engine is currently producing LTC.
+    /// Whether the engine runs. LTC goes out unless `isWaitingForMusic`.
     @Published private(set) var isRunning = false
     /// The engine runs, but LTC stays silent until `begin`, to start together with the
     /// music (#970).
@@ -308,6 +308,15 @@ final class LTCAudioOutput: ObservableObject {
     private func stopRefillTimer() {
         refillTimer?.cancel()
         refillTimer = nil
+    }
+
+    var amplitude: Float? { pendingStart?.routing.amplitude }
+
+    /// Changes the level from the next scheduled buffer on, without a restart.
+    func setAmplitude(_ amplitude: Float) {
+        guard let pending = pendingStart else { return }
+        pendingStart = (pending.timecode, pending.routing.settingAmplitude(amplitude))
+        schedule?.amplitude = amplitude
     }
 
     /// Toggle whether the LTC channel emits silence on the next render block.
