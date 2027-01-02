@@ -10,7 +10,7 @@ Append-only session log. Newer entries on top.
 
 - **Export Bundle and Export PotPlayer Bookmarks no longer delete the old folder first.** It could hold the only copy of the media. The new folder is completed beside it and then takes its place; a failure leaves the old one as it was.
 - **When replacing could delete files that are still needed**, nothing is replaced and a message asks for another location.
-- **A bundle can replace itself while it plays.** Playback goes on from the same position.
+- **A bundle can replace itself while it is open.** A song that plays from it is paused where it was.
 
 **Not done:** a large bundle is copied before the check, and choosing a folder below a hidden one does nothing (#1000, #999).
 
