@@ -641,7 +641,7 @@ public sealed class ExportFolderTests : IDisposable
         var open = File.Open(InMedia("1.mp4"), FileMode.Open, FileAccess.Read, FileShare.Read);
 
         ExportFolder.Write(layout, Show, null, [], path => BundleWriter.Write(layout, model, path),
-            releaseFiles: () => Task.Delay(300).ContinueWith(_ => open.Dispose(), TaskScheduler.Default));
+            releaseFiles: () => CloseSoon(open));
 
         Assert.NotEqual("old", Contents(Show)["Show.cuelist"]);
         Assert.Equal(["Show"], Siblings);
@@ -666,6 +666,14 @@ public sealed class ExportFolderTests : IDisposable
         Assert.Equal(["Show"], Siblings);
     }
 
+    /// <summary>On a thread of its own: the tests that run at the same time can keep the thread pool
+    /// busy for longer than the export keeps trying (#1007).</summary>
+    private static void CloseSoon(FileStream file) => new Thread(() =>
+    {
+        Thread.Sleep(300);
+        file.Dispose();
+    }).Start();
+
     [Theory]
     [InlineData("New")]
     [InlineData("Show")]
@@ -679,7 +687,7 @@ public sealed class ExportFolderTests : IDisposable
         {
             BundleWriter.Write(layout, model, path);
             var busy = File.Open(Path.Combine(path, "media", "1.mp4"), FileMode.Open, FileAccess.Read, FileShare.Read);
-            _ = Task.Delay(300).ContinueWith(_ => busy.Dispose(), TaskScheduler.Default);
+            CloseSoon(busy);
         });
 
         Assert.Equal("1.mp4", Contents(_temp.PathTo(folder))["media/1.mp4"]);
@@ -712,7 +720,7 @@ public sealed class ExportFolderTests : IDisposable
             if (from.EndsWith("(previous)", StringComparison.Ordinal))
             {
                 var busy = File.Open(Path.Combine(to, "media", "1.mp4"), FileMode.Open, FileAccess.Read, FileShare.Read);
-                _ = Task.Delay(300).ContinueWith(_ => busy.Dispose(), TaskScheduler.Default);
+                CloseSoon(busy);
             }
         });
 
