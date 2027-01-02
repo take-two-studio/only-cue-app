@@ -239,7 +239,6 @@ final class PlayerEngine {
     /// song that is on its way still starts.
     func pauseWithoutRequest() {
         wantsToPlay = false
-        playsWhenPrepared = false
         player.pause()
         rate = player.rate
     }
@@ -247,6 +246,7 @@ final class PlayerEngine {
     func pause() {
         pauses += 1
         wasPausedLast = true
+        playsWhenPrepared = false
         pauseWithoutRequest()
     }
 
