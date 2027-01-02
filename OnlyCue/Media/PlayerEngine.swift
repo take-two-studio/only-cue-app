@@ -200,6 +200,7 @@ final class PlayerEngine {
     /// `player` would stop again at once without reporting it, so timecode output
     /// would run on. It also keeps a stray key from starting the song over.
     func play() {
+        wasPausedLast = false
         guard isPreparing || !isAtEnd else { return }
         wantsToPlay = true
         guard !isPreparing else {
@@ -221,22 +222,32 @@ final class PlayerEngine {
         currentTimeObservedAt = CACurrentMediaTime()
     }
 
-    /// How often playback was paused or stopped, for what plays only after a wait.
+    /// How often somebody paused or stopped playback, for what plays only after a wait.
     @ObservationIgnored
     private(set) var pauses = 0
+    /// Whether that was the last thing asked for, and not Play.
+    @ObservationIgnored
+    private var wasPausedLast = false
 
     /// For a seek or a load that plays when it is done: not if playback was paused or
     /// stopped meanwhile, or the show would start after Stop (#919).
     func play(unlessPausedSince earlier: Int) {
-        if earlier == pauses { play() }
+        if earlier == pauses || !wasPausedLast { play() }
     }
 
-    func pause() {
-        pauses += 1
+    /// Pauses for a moment, or because a cue was reached. Nobody asked for silence, so a
+    /// song that is on its way still starts.
+    func pauseWithoutRequest() {
         wantsToPlay = false
         playsWhenPrepared = false
         player.pause()
         rate = player.rate
+    }
+
+    func pause() {
+        pauses += 1
+        wasPausedLast = true
+        pauseWithoutRequest()
     }
 
     func toggle() {

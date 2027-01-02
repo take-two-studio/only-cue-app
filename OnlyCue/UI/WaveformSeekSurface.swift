@@ -20,7 +20,7 @@ struct WaveformSeekSurface: View {
     let duration: TimeInterval
     @Binding var scrub: ScrubController
     @Binding var seekTask: Task<Void, Never>?
-    /// `PlayerEngine.pauses` once the drag has paused the song: Stop during the drag wins.
+    /// `PlayerEngine.pauses` when the drag began: Stop during the drag wins.
     @State private var pauses = 0
 
     var body: some View {
@@ -78,7 +78,7 @@ struct WaveformSeekSurface: View {
                     ) {
                     case .startScrubAndPause(let originalTime):
                         scrub.begin(originalTime: originalTime, isPlaying: true)
-                        engine.pause()
+                        engine.pauseWithoutRequest()
                         pauses = engine.pauses
                     case .startScrub(let originalTime):
                         scrub.begin(originalTime: originalTime, isPlaying: false)

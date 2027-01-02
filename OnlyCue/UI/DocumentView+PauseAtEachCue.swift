@@ -11,7 +11,7 @@ extension DocumentView {
         guard pauseAtEachCue, engine.rate > 0 else { return }
         let cues = document.model.activeItem?.cues ?? []
         if let crossed = cues.cueCrossed(movingFrom: oldValue, to: newValue) {
-            engine.pause()
+            engine.pauseWithoutRequest()
             cueSelection = [crossed.id]
         }
     }
