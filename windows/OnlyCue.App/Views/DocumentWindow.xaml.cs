@@ -66,7 +66,7 @@ public sealed partial class DocumentWindow : Window
                 _shell.NoteActive(this);
                 if (Content?.XamlRoot is { } root && Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(root) is null)
                 {
-                    Waveform.Focus(FocusState.Programmatic);
+                    Timeline.Focus(FocusState.Programmatic);
                 }
             }
         };
@@ -251,6 +251,9 @@ public sealed partial class DocumentWindow : Window
     private void OnCountdownTapped(object sender, Microsoft.UI.Xaml.Input.TappedRoutedEventArgs e) =>
         ViewModel.Transport.ToggleCountdownMode();
 
+    /// <summary>Has the focus when nothing else has: what shows the song.</summary>
+    private Control Timeline => ViewModel.ShowTimelineBreakdown ? Breakdown : Waveform;
+
     /// <summary>WinUI puts the focus on the menu bar in a new window, and when a menu, or a dialog
     /// that it opened, has closed. There Return and Space open a menu besides being GO and Play,
     /// and Escape closes it instead of stopping (#992). A click or Tab still gets there.</summary>
@@ -258,7 +261,7 @@ public sealed partial class DocumentWindow : Window
     {
         if (args.NewFocusedElement is MenuBarItem && args.OldFocusedElement is null or Microsoft.UI.Xaml.Controls.Primitives.Popup)
         {
-            args.TrySetNewFocusedElement(Waveform);
+            args.TrySetNewFocusedElement(Timeline);
         }
     }
 

@@ -37,6 +37,8 @@ public sealed partial class TimelineBreakdown : UserControl
 
     public TimelineBreakdown()
     {
+        IsTabStop = true; // takes the place of the waveform, also for the focus
+        UseSystemFocusVisuals = false;
         // Lanes above, the "+N hidden" footer below (macOS hiddenFooter, #659).
         var layout = new Grid();
         layout.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
