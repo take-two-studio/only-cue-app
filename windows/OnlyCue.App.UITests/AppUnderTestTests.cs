@@ -20,4 +20,22 @@ public class AppUnderTestTests
 #endif
         Assert.Contains($"{Path.DirectorySeparatorChar}{configuration}{Path.DirectorySeparatorChar}", AppSession.BuiltExe);
     }
+
+    /// <summary>A copy beside the tests would lack OnlyCue.dll and not start.</summary>
+    [Fact]
+    public void TheAppIsNotCopiedBesideTheTests()
+    {
+        Assert.False(File.Exists(Path.Combine(AppContext.BaseDirectory, "OnlyCue.exe")));
+    }
+
+    [Fact]
+    public void AMissingAppIsNamedWithTheSettingThatChoseIt()
+    {
+        var missing = Path.Combine(Path.GetTempPath(), "onlycue-not-here", "OnlyCue.exe");
+
+        var error = Assert.Throws<FileNotFoundException>(() => AppSession.LocateExe(missing));
+
+        Assert.Contains(missing, error.Message);
+        Assert.Contains("ONLYCUE_EXE", error.Message);
+    }
 }

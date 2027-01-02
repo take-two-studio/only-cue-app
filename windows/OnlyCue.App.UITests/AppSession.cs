@@ -40,7 +40,7 @@ public sealed class AppSession : IDisposable
 
     public static AppSession Launch(params string[] extraArgs)
     {
-        var exe = LocateExe();
+        var exe = LocateExe(Environment.GetEnvironmentVariable("ONLYCUE_EXE"));
         var workDir = Path.Combine(Path.GetTempPath(), "onlycue-uitest-" + Guid.NewGuid().ToString("N")[..8]);
         Directory.CreateDirectory(workDir);
         var args = string.Join(' ', new[] { "--uitest" }.Concat(extraArgs).Select(Quote));
@@ -172,9 +172,8 @@ public sealed class AppSession : IDisposable
         .GetCustomAttributes<AssemblyMetadataAttribute>()
         .Single(attribute => attribute.Key == "AppUnderTest").Value!;
 
-    private static string LocateExe()
+    internal static string LocateExe(string? fromEnv)
     {
-        var fromEnv = Environment.GetEnvironmentVariable("ONLYCUE_EXE");
         return string.IsNullOrEmpty(fromEnv) ? BuiltExe : fromEnv;
     }
 }
