@@ -4,6 +4,20 @@ Append-only session log. Newer entries on top.
 
 ---
 
+## 2027-01-02 (last) — Windows 0.32.3 (#1014)
+
+**Released from `dev`** as `windows-v0.32.3`; the macOS release stays 0.33.0. It carries:
+
+- **Exports:** replacing an exported folder no longer deletes media (#978).
+- **Shows:** a video stays at its end (#975), media keys do not reach it past OnlyCue (#989), a dialog keeps the keyboard (#961), playback keys open no menu (#992), and Show mode shows what it locks (#940).
+- **Also:** F1 and Delete (#946), a media list that stays where it is (#1004), and the drop-frame label (#921).
+
+**Still to check by hand:** exporting over a folder on a network drive, exFAT or in OneDrive, a physical console, also over a network (#956), and LTC with a real audio interface (#950).
+
+**Known gap:** sound does not come back after its output is unplugged until a clip is loaded again (#947).
+
+---
+
 ## 2027-01-02 (late night) — Before the next macOS release (#985, #919, #960)
 
 **macOS:**
