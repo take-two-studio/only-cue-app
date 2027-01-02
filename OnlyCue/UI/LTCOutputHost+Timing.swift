@@ -10,16 +10,16 @@ extension LTCOutputHost {
     }
 
     /// The player has moved during playback. LTC goes on until the song is heard from there.
-    func jumped(since began: TimeInterval) {
+    func jumped(since began: TimeInterval, seek number: Int) {
         guard engine.isPlaying, output.isRunning else { return }
         let target = engine.currentTime
         guard hearsMusic, hasSound(at: target) else { return followPlayer() }
         // The tap reports the first sound, perhaps already. Should it not, LTC goes by the
         // player.
-        let wait = waitID, seeks = engine.seeksBegun
+        let wait = waitID
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(1_500))
-            guard wait == waitID, seeks == engine.seeksBegun else { return }
+            guard wait == waitID, number == engine.seeksBegun else { return }
             // Just as a jump begins, the sound of the one before it may still be reported.
             let isHeard = lastSound.hostTime >= began && abs(lastSound.position - target) < 0.5
             if !isHeard { followPlayer() }
@@ -44,7 +44,8 @@ extension LTCOutputHost {
             if id == waitID, lastSound.hostTime < began { followPlayer() }
         }
         return { start in
-            guard id == waitID else { return }
+            // A late report from before a jump to where there is no sound does not count.
+            guard id == waitID, hasSound(at: engine.clock?.position ?? engine.currentTime) else { return }
             followID = nil   // the music itself is what LTC has to match
             lastSound = PlayerEngine.Clock(position: start.position, hostTime: CACurrentMediaTime())
             songStarted(start, stayingWithin: -0.02...0.06)
