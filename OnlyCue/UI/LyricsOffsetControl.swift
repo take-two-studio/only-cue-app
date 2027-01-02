@@ -63,7 +63,8 @@ struct LyricsOffsetControl: View {
 
     /// Parses the SMPTE field; reverts to the canonical string on bad input.
     private func commitText() {
-        if let parsed = Timecode.parse(text, rate: framerate) {
+        // Unchanged, it may be a rounded value: the offset need not fall on a frame.
+        if text != formatted(offsetSeconds), let parsed = Timecode.parse(text, rate: framerate) {
             onCommit(parsed.totalSeconds)
         }
         text = formatted(offsetSeconds)
