@@ -26,6 +26,7 @@ public sealed class MediaPlayerVideoBackend : IPlaybackBackend
     /// <summary>MediaPlayer reports its end on a thread of its own, which can meet any call.
     /// Never held while raising <see cref="ReachedEnd"/>.</summary>
     private readonly object _lock = new();
+    private MediaSource? _source;
     private PlayerItem? _item;
     private volatile bool _playing;
 
@@ -85,9 +86,9 @@ public sealed class MediaPlayerVideoBackend : IPlaybackBackend
             _item = null;
         }
 
+        SetSource(null);
         if (item is null)
         {
-            MediaPlayer.Source = null;
             return 0;
         }
 
@@ -104,14 +105,14 @@ public sealed class MediaPlayerVideoBackend : IPlaybackBackend
         MediaPlayer.MediaFailed += OnFailed;
         try
         {
-            MediaPlayer.Source = MediaSource.CreateFromUri(new Uri(Path.GetFullPath(item.Path)));
+            SetSource(MediaSource.CreateFromUri(new Uri(Path.GetFullPath(item.Path))));
             var duration = await opened.Task.WaitAsync(OpenTimeout, cancellationToken).ConfigureAwait(true);
             _item = item;
             return duration;
         }
         catch (TimeoutException error)
         {
-            MediaPlayer.Source = null;
+            SetSource(null);
             throw new AudioDecodeException(AudioDecodeError.ReaderFailed, $"{item.Path} did not open", error);
         }
         finally
@@ -190,6 +191,16 @@ public sealed class MediaPlayerVideoBackend : IPlaybackBackend
         }
 
         MediaPlayer.Dispose();
+        _source?.Dispose();
+    }
+
+    /// <summary>Disposes the last source, which keeps its file open otherwise: the folder could not
+    /// be moved or deleted (#978).</summary>
+    private void SetSource(MediaSource? source)
+    {
+        MediaPlayer.Source = source;
+        _source?.Dispose();
+        _source = source;
     }
 
     private void OnMediaEnded(MediaPlayer sender, object args) => OnMediaEnded();
