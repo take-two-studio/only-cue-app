@@ -43,7 +43,8 @@ struct PlaybackRateBadge: View {
 
     var body: some View {
         Group {
-            if isVisible {
+            // Until the user closes the popover, which would go with the badge.
+            if isVisible || showPopover {
                 Button { showPopover.toggle() } label: {
                     Text(interlockMessage ?? rateText)
                         .font(.system(.body, design: .monospaced))
@@ -60,8 +61,6 @@ struct PlaybackRateBadge: View {
                 .preference(key: IsPopoverOpenKey.self, value: showPopover)
             }
         }
-        // The badge goes with its popover, which must not come back with the next change.
-        .onChange(of: isVisible) { _, isVisible in if !isVisible { showPopover = false } }
         .onChange(of: engine.playbackRate) { _, _ in
             flashUntil = Date().addingTimeInterval(Self.flashDuration)
             scheduleFlashEnd()
