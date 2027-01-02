@@ -27,29 +27,29 @@ import SwiftUI
 /// (`playsOriginalSourceAudio == false`), and the program-audio tap is NOT active, it installs a `MusicOnlyTap` to silence the LTC channel in place.
 /// The two taps are mutually exclusive — at most one is ever on `item.audioMix`.
 /// Attached via `.ltcOutput(engine:document:)`.
-private struct LTCOutputHost: ViewModifier {
+struct LTCOutputHost: ViewModifier {
 
     let engine: PlayerEngine
     @ObservedObject var document: CueListDocument
     @ObservedObject var routingStore: LTCRoutingStore
     @ObservedObject var defaultOutput: DefaultAudioOutput
-    @StateObject private var output = LTCAudioOutput()
+    @StateObject var output = LTCAudioOutput()
 
     /// Reused for the host's lifetime — the tap pushes into it, the LTC device
-    /// drains it. ~1 s of stereo @ 48 kHz, far more than the tap delivers at once,
+    /// drains it. 1 s of stereo @ 192 kHz, far more than the tap delivers at once,
     /// and a reserve of ~21 ms. `@State` so it survives view-struct recreations.
-    @State private var programRing = ProgramAudioRingBuffer(capacityFrames: 48_000, reserveFrames: 1_024)
-    @State private var programTap: ProgramAudioTap?
+    @State var programRing = ProgramAudioRingBuffer(capacityFrames: 192_000, reserveFrames: 1_024)
+    @State var programTap: ProgramAudioTap?
     /// What LTC was last started for with Track channels, so that hearing of it again
     /// does not start it again.
-    @State private var session: LTCSession?
+    @State var session: LTCSession?
     /// Where the song was then.
-    @State private var startPosition: TimeInterval = 0
+    @State var startPosition: TimeInterval = 0
     /// The start that LTC waits with, so that news from an older one is ignored.
-    @State private var waitID: UUID?
+    @State var waitID: UUID?
 
-    private var currentSession: LTCSession? {
-        guard let item = engine.loadedItem, let clipID = document.model.activeItem?.id else { return nil }
+    var currentSession: LTCSession? {
+        guard let item = engine.loadedItem, let clipID = clip?.id else { return nil }
         return LTCSession(
             item: ObjectIdentifier(item), clipID: clipID, routing: routingStore.settings, timecodeSettings: timecodeSettings
         )
@@ -58,26 +58,26 @@ private struct LTCOutputHost: ViewModifier {
     /// The plain-path music-only tap and the active clip's striped-LTC track. The
     /// track is decoded via the shared cache (so it does not re-scan when
     /// `StripedTimecodeHost` already scanned the same clip).
-    @State private var musicOnlyTap: MusicOnlyTap?
+    @State var musicOnlyTap: MusicOnlyTap?
     /// The tap already on an item that is about to enter the player. Separate from
     /// `musicOnlyTap`, which is still filtering the outgoing clip.
-    @State private var preparedTap: MusicOnlyTap?
-    @State private var stripedTrack: StripedTimecodeTrack?
+    @State var preparedTap: MusicOnlyTap?
+    @State var stripedTrack: StripedTimecodeTrack?
 
     /// The channel to filter from the player's current item. Follows the active
     /// clip only once that clip is the one loaded: until then the outgoing clip is
     /// still audible and must keep its own filter (#864).
-    @State private var filteredChannel: Int?
+    @State var filteredChannel: Int?
 
     /// A `currentTime` jump larger than this between observations is treated as a
     /// seek (normal playback advances ~0.1 s per tick).
-    private let seekThreshold: TimeInterval = 1.0
+    let seekThreshold: TimeInterval = 1.0
 
-    private var timecodeSettings: ProjectTimecodeSettings { document.model.timecodeSettings }
+    var timecodeSettings: ProjectTimecodeSettings { document.model.timecodeSettings }
 
     /// The channel to keep out of the active clip's playback. The channel count
     /// is not needed: both taps leave mono and out-of-range channels alone.
-    private var excludedChannel: Int? {
+    var excludedChannel: Int? {
         guard let item = document.model.activeItem, !item.playsOriginalSourceAudio else { return nil }
         return LTCChannelFilter.excludedChannel(
             selection: item.ltcChannelSelection, track: stripedTrack, channelCount: nil
@@ -96,15 +96,16 @@ private struct LTCOutputHost: ViewModifier {
                 guard output.isRunning, abs(newValue - oldValue) > seekThreshold else { return }
                 jumped(to: newValue)
             }
-            .onChange(of: routingStore.settings) { _, _ in
-                refresh(playing: engine.isPlaying)
+            .onChange(of: routingStore.settings) { old, new in
+                routingChanged(from: old, to: new)
             }
             .onChange(of: defaultOutput.uid) { _, _ in
                 defaultOutputChanged()
             }
-            .onChange(of: defaultOutput.deviceUIDs) { _, _ in
-                // Its device may be back (#983).
-                if ltcFailed { start(playing: true) }
+            .onChange(of: defaultOutput.deviceUIDs) { old, new in
+                // Its device is back (#983).
+                guard ltcFailed, let uid = routingStore.settings.deviceUID else { return }
+                if new.contains(uid), !old.contains(uid) { start(playing: true) }
             }
             .onChange(of: output.isRunning) { _, running in
                 if !running { ltcEnded() }
@@ -147,29 +148,48 @@ private struct LTCOutputHost: ViewModifier {
             .onDisappear { teardown() }
     }
 
-    private func connect() {
+    func connect() {
         engine.prepareItem = {
             await prepare($0, for: $1)
             // For `start`, which cannot wait for them.
             _ = try? await $0.asset.load(.tracks)
         }
-        engine.willPlay = { if routingStore.settings.hasTrackChannels { start(playing: true) } }
+        engine.willPlay = {
+            guard routingStore.settings.hasTrackChannels else { return }
+            start(playing: true)
+            // A pause right after Play, or a song that cannot play, never shows in `isPlaying`.
+            Task { @MainActor in if !engine.isPlaying { start(playing: false) } }
+        }
         output.onDeviceChange = { start(playing: engine.isPlaying) }
     }
 
+    func routingChanged(from old: LTCRoutingSettings, to new: LTCRoutingSettings) {
+        guard output.isRunning, old.settingAmplitude(new.amplitude) == new else {
+            return refresh(playing: engine.isPlaying)
+        }
+        // A restart for each step of the slider would be a dropout at the console.
+        output.setAmplitude(new.amplitude)
+        if session != nil { session = currentSession }
+    }
+
+    /// The song that plays. The active one may still be loading.
+    var clip: MediaItem? {
+        document.model.items.first { $0.id == engine.loadedClipID } ?? document.model.activeItem
+    }
+
     /// Starts or stops LTC, unless it already runs for just this.
-    private func refresh(playing: Bool) {
+    func refresh(playing: Bool) {
         if playing, output.isRunning, session != nil, session == currentSession { return }
         start(playing: playing)
     }
 
     /// The single decision point for the LTC engine transport and for which of
     /// the two mutually-exclusive taps is on `item.audioMix`.
-    private func start(playing: Bool) {
+    func start(playing: Bool) {
         session = nil
         adoptPreparedTap()
         let item = engine.loadedItem
-        let mediaItem = document.model.activeItem
+        let mediaItem = clip
         let routing = routingStore.settings
         let ltcOutputActive = playing && routing.isComplete && mediaItem != nil
         let wantsProgramAudio = ltcOutputActive && routing.hasTrackChannels && item != nil
@@ -189,11 +209,13 @@ private struct LTCOutputHost: ViewModifier {
             output.stop()
         }
 
-        if wantsProgramAudio, output.isRunning, let item, let mediaItem {
+        engine.timecodeStart = output.isWaitingForMusic ? .waiting : .withPlayback
+
+        if wantsProgramAudio, output.isRunning, let item {
             // Program-audio path: the LTC engine replays the program audio, so the
             // music-only source tap must yield the audioMix to `ProgramAudioTap`.
             removeMusicOnlyTap()
-            if engine.loadedClipID == mediaItem.id { filteredChannel = excludedChannel }
+            if engine.loadedClipID == document.model.activeItem?.id { filteredChannel = excludedChannel }
             session = currentSession
             startPosition = engine.currentTime
             installTap(on: item, startsLTC: musicTrack != nil)
@@ -204,8 +226,8 @@ private struct LTCOutputHost: ViewModifier {
         updateMute()
     }
 
-    private func jumped(to seconds: TimeInterval) {
-        guard let item = document.model.activeItem else { return }
+    func jumped(to seconds: TimeInterval) {
+        guard let item = clip else { return }
         guard output.isWaitingForMusic else {
             output.update(at: timecodeSettings.timecode(atPlaybackSeconds: seconds, forItem: item))
             return
@@ -217,7 +239,7 @@ private struct LTCOutputHost: ViewModifier {
 
     /// What a tap calls with its first sound. LTC does not wait forever: a song may take
     /// long to load, or bring no sound at all.
-    private func startingLTC() -> @MainActor @Sendable (ProgramAudioTap.Start) -> Void {
+    func startingLTC() -> @MainActor @Sendable (ProgramAudioTap.Start) -> Void {
         let id = UUID()
         waitID = id
         Task { @MainActor in
@@ -228,16 +250,18 @@ private struct LTCOutputHost: ViewModifier {
     }
 
     /// LTC starts with the first whole frame in the music.
-    private func musicStarted(_ start: ProgramAudioTap.Start, for id: UUID) {
-        guard id == waitID, output.isWaitingForMusic, let item = document.model.activeItem else { return }
+    func musicStarted(_ start: ProgramAudioTap.Start, for id: UUID) {
+        guard id == waitID, output.isWaitingForMusic, let item = clip else { return }
         let first = timecodeSettings.firstFrame(fromPlaybackSeconds: start.position, forItem: item)
         // Later than planned if the main thread was busy.
         let now = AVAudioTime.seconds(forHostTime: mach_absolute_time())
         let time = max(start.time, now + 0.03)
-        output.begin(at: first.timecode, ltcTime: time + first.seconds - start.position, musicTime: time)
+        let ltcTime = time + first.seconds - start.position
+        output.begin(at: first.timecode, ltcTime: ltcTime, musicTime: time)
+        engine.timecodeStart = .at(position: first.seconds, hostTime: ltcTime)
     }
 
-    private func defaultOutputChanged() {
+    func defaultOutputChanged() {
         if routingStore.settings.deviceUID == nil {
             start(playing: engine.isPlaying)   // LTC moves along
         } else {
@@ -248,138 +272,24 @@ private struct LTCOutputHost: ViewModifier {
     /// LTC can end by itself, when its device goes away. The show goes on with sound,
     /// and without the clip's own LTC in it. Asked anew, because LTC may have been
     /// started again before this is called.
-    private func ltcEnded() {
+    func ltcEnded() {
         guard ltcFailed else { return }
+        engine.timecodeStart = .withPlayback
         removeTap()
         updateFilter()
         updateMute()
     }
 
-    private var ltcFailed: Bool { engine.isPlaying && !output.isRunning }
+    var ltcFailed: Bool { engine.isPlaying && !output.isRunning }
 
     /// Mutes normal playback while the tap carries it, and for as long as it would mix
     /// onto the LTC channel. The second does not wait for play: the player starts
     /// before this host hears of it.
-    private func updateMute() {
+    func updateMute() {
         let mixesWithLTC = routingStore.settings.sharesDevice(withDefaultOutput: defaultOutput.uid)
         engine.setAudioMuted(programTap != nil || (mixesWithLTC && !ltcFailed))
     }
 
-}
-
-// MARK: - Taps
-
-private extension LTCOutputHost {
-
-    /// Filters `item` before it enters the player. Goes by the selection and the
-    /// remembered track: an Auto clip never scanned before has neither, and is
-    /// filtered once its scan finds the channel.
-    func prepare(_ item: AVPlayerItem, for clipID: MediaItem.ID?) async {
-        preparedTap?.detach()
-        preparedTap = nil
-        guard let mediaItem = document.model.items.first(where: { $0.id == clipID }),
-              !mediaItem.playsOriginalSourceAudio,
-              let channel = LTCChannelFilter.excludedChannel(
-                selection: mediaItem.ltcChannelSelection,
-                track: LTCFallback.resolve(
-                    detected: nil, remembered: mediaItem.rememberedLTC, selection: mediaItem.ltcChannelSelection
-                ),
-                channelCount: nil
-              ) else { return }
-        let tap = MusicOnlyTap(ltcChannel: channel)
-        preparedTap = tap
-        await tap.attach(to: item)
-    }
-
-    /// Takes over the prepared tap once its item is the one in the player.
-    func adoptPreparedTap() {
-        guard let preparedTap, let item = engine.loadedItem, preparedTap.attachedItem === item else { return }
-        removeMusicOnlyTap()
-        musicOnlyTap = preparedTap
-        filteredChannel = preparedTap.ltcChannel
-        self.preparedTap = nil
-    }
-
-    /// Brings whichever tap is in use in line with the channel to filter. Leaves
-    /// it alone while the next clip is still loading.
-    func updateFilter() {
-        adoptPreparedTap()
-        guard engine.loadedClipID == document.model.activeItem?.id else { return }
-        let changed = filteredChannel != excludedChannel
-        filteredChannel = excludedChannel
-        guard let item = engine.loadedItem else {
-            removeMusicOnlyTap()
-            return
-        }
-        if programTap != nil {
-            if changed { installTap(on: item, startsLTC: output.isWaitingForMusic) }
-        } else if let filteredChannel {
-            // Plain path: mute the source LTC channel when the clip is music-only.
-            installMusicOnlyTap(on: item, ltcChannel: filteredChannel)
-        } else {
-            removeMusicOnlyTap()
-        }
-    }
-
-    /// With `startsLTC`, LTC is waiting for the first sound this tap brings.
-    func installTap(on item: AVPlayerItem, startsLTC: Bool) {
-        removeTap()
-        // Music-only mode: exclude the LTC channel from the program audio fed to
-        // the routed Track channels — the same decision the plain path makes.
-        let onStart = startsLTC ? startingLTC() : nil
-        let tap = ProgramAudioTap(
-            ring: programRing,
-            renderSampleRate: output.currentRenderSampleRate ?? 48_000,
-            ltcChannel: filteredChannel,
-            onStart: onStart
-        )
-        programTap = tap
-        if let track = ProgramAudioTap.loadedTrack(of: item) { return tap.attach(to: item, track: track) }
-        Task { @MainActor in
-            // Bail if a teardown/replace happened while the asset's tracks loaded.
-            guard programTap === tap else { return }
-            await tap.attach(to: item)
-        }
-    }
-
-    func removeTap() {
-        let tap = programTap
-        programTap = nil
-        tap?.detach()
-    }
-
-    /// Idempotent: leaves an already-attached tap for this same channel in place,
-    /// so repeated refreshes don't thrash `item.audioMix`.
-    func installMusicOnlyTap(on item: AVPlayerItem, ltcChannel: Int) {
-        if let existing = musicOnlyTap, existing.ltcChannel == ltcChannel, existing.attachedItem === item {
-            return
-        }
-        removeMusicOnlyTap()
-        let tap = MusicOnlyTap(ltcChannel: ltcChannel)
-        musicOnlyTap = tap
-        Task { @MainActor in
-            // Bail if a teardown/replace happened while the asset's tracks loaded.
-            guard musicOnlyTap === tap else { return }
-            await tap.attach(to: item)
-        }
-    }
-
-    func removeMusicOnlyTap() {
-        musicOnlyTap?.detach()
-        musicOnlyTap = nil
-    }
-
-    func teardown() {
-        engine.prepareItem = nil
-        engine.willPlay = nil
-        output.onDeviceChange = nil
-        preparedTap?.detach()
-        preparedTap = nil
-        output.stop()
-        removeTap()
-        removeMusicOnlyTap()
-        engine.setAudioMuted(false)
-    }
 }
 
 extension View {

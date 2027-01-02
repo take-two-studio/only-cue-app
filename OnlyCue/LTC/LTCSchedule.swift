@@ -24,7 +24,7 @@ struct LTCSchedule {
     let sampleRate: Double
     /// Whole LTC frames per scheduled audio buffer (≥ 1).
     let framesPerBuffer: Int
-    let amplitude: Float
+    var amplitude: Float
 
     /// One scheduled buffer: its sequence index, the timecode of its first
     /// frame, and the audio samples.

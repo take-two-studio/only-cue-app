@@ -34,6 +34,22 @@ enum MTCLocateGate {
         return model.timecodeSettings.timecode(atPlaybackSeconds: seconds, forItem: item)
     }
 
+    struct Start: Equatable {
+        let seconds: TimeInterval
+        /// `nil` is now.
+        let hostTime: TimeInterval?
+    }
+
+    /// Where and when the stream starts; `nil` while LTC waits for the music. Long after
+    /// LTC has started, as when a setting changes, the playhead counts again.
+    static func start(_ start: PlayerEngine.TimecodeStart, currentTime: TimeInterval, now: TimeInterval) -> Start? {
+        switch start {
+        case .waiting: nil
+        case .at(let position, let hostTime) where now < hostTime + 0.2: Start(seconds: position, hostTime: hostTime)
+        case .at, .withPlayback: Start(seconds: currentTime, hostTime: nil)
+        }
+    }
+
     /// Whether a `currentTime` change during playback is a seek.
     static func isSeekWhilePlaying(from oldValue: TimeInterval, to newValue: TimeInterval) -> Bool {
         abs(newValue - oldValue) > playingSeekEpsilon
