@@ -277,6 +277,60 @@ public sealed class DocumentWindowTests
     }
 
     [UiFact]
+    public void GoAfterADialog_OpensNoMenu_SoEscapeStops()
+    {
+        // The dialog gives the focus back to the menu bar, which Return opens as well (#992).
+        var workDir = Path.Combine(Path.GetTempPath(), "onlycue-ui-" + Guid.NewGuid().ToString("N")[..8]);
+        Directory.CreateDirectory(workDir);
+        using var app = AppSession.Launch(MakeDocument(workDir, document => document.Model.Items[0].Cues.Add(
+            new Cue { Id = Guid.NewGuid(), TypeId = document.Model.CuePointTypes[0].Id, CueNumber = 1, Name = "Verse", Time = 10 })));
+        string Clock() => app.Find("playheadClock").Name;
+        bool IsPast(string time) => string.CompareOrdinal(Clock(), time) >= 0;
+        app.Find("editorModeShow").Click();
+        app.Find("menuTools").Click();
+        app.FindAnywhere("manageTypesMenuItem").Click();
+        app.FindAnywhere("typeManagementSheet");
+        app.Press(VirtualKeyShort.ESCAPE);
+        Assert.True(app.WaitUntil(() => app.IsGone("typeManagementSheet")));
+
+        app.Press(VirtualKeyShort.RETURN);
+        Assert.True(app.WaitUntil(() => IsPast("00:00:10:00")), Clock());
+        Thread.Sleep(500);
+        Assert.True(app.IsGone("manageTypesMenuItem"));
+
+        app.Press(VirtualKeyShort.ESCAPE);
+        Assert.True(app.WaitUntil(() => !IsPast("00:00:10:00"), TimeSpan.FromSeconds(3)), Clock());
+    }
+
+    [UiFact]
+    public void Space_WithTheFocusOnThePlayButton_TogglesOnce()
+    {
+        var workDir = Path.Combine(Path.GetTempPath(), "onlycue-ui-" + Guid.NewGuid().ToString("N")[..8]);
+        Directory.CreateDirectory(workDir);
+        using var app = AppSession.Launch(MakeDocument(workDir));
+        string Clock() => app.Find("playheadClock").Name;
+        bool Moves()
+        {
+            var from = Clock();
+            return app.WaitUntil(() => Clock() != from, TimeSpan.FromSeconds(1));
+        }
+
+        // Play does nothing until the clip has loaded.
+        Assert.True(app.WaitUntil(() =>
+        {
+            app.Find("playPauseButton").Click();
+            return Moves();
+        }));
+
+        app.Press(VirtualKeyShort.SPACE);
+        Thread.Sleep(300);
+        Assert.False(Moves());
+
+        app.Press(VirtualKeyShort.SPACE);
+        Assert.True(Moves());
+    }
+
+    [UiFact]
     public void Space_TogglesPlayback()
     {
         var workDir = Path.Combine(Path.GetTempPath(), "onlycue-ui-" + Guid.NewGuid().ToString("N")[..8]);
