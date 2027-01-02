@@ -732,6 +732,7 @@ public sealed class ExportFolderTests : IDisposable
         // A letter can be taken although nothing is there, such as an empty card reader.
         var drive = Enumerable.Range('G', 'Z' - 'G' + 1).Select(letter => $"{(char)letter}:").Except(Environment.GetLogicalDrives().Select(name => name[..2]))
             .First(letter => Subst($"{letter} \"{_temp.Root}\""));
+        var isRemoved = false;
         try
         {
             AssertRefuses(layout, model, openDocuments: [drive + @"\Show\Show.cuelist"]);
@@ -739,8 +740,10 @@ public sealed class ExportFolderTests : IDisposable
         }
         finally
         {
-            Assert.True(Subst($"{drive} /d"));
+            isRemoved = Subst($"{drive} /d");
         }
+
+        Assert.True(isRemoved);
     }
 
     private static bool Subst(string arguments)

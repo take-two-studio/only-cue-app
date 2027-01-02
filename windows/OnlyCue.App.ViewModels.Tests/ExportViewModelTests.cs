@@ -411,6 +411,20 @@ public sealed class ExportViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task ExportBundle_OverItself_WhenMediaDisappears_RefusesWithoutAskingToGoOn()
+    {
+        var (vm, _, bundle) = OpenBundle();
+        using var __ = vm;
+        ChooseReplace();
+        _dialogs.OnPickFolder = () => File.Delete(Path.Combine(bundle, "media", "song.wav"));
+
+        Assert.False(await ExportActions.ExportBundleAsync(vm, () => [vm]));
+
+        Assert.Equal("“Show” already exists. Do you want to replace it?", Assert.Single(_dialogs.Confirms).Title);
+        Assert.Single(_dialogs.Alerts);
+    }
+
+    [Fact]
     public async Task ExportBundle_WhenAnotherOpenProjectUsesTheFolder_LeavesIt()
     {
         var (other, _, bundle) = OpenBundle(project: "Other");
