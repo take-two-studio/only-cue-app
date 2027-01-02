@@ -8,10 +8,9 @@ import AppKit
 /// `.lua` + `.xml`. Shares the per-clip `MA2PushTarget` with the live push sheet.
 struct MA2PluginExportSheet: View {
 
-    let item: MediaItem
+    let source: MA2PluginExportSource
     let cuePointTypes: [CuePointType]
     let framerate: SMPTEFramerate
-    let onSaveTarget: (MA2PushTarget) -> Void
     let onDismiss: () -> Void
 
     /// The usable part of a typed name; `nil` for the default, which follows the slot (#954).
@@ -27,17 +26,16 @@ struct MA2PluginExportSheet: View {
     @State private var showingWriteError = false
 
     init(
-        item: MediaItem,
+        source: MA2PluginExportSource,
         cuePointTypes: [CuePointType],
         framerate: SMPTEFramerate,
-        onSaveTarget: @escaping (MA2PushTarget) -> Void,
         onDismiss: @escaping () -> Void
     ) {
-        self.item = item
+        self.source = source
         self.cuePointTypes = cuePointTypes
         self.framerate = framerate
-        self.onSaveTarget = onSaveTarget
         self.onDismiss = onDismiss
+        let item = source.item
         let saved = item.ma2PushTarget ?? MA2PushTarget(
             sequenceSlot: 1,
             timecodeSlot: 1,
@@ -56,6 +54,8 @@ struct MA2PluginExportSheet: View {
             saved.sequenceName, songName: item.resolvedName, slot: saved.sequenceSlot
         ))
     }
+
+    private var item: MediaItem { source.item }
 
     private var currentTarget: MA2PushTarget {
         MA2PushTarget(
@@ -87,6 +87,7 @@ struct MA2PluginExportSheet: View {
 
             targetCard
             typesCard
+            numberingNote
             preflightCard
 
             Spacer(minLength: DS.Space.sm)
@@ -186,6 +187,17 @@ struct MA2PluginExportSheet: View {
     }
 
     @ViewBuilder
+    private var numberingNote: some View {
+        let count = source.cuesToNumber
+        if count > 0 {
+            Label("\(count) cue(s) without a number will be numbered.", systemImage: "info.circle")
+                .font(.callout)
+                .foregroundStyle(DS.Color.textSecondary)
+                .accessibilityIdentifier("ma2PluginNumberingNote")
+        }
+    }
+
+    @ViewBuilder
     private var preflightCard: some View {
         if !preflightIssues.isEmpty {
             VStack(alignment: .leading, spacing: DS.Space.xs) {
@@ -210,32 +222,40 @@ struct MA2PluginExportSheet: View {
 
     private func export() {
         let target = currentTarget
-        let datetime = ISO8601DateFormatter().string(from: Date())
-        switch MA2PushRequestBuilder.pluginOutcome(
-            item: item, target: target, framerate: framerate, datetime: datetime
-        ) {
-        case .blocked(let issues):
-            preflightIssues = issues
-        case .ready(let bundle):
-            onSaveTarget(target)
-            preflightIssues = []
-            save(bundle)
-        }
-    }
+        guard let preview = bundle(for: target) else { return }
+        source.saveTarget(target)
 
-    private func save(_ bundle: MA2PluginBundle) {
         let panel = NSSavePanel()
         panel.title = String(localized: "Export grandMA2 plugin")
-        panel.nameFieldStringValue = bundle.manifestFilename
+        panel.nameFieldStringValue = preview.manifestFilename
         panel.prompt = String(localized: "Export")
         panel.message = String(localized: "Both the .xml and its _PLUGIN.lua are written next to each other.")
         guard panel.runModal() == .OK, let url = panel.url else { return }
+
+        // Again, because OSC and MIDI reach the document while the panel is open.
+        guard let bundle = bundle(for: target) else { return }
         do {
             try MA2PluginWriter.write(bundle, toDirectory: url.deletingLastPathComponent())
+            source.saveNumbers()
             onDismiss()
         } catch {
             writeErrorMessage = error.localizedDescription
             showingWriteError = true
+        }
+    }
+
+    /// The plugin for the song as it is now, or `nil` after showing what blocks it.
+    private func bundle(for target: MA2PushTarget) -> MA2PluginBundle? {
+        let datetime = ISO8601DateFormatter().string(from: Date())
+        switch MA2PushRequestBuilder.pluginOutcome(
+            item: source.itemToExport(), target: target, framerate: framerate, datetime: datetime
+        ) {
+        case .blocked(let issues):
+            preflightIssues = issues
+            return nil
+        case .ready(let bundle):
+            preflightIssues = []
+            return bundle
         }
     }
 }

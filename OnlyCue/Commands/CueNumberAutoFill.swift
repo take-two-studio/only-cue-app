@@ -8,6 +8,18 @@ import Foundation
 /// so consecutive gaps stay strictly increasing and never collide with existing numbers.
 enum CueNumberAutoFill {
 
+    /// The cues with missing numbers filled in on copies, to preview or send them without
+    /// changing the document.
+    static func filled(_ cues: [Cue]) -> [Cue] {
+        let assignments = assignments(for: cues)
+        return cues.map { cue in
+            guard let number = assignments[cue.id] else { return cue }
+            var copy = cue
+            copy.cueNumber = number
+            return copy
+        }
+    }
+
     /// `cue.id -> assigned number` for the nil-numbered cues only. Numbered cues and an
     /// empty list produce no entries.
     static func assignments(for cues: [Cue]) -> [Cue.ID: Double] {
@@ -36,7 +48,12 @@ enum CueNumberAutoFill {
             // No representable unique number in this interval (e.g. a sub-thousandth gap or
             // numbers running backwards vs. time) → leave the cue nil for the pre-flight to
             // report, rather than fabricate a duplicate or an out-of-range value.
-            guard let value = pick(lower: lower, upper: nextExisting[index], used: &used) else { continue }
+            var picked = pick(lower: lower, upper: nextExisting[index], used: &used)
+            if let number = picked, number > CueNumberValidator.maximum {
+                // The next whole number is too high for grandMA2, which would get cue 0.
+                picked = pick(lower: lower, upper: CueNumberValidator.maximum + minNumber, used: &used)
+            }
+            guard let value = picked else { continue }
             result[cue.id] = value
             lower = value
         }

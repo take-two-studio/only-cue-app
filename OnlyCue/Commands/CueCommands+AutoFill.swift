@@ -12,15 +12,9 @@ extension CueCommands {
         undoManager: UndoManager?
     ) {
         guard let index = document.model.items.firstIndex(where: { $0.id == itemID }) else { return }
-        let assignments = CueNumberAutoFill.assignments(for: document.model.items[index].cues)
-        guard !assignments.isEmpty else { return }
-
-        let filled = document.model.items[index].cues.map { cue -> Cue in
-            guard let number = assignments[cue.id] else { return cue }
-            var copy = cue
-            copy.cueNumber = number
-            return copy
-        }
+        let cues = document.model.items[index].cues
+        let filled = CueNumberAutoFill.filled(cues)
+        guard filled != cues else { return }
         setCues(filled, itemID: itemID, document: document, undoManager: undoManager)
     }
 

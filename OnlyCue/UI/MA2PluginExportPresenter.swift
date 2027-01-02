@@ -2,14 +2,14 @@ import SwiftUI
 
 /// View modifier that listens for `.exportMA2PluginRequested` (#683/#688),
 /// resolves the target media item (notification object = `MediaItem.ID`, nil =
-/// active item), and presents `MA2PluginExportSheet`. Saving the target back to
-/// the document goes through `CueCommands.setMA2PushTarget` — never a direct
-/// model write. The pre-flight / save-panel / write-error handling lives in the
+/// active item), and presents `MA2PluginExportSheet`. Writes to the document go
+/// through `MA2PluginExportSource` and `CueCommands`, never directly. The pre-flight / save-panel / write-error handling lives in the
 /// sheet.
 struct MA2PluginExportPresenter: ViewModifier {
 
     let document: CueListDocument
     let undoManager: UndoManager?
+    let isReadOnly: Bool
 
     @State private var presentedItem: MediaItem?
 
@@ -22,17 +22,11 @@ struct MA2PluginExportPresenter: ViewModifier {
             }
             .sheet(item: $presentedItem) { item in
                 MA2PluginExportSheet(
-                    item: item,
+                    source: MA2PluginExportSource(
+                        item: item, document: document, undoManager: undoManager, isReadOnly: isReadOnly
+                    ),
                     cuePointTypes: document.model.cuePointTypes,
                     framerate: document.model.timecodeSettings.framerate,
-                    onSaveTarget: { target in
-                        CueCommands.setMA2PushTarget(
-                            target,
-                            itemID: item.id,
-                            document: document,
-                            undoManager: undoManager
-                        )
-                    },
                     onDismiss: { presentedItem = nil }
                 )
             }
@@ -40,7 +34,7 @@ struct MA2PluginExportPresenter: ViewModifier {
 }
 
 extension View {
-    func ma2PluginExport(document: CueListDocument, undoManager: UndoManager?) -> some View {
-        modifier(MA2PluginExportPresenter(document: document, undoManager: undoManager))
+    func ma2PluginExport(document: CueListDocument, undoManager: UndoManager?, isReadOnly: Bool) -> some View {
+        modifier(MA2PluginExportPresenter(document: document, undoManager: undoManager, isReadOnly: isReadOnly))
     }
 }
