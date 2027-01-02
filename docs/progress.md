@@ -4,6 +4,15 @@ Append-only session log. Newer entries on top.
 
 ---
 
+## 2027-01-02 (Windows, later) — A video stays at its end (#975)
+
+**On branch `issues/975`, Windows only:**
+
+- **Space at the end of a video does nothing**, as with an audio file, until a seek or another song. Before, the video started over.
+- **Dragging the playhead of a paused video to its end is no longer taken for the end of the song.** With Loop or Auto-Next, playback could start by itself.
+
+---
+
 ## 2027-01-02 (Windows) — The checks build the app they test (#972)
 
 **On branch `issues/972`, Windows only:**
