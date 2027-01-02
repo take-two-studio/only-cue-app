@@ -729,8 +729,9 @@ public sealed class ExportFolderTests : IDisposable
 
         // Such as a mapped drive and its network path; `subst` makes one without a network.
         var (model, layout) = MakeProjectElsewhere();
-        var drive = Enumerable.Range('G', 'Z' - 'G' + 1).Select(letter => $"{(char)letter}:").First(letter => !Directory.Exists(letter + "\\"));
-        Subst($"{drive} \"{_temp.Root}\"");
+        // A letter can be taken although nothing is there, such as an empty card reader.
+        var drive = Enumerable.Range('G', 'Z' - 'G' + 1).Select(letter => $"{(char)letter}:").Except(Environment.GetLogicalDrives().Select(name => name[..2]))
+            .First(letter => Subst($"{letter} \"{_temp.Root}\""));
         try
         {
             AssertRefuses(layout, model, openDocuments: [drive + @"\Show\Show.cuelist"]);
@@ -742,11 +743,11 @@ public sealed class ExportFolderTests : IDisposable
         }
     }
 
-    private static void Subst(string arguments)
+    private static bool Subst(string arguments)
     {
         using var process = Process.Start(new ProcessStartInfo("subst.exe", arguments) { CreateNoWindow = true })!;
         process.WaitForExit();
-        Assert.Equal(0, process.ExitCode);
+        return process.ExitCode == 0;
     }
 
     [Fact]
