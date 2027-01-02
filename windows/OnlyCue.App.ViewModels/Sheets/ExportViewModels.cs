@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using OnlyCue.App.ViewModels.Document;
 using OnlyCue.App.ViewModels.Infrastructure;
 using OnlyCue.App.ViewModels.Localization;
+using OnlyCue.Core.Commands;
 using OnlyCue.Core.Document;
 using OnlyCue.Core.Export;
 using OnlyCue.Services.Export;
@@ -98,43 +99,48 @@ public sealed partial class ExportCuesViewModel : ObservableObject
 /// copy fails half-way.</summary>
 public static class ExportActions
 {
-    public static Task<bool> ExportBundleAsync(DocumentViewModel document, IReadOnlyList<DocumentViewModel>? openDocuments = null) =>
+    /// <param name="openDocuments">Gives every open project: one of them can be saved in the folder
+    /// that is replaced, or play from it.</param>
+    public static Task<bool> ExportBundleAsync(DocumentViewModel document, Func<IReadOnlyList<DocumentViewModel>> openDocuments) =>
         ExportFolderAsync(
             document,
             L.T("Choose where to save the bundle folder."),
             L.T("These files couldn’t be located on this PC, so they won’t be in the bundle and the recipient will need to relink them. Export the rest anyway?"),
             L.T("The bundle could not be exported."),
-            (layout, model, destination) => BundleWriter.Write(layout, model, destination));
+            BundleWriter.Layout,
+            BundleWriter.Write,
+            openDocuments,
+            (layout, destination) => RecordBundlePaths(document, layout, destination));
 
-    public static Task<bool> ExportPotPlayerAsync(DocumentViewModel document, IReadOnlyList<DocumentViewModel>? openDocuments = null) =>
+    public static Task<bool> ExportPotPlayerAsync(DocumentViewModel document, Func<IReadOnlyList<DocumentViewModel>> openDocuments) =>
         ExportFolderAsync(
             document,
             L.T("Choose where to save the PotPlayer bookmark folder."),
             L.T("These files couldn’t be located on this PC, so no bookmarks will be written for them. Export the rest anyway?"),
             L.T("The PotPlayer bookmarks could not be exported."),
-            (layout, model, destination) => PotPlayerBundleWriter.Write(layout, model, destination),
-            uniqueStems: true);
+            PotPlayerBundleWriter.Layout,
+            PotPlayerBundleWriter.Write,
+            openDocuments);
 
     private static async Task<bool> ExportFolderAsync(
         DocumentViewModel document,
         string pickerTitle,
         string missingMessage,
         string failureMessage,
+        Func<IReadOnlyList<BundleLayout.Source>, string, BundleLayout> plan,
         Action<BundleLayout, ProjectModel, string> write,
-        bool uniqueStems = false)
+        Func<IReadOnlyList<DocumentViewModel>> openDocuments,
+        Action<BundleLayout, string>? written = null)
     {
         var model = document.Model;
         var dialogs = document.Services.Dialogs;
-        var layout = BundleLayout.Plan(
-            BundleLayout.Sources(model, item => document.Services.PathResolver.Resolve(item, document.DocumentDirectory)),
-            ExportFolder.PathComparer,
-            uniqueStems);
-
-        if (layout.Missing.Count > 0)
+        var sources = BundleLayout.Sources(model, item => document.Services.PathResolver.Resolve(item, document.DocumentDirectory));
+        var missing = sources.Count(source => source.Path is null);
+        if (missing > 0)
         {
-            var title = layout.Missing.Count == 1
+            var title = missing == 1
                 ? L.T("1 media file can’t be included")
-                : L.F("%lld media files can’t be included", layout.Missing.Count);
+                : L.F("%lld media files can’t be included", missing);
             if (!await dialogs.ConfirmAsync(title, missingMessage, L.T("Continue"), L.T("Cancel")))
             {
                 return false;
@@ -158,15 +164,68 @@ public static class ExportActions
 
         try
         {
-            ExportFolder.Write(layout, destination, document.FilePath, [], path => write(layout, model, path));
+            var layout = plan(sources, destination);
+            Replace(layout, destination, document, openDocuments(), path => write(layout, model, path));
+            written?.Invoke(layout, destination);
             return true;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            await dialogs.AlertAsync(L.T("Export Failed"), failureMessage + "\n" + exception.Message);
+            await dialogs.AlertAsync(L.T("Export Failed"), Message(exception) ?? failureMessage + "\n" + exception.Message);
             return false;
         }
     }
+
+    private static void Replace(
+        BundleLayout layout, string destination, DocumentViewModel document, IReadOnlyList<DocumentViewModel> open, Action<string> contents)
+    {
+        var reload = new List<Func<Task>>();
+        try
+        {
+            ExportFolder.Write(
+                layout,
+                destination,
+                document.FilePath,
+                [.. open.Select(other => other.FilePath).OfType<string>()],
+                contents,
+                otherProjectsMedia: () => [.. open.Where(other => other != document).SelectMany(MediaOf)],
+                releaseFiles: () => reload.AddRange(open.Where(other => PlaysFrom(other, destination)).Select(other => other.ReleaseMedia())));
+        }
+        finally
+        {
+            foreach (var load in reload)
+            {
+                _ = load(); // goes on until the waveform is complete
+            }
+        }
+    }
+
+    private static IEnumerable<string> MediaOf(DocumentViewModel document) => document.Model.Items
+        .Select(item => document.Services.PathResolver.Resolve(item, document.DocumentDirectory)).OfType<string>();
+
+    private static bool PlaysFrom(DocumentViewModel document, string folder) =>
+        document.ActiveItem is { } item
+        && document.Services.PathResolver.Resolve(item, document.DocumentDirectory) is { } path
+        && ExportFolder.PathInside(folder, path) is not null;
+
+    /// <summary>After a bundle replaced itself, its open project would drop the bundle path of
+    /// media added since the last export with its next save (#907).</summary>
+    private static void RecordBundlePaths(DocumentViewModel document, BundleLayout layout, string bundle)
+    {
+        if (document.FilePath is { } file && ExportFolder.PathComparer.Equals(ExportFolder.Resolve(file), ExportFolder.Resolve(BundleWriter.CuelistPath(bundle))))
+        {
+            CueCommands.RecordBundlePaths(layout.BundlePathByItem, document.Document);
+        }
+    }
+
+    private static string? Message(Exception exception) => exception switch
+    {
+        WouldLoseFilesException =>
+            L.T("This folder was not replaced, because that could delete files you still need. Export again to another location."),
+        OldFolderMovedException moved =>
+            L.F("The folder could not be replaced or put back. Your old folder is safe at %@. Move it somewhere else before you export again.", moved.Location),
+        _ => null
+    };
 
     private static string SafeFolderName(string name)
     {

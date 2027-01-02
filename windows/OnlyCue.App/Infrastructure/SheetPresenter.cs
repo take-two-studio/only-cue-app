@@ -31,10 +31,10 @@ public sealed partial class SheetPresenter(Window window, DocumentViewModel docu
                     await ExportCuesAsync();
                     break;
                 case SheetKind.ExportBundle:
-                    await ExportActions.ExportBundleAsync(document);
+                    await ExportActions.ExportBundleAsync(document, shell.OpenDocuments);
                     break;
                 case SheetKind.ExportPotPlayer:
-                    await ExportActions.ExportPotPlayerAsync(document);
+                    await ExportActions.ExportPotPlayerAsync(document, shell.OpenDocuments);
                     break;
                 case SheetKind.SendToMa2:
                     await SendToMa2Async();

@@ -110,6 +110,9 @@ public sealed partial class TimecodeViewModel : ObservableObject
         _run?.Cancel();
     }
 
+    /// <summary>Ends a run in flight, which reads the media file.</summary>
+    public void CancelRun() => _run?.Cancel();
+
     /// <summary>Starts detection for the active clip, cancelling any run in flight.</summary>
     public Task RunAsync()
     {

@@ -268,7 +268,7 @@ public static class ExportFolder
 
     /// <summary><paramref name="path"/> relative to <paramref name="folder"/>, or <c>null</c> when it
     /// is not inside.</summary>
-    private static string? PathInside(string folder, string path)
+    public static string? PathInside(string folder, string path)
     {
         var start = Path.TrimEndingDirectorySeparator(Resolve(folder)) + Path.DirectorySeparatorChar;
         var full = Resolve(path);
