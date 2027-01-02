@@ -18,7 +18,10 @@ enum OpenProjects {
     /// The project the user is working in: the one whose window, sheet or Mini Player
     /// has the keyboard, otherwise the one with the frontmost window. Asked when a
     /// command arrives, because windows close, collapse and open sheets in between.
-    static var front: CueListDocument? { front(key: NSApp.keyWindow, ordered: NSApp.orderedWindows) }
+    static var front: CueListDocument? {
+        let numbers = NSWindow.windowNumbers() ?? []
+        return front(key: NSApp.keyWindow, ordered: numbers.compactMap { NSApp.window(withWindowNumber: $0.intValue) })
+    }
 
     static func front(key: NSWindow?, ordered: [NSWindow]) -> CueListDocument? {
         if let entry = entries.values.first(where: { $0.miniPlayer?.isKeyMiniPanel == true }) { return entry.document }
