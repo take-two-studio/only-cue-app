@@ -213,6 +213,31 @@ public sealed class DocumentViewModelTests : IDisposable
         Assert.Equal(vm.Model.Items[1].Id, vm.Model.ActiveItemId);
     }
 
+    [Fact]
+    public async Task TheMediaList_IsBuiltAnewOnlyForOtherSongsOrAnotherOrder()
+    {
+        // New rows scroll the list to the start (#1004).
+        using var vm = MakeVm(DocumentWithItems("a.wav", "b.wav"));
+        await vm.ReloadActiveAsync();
+        var rebuilds = 0;
+        vm.MediaLibrary.Rows.CollectionChanged += (_, _) => rebuilds++;
+
+        vm.AddCueAtPlayheadCommand.Execute(null);
+        await vm.MediaLibrary.ActivateAsync(vm.MediaLibrary.Rows[1]);
+        vm.EditorMode = EditorModeKind.Show;
+        vm.EditorMode = EditorModeKind.Cue;
+        vm.MediaLibrary.SetColor(vm.Model.Items[1].Id, "#FF6B6B");
+
+        Assert.Equal(0, rebuilds);
+        Assert.Equal(1, vm.MediaLibrary.Rows[0].CueCount); // but the rows are up to date
+        Assert.True(vm.MediaLibrary.Rows[1].IsActive);
+        Assert.Equal("#FF6B6B", vm.MediaLibrary.Rows[1].ColorHex);
+
+        vm.MediaLibrary.Remove(vm.Model.Items[0].Id);
+
+        Assert.Equal(["b.wav"], vm.MediaLibrary.Rows.Select(row => row.Name));
+    }
+
     // MARK: - The gap between two songs (#941)
 
     public enum SongChange
