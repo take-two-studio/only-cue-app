@@ -89,7 +89,7 @@ public sealed class AppSession : IDisposable
         {
             return Automation.GetDesktop().FindFirstDescendant(cf => cf.ByAutomationId(automationId).And(cf.ByProcessId(ProcessId))) is null;
         }
-        catch (System.Runtime.InteropServices.COMException)
+        catch (Exception error) when (error is System.Runtime.InteropServices.COMException or FlaUI.Core.Exceptions.ElementNotAvailableException)
         {
             return false;
         }
@@ -108,7 +108,7 @@ public sealed class AppSession : IDisposable
             var focused = Automation.FocusedElement();
             return focused.Properties.ProcessId.ValueOrDefault == ProcessId ? SafeId(focused) : string.Empty;
         }
-        catch (System.Runtime.InteropServices.COMException)
+        catch (Exception error) when (error is System.Runtime.InteropServices.COMException or FlaUI.Core.Exceptions.ElementNotAvailableException)
         {
             return string.Empty; // it went away meanwhile
         }
