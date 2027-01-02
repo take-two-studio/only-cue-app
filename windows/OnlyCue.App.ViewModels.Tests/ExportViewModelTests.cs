@@ -277,6 +277,42 @@ public sealed class ExportViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task ExportBundle_ToANewFolder_DoesNotWaitForASongThatIsOpening()
+    {
+        var (vm, engine, _) = OpenBundle();
+        using var __ = vm;
+        engine.LoadGate = new TaskCompletionSource();
+        _ = vm.ReloadActiveAsync();
+        Directory.CreateDirectory(Path.Combine(_dir, "new"));
+        _dialogs.FolderAnswers.Enqueue(Path.Combine(_dir, "new"));
+
+        Assert.True(await ExportActions.ExportBundleAsync(vm, () => [vm]).WaitAsync(TimeSpan.FromSeconds(3)));
+
+        engine.LoadGate.SetResult();
+    }
+
+    [Fact]
+    public async Task ExportBundle_OverItself_AlsoWaitsForASongThatStartsOpeningMeanwhile()
+    {
+        var (vm, engine, _) = OpenBundle();
+        using var __ = vm;
+        var first = engine.LoadGate = new TaskCompletionSource();
+        _ = vm.ReloadActiveAsync();
+        ChooseReplace();
+        var export = ExportActions.ExportBundleAsync(vm, () => [vm]);
+
+        var second = engine.LoadGate = new TaskCompletionSource();
+        _ = vm.ReloadActiveAsync(); // cancels the first
+        first.TrySetResult();
+        await Task.Delay(100);
+
+        Assert.False(export.IsCompleted);
+        engine.LoadGate = null;
+        second.SetResult();
+        Assert.True(await export);
+    }
+
+    [Fact]
     public async Task ExportBundle_Elsewhere_LeavesPlaybackAlone_AndRecordsNothing()
     {
         var (vm, engine, _) = OpenBundle();
