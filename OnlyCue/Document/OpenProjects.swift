@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 /// The projects that have a window. `NSDocumentController` only knows their files,
@@ -8,17 +9,38 @@ enum OpenProjects {
     private struct Entry {
         weak var document: CueListDocument?
         let directory: URL?
+        weak var window: NSWindow?
+        weak var miniPlayer: MiniPlayerController?
     }
 
     private static var entries: [ObjectIdentifier: Entry] = [:]
 
-    /// The project that last had the keyboard, in its window or its Mini Player.
-    static weak var front: CueListDocument?
+    /// The project the user is working in: the one whose window, sheet or Mini Player
+    /// has the keyboard, otherwise the one with the frontmost window. Asked when a
+    /// command arrives, because windows close, collapse and open sheets in between.
+    static var front: CueListDocument? { front(key: NSApp.keyWindow, ordered: NSApp.orderedWindows) }
+
+    static func front(key: NSWindow?, ordered: [NSWindow]) -> CueListDocument? {
+        if let entry = entries.values.first(where: { $0.miniPlayer?.isKeyMiniPanel == true }) { return entry.document }
+        var keyOwner = key
+        while let parent = keyOwner?.sheetParent { keyOwner = parent }
+        for window in [keyOwner].compactMap({ $0 }) + ordered {
+            if let entry = entries.values.first(where: { $0.window === window }) { return entry.document }
+        }
+        return nil
+    }
 
     /// - Parameter directory: where the project is saved, if it is. A bundle's media
     ///   is found from there.
-    static func add(_ document: CueListDocument, directory: URL?) {
-        entries[ObjectIdentifier(document)] = Entry(document: document, directory: directory)
+    static func add(
+        _ document: CueListDocument,
+        directory: URL?,
+        window: NSWindow? = nil,
+        miniPlayer: MiniPlayerController? = nil
+    ) {
+        entries[ObjectIdentifier(document)] = Entry(
+            document: document, directory: directory, window: window, miniPlayer: miniPlayer
+        )
     }
 
     static func remove(_ id: ObjectIdentifier) {
@@ -66,17 +88,23 @@ private struct OpenProjectRegistration: ViewModifier {
     private struct Project: Equatable {
         let id: ObjectIdentifier
         let directory: URL?
+        let window: ObjectIdentifier?
     }
 
     let document: CueListDocument
     let directory: URL?
     let window: NSWindow?
+    let miniPlayer: MiniPlayerController
+
+    private var project: Project {
+        Project(id: ObjectIdentifier(document), directory: directory, window: window.map(ObjectIdentifier.init))
+    }
 
     func body(content: Content) -> some View {
         content
-            .onChange(of: Project(id: ObjectIdentifier(document), directory: directory), initial: true) { old, new in
+            .onChange(of: project, initial: true) { old, new in
                 if old.id != new.id { OpenProjects.remove(old.id) }
-                OpenProjects.add(document, directory: directory)
+                OpenProjects.add(document, directory: directory, window: window, miniPlayer: miniPlayer)
             }
             // Not `onDisappear`: a window hidden for the Mini Player is still open.
             .onReceive(NotificationCenter.default.publisher(for: NSWindow.willCloseNotification)) { note in
@@ -87,7 +115,14 @@ private struct OpenProjectRegistration: ViewModifier {
 }
 
 extension View {
-    func registeredAsOpenProject(_ document: CueListDocument, directory: URL?, window: NSWindow?) -> some View {
-        modifier(OpenProjectRegistration(document: document, directory: directory, window: window))
+    func registeredAsOpenProject(
+        _ document: CueListDocument,
+        directory: URL?,
+        window: NSWindow?,
+        miniPlayer: MiniPlayerController
+    ) -> some View {
+        modifier(OpenProjectRegistration(
+            document: document, directory: directory, window: window, miniPlayer: miniPlayer
+        ))
     }
 }

@@ -1,4 +1,3 @@
-import AppKit
 import SwiftUI
 
 private struct CommandDocumentKey: EnvironmentKey {
@@ -67,19 +66,5 @@ extension View {
     /// the notification reaches every open document (#889).
     func onMenuCommand(_ name: Notification.Name, perform: @escaping (Notification) -> Void) -> some View {
         modifier(MenuCommandReceiver(name: name, perform: perform))
-    }
-
-    /// Makes this window's document the one that menu commands act on, from when its
-    /// window or its Mini Player takes the keyboard until another document's does.
-    /// Settings or a monitor window in front change nothing.
-    func receivesMenuCommands(for view: DocumentView) -> some View {
-        // Reverting can give the window another document.
-        onChange(of: view.isMainWindowKey ? ObjectIdentifier(view.document) : nil) { _, inFront in
-            if inFront != nil { OpenProjects.front = view.document }
-        }
-        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
-            if view.miniController.isKeyMiniPanel { OpenProjects.front = view.document }
-        }
-        .environment(\.commandDocument, view.document)
     }
 }
