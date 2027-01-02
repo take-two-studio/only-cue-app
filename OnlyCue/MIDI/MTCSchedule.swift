@@ -87,6 +87,18 @@ struct MTCSchedule: Equatable {
         return (first..<limit).map { Message(byte: byte(forQuarterFrame: $0), timestamp: timestamp(forQuarterFrame: $0)) }
     }
 
+    /// The same stream from its next whole sequence on, if `time` is past the anchor.
+    func movedOn(to time: UInt64) -> Self {
+        guard time > anchorHostTime else { return self }
+        let ticksPerSequence = ticksPerQuarterFrame * Double(MTCFrame.piecesPerTimecode)
+        let sequence = Int((Double(time - anchorHostTime) / ticksPerSequence).rounded(.up))
+        return Self(
+            startTimecode: timecode(forSequence: sequence),
+            anchorHostTime: timestamp(forQuarterFrame: sequence * MTCFrame.piecesPerTimecode),
+            ticksPerSecond: ticksPerSecond
+        )
+    }
+
     /// The lowest quarter-frame index whose timestamp is `>= time`.
     ///
     /// Rounded before the ceiling so a timestamp this type itself produced (which

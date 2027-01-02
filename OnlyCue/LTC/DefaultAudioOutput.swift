@@ -9,7 +9,10 @@ final class DefaultAudioOutput: ObservableObject {
     static let shared: DefaultAudioOutput = {
         let output = DefaultAudioOutput(
             read: { AudioOutputDeviceList.defaultOutput()?.uid },
-            readDevices: { AudioOutputDeviceList.current().map(\.uid) }
+            readDevices: {
+                // Core Audio makes and removes these for running engines.
+                AudioOutputDeviceList.current().map(\.uid).filter { !$0.hasPrefix("CADefaultDeviceAggregate") }
+            }
         )
         output.followSystem()
         return output

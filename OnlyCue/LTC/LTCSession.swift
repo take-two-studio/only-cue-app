@@ -5,6 +5,6 @@ import Foundation
 struct LTCSession: Equatable {
     let item: ObjectIdentifier
     let clipID: MediaItem.ID
-    let routing: LTCRoutingSettings
+    var routing: LTCRoutingSettings
     let timecodeSettings: ProjectTimecodeSettings
 }
