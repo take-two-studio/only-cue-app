@@ -12,6 +12,9 @@ public static class Program
     private static void Main(string[] args)
     {
         var options = LaunchOptions.Parse(args);
+        // File Explorer starts the app in the folder of the document. Windows keeps the current folder
+        // open, so nobody could move or replace it (#978). The paths above are absolute.
+        Environment.CurrentDirectory = AppContext.BaseDirectory;
         SingleInstance? instance = null;
         if (options.InstanceKey is { } key)
         {

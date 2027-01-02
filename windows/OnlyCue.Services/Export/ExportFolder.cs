@@ -104,7 +104,7 @@ public static class ExportFolder
 
             if (!replacing)
             {
-                move(finished, target);
+                MoveWhenReleased(finished, target, move);
                 return;
             }
 
@@ -159,13 +159,8 @@ public static class ExportFolder
         var sources = layout.Entries.Select(entry => Resolve(entry.Source)).ToHashSet(PathComparer);
         // A clip that plays from outside the folder does not need the old copy.
         var outside = sources.Where(source => PathInside(old, source) is null).ToList();
-        return Files(old).Any(file =>
+        return Files(old, skipHidden: true).Any(file =>
         {
-            if (File.GetAttributes(file).HasFlag(FileAttributes.Hidden) || Path.GetFileName(file).StartsWith('.'))
-            {
-                return false;
-            }
-
             // The project file and bookmarks.
             var isRewritten = !mediaNames.Contains(Path.GetFileName(file))
                 && File.Exists(Path.Combine(finished, Path.GetRelativePath(old, file)));
@@ -211,7 +206,7 @@ public static class ExportFolder
         MoveWhenReleased(old, previous, move);
         try
         {
-            move(finished, old);
+            MoveWhenReleased(finished, old, move);
         }
         catch (Exception cause) when (cause is IOException or UnauthorizedAccessException)
         {
@@ -237,7 +232,8 @@ public static class ExportFolder
         }
     }
 
-    /// <summary>A player gives up its file a moment after it was told to.</summary>
+    /// <summary>Windows refuses while a file in the folder is open. A player gives its file up a moment
+    /// after it was told to, and a virus scanner looks at files that were just written.</summary>
     private static void MoveWhenReleased(string from, string to, Action<string, string> move)
     {
         for (var attempt = 1; ; attempt++)
@@ -247,8 +243,15 @@ public static class ExportFolder
                 move(from, to);
                 return;
             }
-            catch (Exception error) when (error is IOException or UnauthorizedAccessException && attempt < 10)
+            catch (Exception error) when ((error is IOException or UnauthorizedAccessException) && attempt < 10)
             {
+                if (attempt == 1)
+                {
+                    // Some Windows media objects cannot be closed, only collected.
+                    GC.Collect();
+                    GC.WaitForPendingFinalizers();
+                }
+
                 Thread.Sleep(100);
             }
         }
@@ -276,27 +279,8 @@ public static class ExportFolder
         return full.Length > start.Length && PathComparer.Equals(full[..start.Length], start) ? full[start.Length..] : null;
     }
 
-    /// <summary>The full path without links and junctions, also in the folders above, and also for
-    /// a file that does not exist.</summary>
-    public static string Resolve(string path)
-    {
-        var full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
-        if (Path.GetDirectoryName(full) is not { } parent)
-        {
-            return full;
-        }
-
-        var here = Path.Combine(Resolve(parent), Path.GetFileName(full));
-        try
-        {
-            FileSystemInfo item = Directory.Exists(here) ? new DirectoryInfo(here) : new FileInfo(here);
-            return item.ResolveLinkTarget(returnFinalTarget: true) is { } target ? Resolve(target.FullName) : here;
-        }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-        {
-            return here;
-        }
-    }
+    /// <inheritdoc cref="RealPath.Of"/>
+    public static string Resolve(string path) => RealPath.Of(path);
 
     /// <summary>Whether a file in <paramref name="folder"/> is read-only. That counts as locked: the
     /// user protected it.</summary>
@@ -307,8 +291,14 @@ public static class ExportFolder
 
     /// <summary>Every file below <paramref name="folder"/>, but not what a link in it leads to:
     /// replacing the folder removes only the link.</summary>
-    private static IEnumerable<string> Files(string folder) => Directory.EnumerateFiles(folder)
-        .Concat(Directory.EnumerateDirectories(folder).Where(path => !IsLink(path)).SelectMany(Files));
+    private static IEnumerable<string> Files(string folder, bool skipHidden = false)
+    {
+        bool IsWanted(string path) => !skipHidden
+            || !(Path.GetFileName(path).StartsWith('.') || File.GetAttributes(path).HasFlag(FileAttributes.Hidden));
+        return Directory.EnumerateFiles(folder).Where(IsWanted).Concat(Directory.EnumerateDirectories(folder)
+            .Where(path => !IsLink(path) && IsWanted(path))
+            .SelectMany(path => Files(path, skipHidden)));
+    }
 
     /// <summary>.NET reports an error for a junction that it deletes along with its folder.</summary>
     private static void RemoveLinks(string folder)
@@ -334,20 +324,21 @@ public static class ExportFolder
         }
     }
 
+    /// <summary>Gives up after a second: that must not hide why an export failed.</summary>
     private static void TryDelete(string folder)
     {
-        try
+        for (var attempt = 1; attempt <= 10 && Directory.Exists(folder); attempt++)
         {
-            if (Directory.Exists(folder))
+            try
             {
                 ClearReadOnly(folder);
                 RemoveLinks(folder);
                 Directory.Delete(folder, recursive: true);
             }
-        }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-        {
-            // Must not hide why the export failed.
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                Thread.Sleep(100);
+            }
         }
     }
 }
