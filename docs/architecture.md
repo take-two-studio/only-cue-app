@@ -177,7 +177,7 @@ id,name,time,fadeIn,fadeOut,type,notes
 
 **Filter contract.** Empty `onlyTypeIDs` means "no filter" — the input list passes through. This matches the natural UI default ("export all cues") and keeps callers from special-casing it. The filter preserves input order so downstream exporters don't observe a re-sort they didn't request.
 
-**Notification-bridge wiring.** The File menu posts `.exportCuesToCSVRequested`; `ExportSheetPresenter` receives it with `onMenuCommand` in the document in front only (#889), and calls `CueCSVExportAction.run(model:)` after the sheet. Same pattern as `.importMediaRequested`. A button inside a window posts with `WindowScope.command(_:from:)`, which names its document.
+**Notification-bridge wiring.** The File menu sends `.exportCuesToCSVRequested` to the document in front (#889); its `ExportSheetPresenter` receives it with `onMenuCommand`, and calls `CueCSVExportAction.run(model:)` after the sheet. Same pattern as `.importMediaRequested`. A command is sent with `MenuCommand.send`, which names the document it is for; a button inside a window passes its own.
 
 **Targets.** `ExportTarget` is a Swift `enum` with cases `csv`, `tsv`, `ma3`, `ma2`. Each case carries `displayName`, `fileExtension`, `contentType`, and a `format(cues:typeNamesByID:)` method that delegates to the right `CueCSVExporter` static. Adding a new target is a single-row enum addition + a switch branch. MA3 and MA2 share a `maCSV` formatter that renames the header row to grandMA conventions (`Cue,Name,Trig Time,Fade In,Fade Out,Type,Note`); see ADR-014 for the best-effort caveat.
 
