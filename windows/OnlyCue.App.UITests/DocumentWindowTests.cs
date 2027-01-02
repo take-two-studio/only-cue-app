@@ -76,14 +76,16 @@ public sealed class DocumentWindowTests
             item.Cues.Add(new Cue { Id = Guid.NewGuid(), TypeId = type, CueNumber = 2, Name = "Last", Time = 89 });
         }));
         string Clock() => app.Find("playheadClock").Name;
-        bool Shows(string time) => app.WaitUntil(() => Clock() == time, TimeSpan.FromSeconds(1));
-        // The step does nothing until the clip has loaded.
+        // Play does nothing until the clip has loaded.
+        var start = Clock();
         Assert.True(app.WaitUntil(() =>
         {
-            app.Press(VirtualKeyShort.DOWN);
-            return Shows("00:01:29:00");
-        }), Clock());
-        app.Press(VirtualKeyShort.SPACE);
+            app.Find("playPauseButton").AsButton().Invoke();
+            return app.WaitUntil(() => string.CompareOrdinal(Clock(), start) > 0, TimeSpan.FromSeconds(2));
+        }));
+        app.Press(VirtualKeyShort.DOWN);
+        Assert.True(app.WaitUntil(() => string.CompareOrdinal(Clock(), "00:00:10:00") >= 0), Clock());
+        app.Press(VirtualKeyShort.DOWN);
         Assert.True(app.WaitUntil(() => Clock() == "00:01:30:00"), Clock());
 
         app.Press(VirtualKeyShort.SPACE);
@@ -91,7 +93,7 @@ public sealed class DocumentWindowTests
         Assert.Equal("00:01:30:00", Clock());
 
         app.Press(VirtualKeyShort.UP);
-        Assert.True(Shows("00:00:10:00"), Clock());
+        Assert.True(app.WaitUntil(() => Clock() == "00:00:10:00"), Clock());
         app.Press(VirtualKeyShort.SPACE);
         Assert.True(app.WaitUntil(() => string.CompareOrdinal(Clock(), "00:00:10:00") > 0), Clock());
     }
