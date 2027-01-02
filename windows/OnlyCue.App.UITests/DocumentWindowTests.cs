@@ -608,6 +608,26 @@ public sealed class DocumentWindowTests
     }
 
     [UiFact]
+    public void TheActiveSong_StaysSelected_WhenItIsCtrlClicked()
+    {
+        // The selection is all that shows which song is loaded.
+        using var app = AppSession.Launch(MakeSetlist(AppSession.NewWorkDir(), songs: 2));
+        bool IsSelected() => app.FindAllByIdPrefix("mediaRow-")[0].Patterns.SelectionItem.Pattern.IsSelected.Value;
+        Assert.True(app.WaitUntil(IsSelected));
+
+        using (Keyboard.Pressing(VirtualKeyShort.CONTROL))
+        {
+            Mouse.Click(Center(app.FindAllByIdPrefix("mediaRow-")[0]));
+        }
+
+        Thread.Sleep(500);
+        Assert.True(IsSelected(), "Ctrl and a click");
+        app.Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.SPACE);
+        Thread.Sleep(500);
+        Assert.True(IsSelected(), "Ctrl+Space at " + app.FocusedId());
+    }
+
+    [UiFact]
     public void ShowMode_KeepsThePlayingSongSelected_WhenAnotherOneIsClicked()
     {
         using var app = AppSession.Launch(MakeSetlist(AppSession.NewWorkDir(), songs: 40));
