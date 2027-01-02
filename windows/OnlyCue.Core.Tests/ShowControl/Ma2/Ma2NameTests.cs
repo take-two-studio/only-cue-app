@@ -262,6 +262,18 @@ public sealed class Ma2BatchMaNameTests
     }
 
     [Fact]
+    public void DefaultOfAnotherSlot_IsKept_ForASongWithoutAUsableName()
+    {
+        var model = Model(Song("告白氣球"));
+        model.Rows[0].MaName = "OnlyCue 2027";
+        Assert.Equal("OnlyCue 2027", model.Rows[0].MaName);
+        Assert.Equal("OnlyCue 2027", model.Target(model.Rows[0]).SequenceName);
+
+        // Not told apart from a typed one, so it is shown and sent.
+        Assert.Equal("OnlyCue 1", Ma2Name.Saved("OnlyCue 1", "告白氣球", 18));
+    }
+
+    [Fact]
     public void TypedFallbackName_IsKept()
     {
         var saved = Song("Live");
