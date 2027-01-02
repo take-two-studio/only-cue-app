@@ -25,6 +25,9 @@ public sealed class ActionRouter(DocumentWindow window, DocumentViewModel docume
 {
     private static readonly HashSet<VirtualKey> FieldOwnedCtrlKeys = [VirtualKey.Z, VirtualKey.Y, VirtualKey.C, VirtualKey.V, VirtualKey.X, VirtualKey.A];
 
+    /// <summary>The last key that went to an open dialog or menu.</summary>
+    private VirtualKey? _popupKey;
+
     public static int CurrentModifiers()
     {
         static bool Down(VirtualKey key) =>
@@ -70,10 +73,12 @@ public sealed class ActionRouter(DocumentWindow window, DocumentViewModel docume
         return false;
     }
 
-    private IEnumerable<UIElement> OpenPopups() =>
+    /// <summary>What the open menus, dialogs, drop-downs and tooltips of this window show.</summary>
+    private IEnumerable<UIElement> OpenPopupContents() =>
         VisualTreeHelper.GetOpenPopupsForXamlRoot(window.Content.XamlRoot).Select(popup => popup.Child);
 
-    public bool TryHandle(VirtualKey key, object? originalSource)
+    /// <param name="isRepeat">The key is held down, and the keyboard repeats it.</param>
+    public bool TryHandle(VirtualKey key, object? originalSource, bool isRepeat)
     {
         if (key is VirtualKey.Control or VirtualKey.Shift or VirtualKey.Menu or VirtualKey.LeftWindows or VirtualKey.RightWindows)
         {
@@ -82,8 +87,9 @@ public sealed class ActionRouter(DocumentWindow window, DocumentViewModel docume
 
         // A dialog has the keyboard: Return there must not be GO, nor Ctrl+Z change the document
         // behind it (#961). Another window keeps its shortcuts.
-        if (OpenPopups().Any(popup => popup is ContentDialog))
+        if (OpenPopupContents().Any(content => content is ContentDialog))
         {
+            _popupKey = key;
             return false;
         }
 
@@ -99,10 +105,19 @@ public sealed class ActionRouter(DocumentWindow window, DocumentViewModel docume
 
         // Escape closes the menu or drop-down that is open; a tooltip does not count. It is also
         // Stop, which would send a running show back to the start (#920).
-        if (key == VirtualKey.Escape && OpenPopups().Any(popup => popup is not ToolTip))
+        if (key == VirtualKey.Escape && OpenPopupContents().Any(content => content is not ToolTip))
         {
+            _popupKey = key;
             return false;
         }
+
+        // Held since it closed a dialog or menu: a repeated Escape must not be Stop (#961).
+        if (isRepeat && key == _popupKey)
+        {
+            return true;
+        }
+
+        _popupKey = null;
 
         if (HandleFixedChord(key, ctrl, shift, alt))
         {

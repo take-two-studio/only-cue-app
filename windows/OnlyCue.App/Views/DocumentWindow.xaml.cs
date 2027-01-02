@@ -252,7 +252,7 @@ public sealed partial class DocumentWindow : Window
 
     private void OnPreviewKeyDown(object sender, KeyRoutedEventArgs e)
     {
-        if (Router.TryHandle(e.Key, e.OriginalSource))
+        if (Router.TryHandle(e.Key, e.OriginalSource, e.KeyStatus.WasKeyDown))
         {
             e.Handled = true;
         }
