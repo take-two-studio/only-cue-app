@@ -407,16 +407,33 @@ public sealed class DocumentWindowTests
     }
 
     [UiFact]
-    public void F1_OpensTheShortcutList()
+    public void F1_OpensTheShortcutList_Once()
     {
         var workDir = Path.Combine(Path.GetTempPath(), "onlycue-ui-" + Guid.NewGuid().ToString("N")[..8]);
         Directory.CreateDirectory(workDir);
         using var app = AppSession.Launch(MakeDocument(workDir));
         app.Find("audioWaveform").Click();
 
-        app.Press(VirtualKeyShort.F1);
+        try
+        {
+            // A press without a release is what the keyboard repeats.
+            for (var repeat = 0; repeat < 5; repeat++)
+            {
+                Keyboard.Press(VirtualKeyShort.F1);
+                Thread.Sleep(30);
+            }
+        }
+        finally
+        {
+            Keyboard.Release(VirtualKeyShort.F1);
+        }
 
         app.FindAnywhere("shortcutReferenceSheet");
+
+        app.Press(VirtualKeyShort.ESCAPE);
+        Assert.True(app.WaitUntil(() => app.IsGone("shortcutReferenceSheet")));
+        Thread.Sleep(700);
+        Assert.True(app.IsGone("shortcutReferenceSheet"), "a second list opened");
     }
 
     [UiFact]
@@ -492,14 +509,12 @@ public sealed class DocumentWindowTests
         app.Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_1);
         AssertKept("Lyric mode");
 
+        // The focus stays on a song that was just picked, and Ctrl+A does not move it.
         Mouse.Click(Center(app.FindAllByIdPrefix("mediaRow-")[0])); // a row reports a wrong place to click
         Assert.True(app.WaitUntil(() => app.FocusedId().StartsWith("mediaRow-", StringComparison.Ordinal)), app.FocusedId());
+        app.Chord(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_A);
         app.Press(VirtualKeyShort.DELETE);
-        AssertKept("media list");
-
-        app.Find("audioWaveform").Focus();
-        app.Press(VirtualKeyShort.DELETE);
-        Assert.True(HasCues(0), "still selected");
+        Assert.True(HasCues(0), "media list");
     }
 
     [UiFact]
